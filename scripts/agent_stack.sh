@@ -47,10 +47,11 @@ BACKLOG_LOG="$ROOT/.agent-stack/backlog.log"
 REALDL_LOCK=/tmp/spotdl-web-realdl.lock
 # app/config.py's PRODUCTION_DATABASE_NAMES: a .env naming one is a production checkout.
 PRODUCTION_DATABASE_NAMES=(spotdlweb spotdl_web)
-# Copied verbatim from the worktree's .env: download/engine tuning and the upstream login, none
-# of it an identity, a secret of production's or a database. Everything else is generated.
+# Copied verbatim from the worktree's .env: download/engine tuning and the upstream login (v73: the
+# dev client, `spotdl-dev`, registered for localhost:5173-5178), none of it an identity, a secret of
+# production's or a database. Everything else is generated.
 COPIED_KEYS=(
-	UPSTREAM_AUTH_BASE_URL SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET DOWNLOAD_OUTPUT_DIR
+	UPSTREAM_AUTH_BASE_URL UPSTREAM_OAUTH_CLIENT_ID UPSTREAM_OAUTH_CLIENT_SECRET SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET DOWNLOAD_OUTPUT_DIR
 	DEFAULT_FORMAT DEFAULT_BITRATE COOKIE_FILE LADDER_SECONDS STALE_TRACK_AFTER_SECONDS
 	PACING_MIN_SEC PACING_MAX_SEC YOUTUBE_PLAYER_CLIENTS PROXY_FILE
 )

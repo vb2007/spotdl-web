@@ -82,6 +82,11 @@ services:
     # 768M limit and stayed there (45 aborted downloads x3: 236 -> 832 MB). Two arenas bound it.
     environment:
       MALLOC_ARENA_MAX: "2"
+      # v73: "Sign in with vb2007.hu", spotdl's client at the upstream's identity provider. Only
+      # `api` makes the token call; required here so a stack can't start without them (the other
+      # services read them from `.env` too: app/config.py's Settings requires both).
+      UPSTREAM_OAUTH_CLIENT_ID: ${UPSTREAM_OAUTH_CLIENT_ID:?set UPSTREAM_OAUTH_CLIENT_ID in .env (docs/DEPLOYMENT.md)}
+      UPSTREAM_OAUTH_CLIENT_SECRET: ${UPSTREAM_OAUTH_CLIENT_SECRET:?set UPSTREAM_OAUTH_CLIENT_SECRET in .env (docs/DEPLOYMENT.md)}
     healthcheck:
       # python:3.12-slim has neither curl nor wget; urllib is stdlib. urlopen raises
       # HTTPError on a non-2xx response (the 503 branch health.py returns when a
