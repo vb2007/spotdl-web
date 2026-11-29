@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -69,9 +69,10 @@
 		const here = next ? `${resolve('/login')}?${new URLSearchParams({ next })}` : resolve('/login');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- /login plus the `next` safeNext checked, which resolve() can't type
 		replaceState(here, {});
-		// After a tick, so the alert line (on the page from the start) announces it; focus on the
-		// action, the way to try again.
-		tick().then(() => {
+		// Later than the layout's own focus move on an in-app arrival (it goes to the heading after
+		// a tick), and after the alert line (on the page from the start) is there to announce it:
+		// focus on the action, the way to try again.
+		setTimeout(() => {
 			endedText = '';
 			errorMessage = said;
 			action?.focus();

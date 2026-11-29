@@ -1,12 +1,12 @@
 import { writeFileSync } from 'node:fs';
 import { expect, type Browser, type Locator, type Page, type Response } from '@playwright/test';
 import type { Job } from '../../src/lib/api';
-import { m, t } from './i18n';
+import { m, t, type Lang } from './i18n';
 import type { Identity } from './stack';
 import { freshTotp } from './totp';
 
 /** v73: /login's one action, "sign in with vb2007.hu" (in the page's language). */
-export function signInLink(page: Page, lang?: 'en' | 'hu'): Locator {
+export function signInLink(page: Page, lang?: Lang): Locator {
 	return page.getByRole('link', { name: t(m.login_signin, {}, lang), exact: true });
 }
 
@@ -33,12 +33,14 @@ export async function signInOnVb2007(
 /** Signs in through the real "Sign in with vb2007.hu" (the real upstream) and waits for the
  * dashboard. The context's vb2007.hu session is dropped first, so every sign-in starts at its
  * login form whoever signed in before. */
-export async function loginViaUi(page: Page, identity: Identity): Promise<void> {
+export async function loginViaUi(page: Page, identity: Identity, lang?: Lang): Promise<void> {
 	await page.context().clearCookies({ domain: /(^|\.)vb2007\.hu$/ });
 	if (new URL(page.url()).pathname !== '/login') await page.goto('/login');
-	await signInLink(page).click();
+	await signInLink(page, lang).click();
 	await signInOnVb2007(page, identity);
-	await expect(page.getByLabel(t(m.dashboard_submit_input_label), { exact: true })).toBeVisible({
+	await expect(
+		page.getByLabel(t(m.dashboard_submit_input_label, {}, lang), { exact: true })
+	).toBeVisible({
 		timeout: 20_000
 	});
 }
@@ -55,7 +57,8 @@ export async function signInAndSave(
 ): Promise<void> {
 	const context = await browser.newContext({ baseURL, locale: 'en-US' });
 	try {
-		await loginViaUi(await context.newPage(), identity);
+		// Outside a test (global setup): no project to take the language from; this context's is en.
+		await loginViaUi(await context.newPage(), identity, 'en');
 		const { cookies } = await context.storageState();
 		const host = new URL(baseURL).hostname;
 		// v52 (D6): the suite runs on http://127.0.0.1, where Playwright's request contexts (unlike

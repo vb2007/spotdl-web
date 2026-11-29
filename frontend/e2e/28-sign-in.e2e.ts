@@ -92,11 +92,14 @@ test('a wrong code, a replayed callback and one without its state each say so', 
 	page
 }) => {
 	// A real started sign-in (its state and this browser's binding cookie), stopped before
-	// vb2007.hu: the upstream's authorize redirect is answered here instead.
+	// vb2007.hu: the start is fetched for real, unfollowed, and its redirect answered here (a
+	// redirect's own hop can't be routed).
 	let authorize = '';
-	await page.route('https://api.vb2007.hu/oauth/authorize?*', (route) => {
-		authorize = route.request().url();
-		return route.fulfill({ status: 200, contentType: 'text/plain', body: 'held' });
+	await page.route('**/api/auth/login/start', async (route) => {
+		const response = await route.fetch({ maxRedirects: 0 });
+		const { location = '', ...headers } = response.headers();
+		authorize = location;
+		await route.fulfill({ status: 200, headers, contentType: 'text/plain', body: 'held' });
 	});
 	await page.goto('/login');
 	await signInLink(page).click();

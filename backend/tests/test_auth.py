@@ -157,7 +157,9 @@ def test_a_state_store_outage_fails_the_start_closed(client, monkeypatch):
 def _assert_refused(response, db_session, status: int, code: str) -> None:
     assert (response.status_code, response.json()["code"]) == (status, code), response.text
     assert "SPOTDL_SESSION" not in response.headers.get("set-cookie", "")
-    assert _login_cookie_cleared(response)
+    # A refusal that spent this browser's sign-in clears its binding; one naming none (expired)
+    # leaves it, so a stray callback can't end a sign-in under way.
+    assert _login_cookie_cleared(response) is (code != "login_expired")
     assert _sessions(db_session) == 0
 
 
@@ -240,21 +242,37 @@ def test_a_state_store_outage_fails_the_callback_closed(client, monkeypatch, db_
     assert asked == [] and _sessions(db_session) == 0
 
 
-def test_the_callback_counts_against_the_address_limit(client, monkeypatch):
+def test_a_sign_in_costs_one_and_junk_callbacks_count_too(client, monkeypatch):
+    """v73: the address limit counts each start (a sign-in costs one: its callback doesn't count),
+    and each callback naming no sign-in of this browser's; over it, a junk callback is 429 before
+    anything is read, while a real sign-in's callback still finishes."""
     from app.config import get_settings
 
     store = FakeRedis()
     monkeypatch.setattr(auth.rate_limit, "_redis", lambda: store)
     monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
     _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
-    # A start and a callback per sign-in: the factor's worth of requests, then the next is over.
-    for _ in range(auth.rate_limit.ADDRESS_LIMIT_FACTOR // 2):
+    limit = auth.rate_limit.ADDRESS_LIMIT_FACTOR
+    for _ in range(limit - 2):
         assert client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c"}).status_code == 200
-    state = start_login(client)
-    over = client.post("/api/auth/login/callback", json={"state": state, "code": "c"})
+    assert sum(int(v) for v in store.values.values()) == limit - 2
+    started = start_login(client)
+    junk = client.post("/api/auth/login/callback", json={"state": "never-issued", "code": "c"})
+    assert (junk.status_code, junk.json()["code"]) == (400, "login_expired")
+    over = client.post("/api/auth/login/callback", json={"state": "never-issued", "code": "c"})
     assert (over.status_code, over.json()["code"]) == (429, "rate_limited")
-    # Counted before anything is read: the refused callback leaves its state alone.
-    assert upstream_auth.take(state) is not None
+    # The window is full, yet the sign-in started inside it finishes.
+    assert client.post("/api/auth/login/callback", json={"state": started, "code": "c"}).status_code == 200
+
+
+def test_a_newer_start_in_the_same_browser_replaces_the_earlier_one(client, monkeypatch, db_session):
+    """One sign-in per browser at a time: a second start rebinds the browser, so the first one's
+    callback (a second tab's, say) is expired, and the newer one still works."""
+    _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    first, second = start_login(client), start_login(client)
+    _assert_refused(client.post("/api/auth/login/callback", json={"state": first, "code": "c"}), db_session, 400, "login_expired")
+    client.cookies.delete("SPOTDL_LOGIN", path="/api/auth")
+    assert upstream_auth.take(second) is not None
 
 
 # --- no oracle: an off-list identity ---------------------------------------------------------------

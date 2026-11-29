@@ -367,15 +367,16 @@ def _signs_in_as_allowed(monkeypatch, store) -> list[int]:
 
 
 def test_one_address_is_limited_across_starts_and_callbacks_and_another_isnt(client, monkeypatch, low_limits, fake_redis):
-    """v73: the login limit counts every start and callback per address (ADDRESS_LIMIT_FACTOR
-    times LOGIN_RATE_LIMIT_FAILURES), a success too; over it, a start goes back to /login saying
-    so and a callback is 429. Another address isn't held back."""
+    """v73: the login limit counts every start per address (ADDRESS_LIMIT_FACTOR times
+    LOGIN_RATE_LIMIT_FAILURES), a success too, and every junk callback; over it, a start goes back
+    to /login saying so and a junk callback is 429. Another address isn't held back."""
     from app.services import rate_limit
 
     allowed = low_limits.login_rate_limit_failures * rate_limit.ADDRESS_LIMIT_FACTOR
     starts = [client.get("/api/auth/login/start", follow_redirects=False) for _ in range(allowed + 1)]
     assert [r.headers["location"].split("?")[0].endswith("/oauth/authorize") for r in starts] == [True] * allowed + [False]
     assert starts[allowed].headers["location"].startswith("/login?error=rate_limited&retry_after=")
+    # A junk callback from it is over the limit too.
     over = client.post("/api/auth/login/callback", json={"state": "x", "code": "y"})
     assert over.status_code == 429 and over.json()["code"] == "rate_limited"
     assert 1 <= int(over.headers["Retry-After"]) <= 900
@@ -442,14 +443,14 @@ def test_the_log_formatter_redacts_a_key_too():
 
 
 def test_a_callback_counts_before_the_upstream_is_asked(client, monkeypatch, low_limits, fake_redis):
-    """Review round 1 (M1), v73: counted first, so a burst of callbacks can't all read the same count."""
+    """Review round 1 (M1), v73: counted at the start, before the upstream is ever asked."""
     from login_support import start_login
 
     counts = _signs_in_as_allowed(monkeypatch, fake_redis)
     for _ in range(2):
         assert client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c"}).status_code == 200
-    # Each callback counted itself (and its start) before its exchange.
-    assert counts == [2, 4]
+    # Each sign-in was counted once, at its start, before its exchange.
+    assert counts == [1, 2]
 
 
 def test_an_album_by_various_artists_has_no_artist_to_cascade_to(client, user_key, monkeypatch, db_session):

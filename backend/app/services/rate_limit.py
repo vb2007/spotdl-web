@@ -1,6 +1,6 @@
-"""Redis-backed fixed-window rate limits (v53): sign-ins per client address (v73: every start and
-callback of "Sign in with vb2007.hu"), job creates per user and per API key, and (v65) short link
-resolves per user.
+"""Redis-backed fixed-window rate limits (v53): sign-ins per client address (v73: every start of
+"Sign in with vb2007.hu", and every callback naming no started sign-in), job creates per user and
+per API key, and (v65) short link resolves per user.
 
 A window starts at a bucket's first counted event and lasts its `window` seconds (INCR, then
 EXPIRE NX), so `Retry-After` is the bucket's remaining TTL. Limits are best effort: a Redis
@@ -94,8 +94,8 @@ def client_address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-# The per-address limit, as a multiple of LOGIN_RATE_LIMIT_FAILURES: a sign-in is two requests
-# (start, callback), a household shares an address, and v53 set it this loose for any email.
+# The per-address limit, as a multiple of LOGIN_RATE_LIMIT_FAILURES: a household shares an
+# address, and v53 set it this loose for any email.
 ADDRESS_LIMIT_FACTOR = 5
 
 
@@ -105,11 +105,12 @@ def _address_bucket(address: str) -> str:
 
 
 def hit_login(address: str) -> None:
-    """v73: counts one sign-in request (its start or its callback) for the client address, and
-    raises 429 `rate_limited` once the window holds more than LOGIN_RATE_LIMIT_FAILURES times
-    ADDRESS_LIMIT_FACTOR of them. Every request counts, a success too: the password is the
-    upstream's to limit now, and this only bounds what one address makes spotdl ask of it. A Redis
-    error lets the request through (fail open, logged)."""
+    """v73: counts one sign-in request for the client address (a start, or a callback naming no
+    sign-in this browser started: routers/auth.py), and raises 429 `rate_limited` once the window
+    holds more than LOGIN_RATE_LIMIT_FAILURES times ADDRESS_LIMIT_FACTOR of them. A success counts
+    too: the password is the upstream's to limit now, and this only bounds what one address makes
+    spotdl store and ask of the upstream. A Redis error lets the request through (fail open,
+    logged)."""
     settings = get_settings()
     limit = settings.login_rate_limit_failures
     if limit <= 0:

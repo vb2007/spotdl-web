@@ -344,7 +344,9 @@ def _refused(status: int, code: str, detail: str) -> ApiError:
 
 
 def _login_expired() -> ApiError:
-    return _refused(400, "login_expired", "The sign-in expired or was already used; sign in again")
+    """No sign-in of this browser's: its `SPOTDL_LOGIN` is left alone (a stray or forged callback
+    must not end a sign-in still under way here)."""
+    return ApiError(400, "login_expired", "The sign-in expired or was already used; sign in again")
 
 
 def _login_failed() -> ApiError:
@@ -358,7 +360,6 @@ async def login_callback(
     """v73: the upstream's answer, posted by the /login/callback page. The sign-in's state works
     once and only in the browser that started it; then the code is exchanged server-to-server
     (upstream_auth.exchange) and the shared login tail runs. Answers the session and `next`."""
-    await run_in_threadpool(rate_limit.hit_login, rate_limit.client_address(request))
     pending = None
     if payload.state and storable(payload.state):
         try:
@@ -367,6 +368,10 @@ async def login_callback(
         except upstream_auth.StateStoreError:
             raise _login_unavailable() from None
     if pending is None or not pending.bound_to(request.cookies.get(LOGIN_COOKIE_NAME)):
+        # Counted against the address's login limit: a callback naming no sign-in of this
+        # browser's. One that does was counted at its start (a sign-in costs one), and only it can
+        # reach the upstream.
+        await run_in_threadpool(rate_limit.hit_login, rate_limit.client_address(request))
         raise _login_expired()
     if payload.error is not None:
         if payload.error == "access_denied":

@@ -175,9 +175,9 @@ class Settings(BaseSettings):
     matrix_room_id: str | None = Field(default=None, alias="MATRIX_ROOM_ID")
 
     # Rate limits (v53), app/services/rate_limit.py. All optional; a limit of 0 turns that
-    # limiter off. Sign-ins count per client address (v73: every start and callback, at
-    # LOGIN_RATE_LIMIT_FAILURES times rate_limit.ADDRESS_LIMIT_FACTOR), job creates per user
-    # and per API key.
+    # limiter off. Sign-ins count per client address (v73: every start, and every callback naming
+    # no started sign-in, at LOGIN_RATE_LIMIT_FAILURES times rate_limit.ADDRESS_LIMIT_FACTOR), job
+    # creates per user and per API key.
     login_rate_limit_failures: int = Field(default=10, ge=0, alias="LOGIN_RATE_LIMIT_FAILURES")
     login_rate_limit_window_seconds: int = Field(
         default=900, ge=1, alias="LOGIN_RATE_LIMIT_WINDOW_SECONDS"
