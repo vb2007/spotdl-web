@@ -39,6 +39,8 @@ STATE_PREFIX = "spotdl:login-state:"
 # (upstream v3.6.0 words it so; tests pin it).
 ACCOUNT_UNAVAILABLE = "The code's account was deleted or suspended."
 _TIMEOUT = 10.0
+# The token endpoint's 400 `error`s (docs/oauth.md, "Token errors").
+_TOKEN_ERRORS = ("invalid_request", "invalid_grant", "unsupported_grant_type")
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,7 @@ class PendingLogin:
 
     def bound_to(self, binding: str | None) -> bool:
         """Whether this browser started it: its `SPOTDL_LOGIN` cookie hashes to the stored one."""
-        return binding is not None and hmac.compare_digest(_hash(binding), self.binding_hash)
+        return binding is not None and hmac.compare_digest(_sha256(binding), self.binding_hash)
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,7 @@ class Unavailable:
 ExchangeResult = SignedIn | Rejected | AccountUnavailable | RateLimited | Unavailable
 
 
-def _hash(value: str) -> str:
+def _sha256(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8", "surrogatepass")).hexdigest()
 
 
@@ -132,7 +134,7 @@ def _redis() -> redis.Redis:
 
 def _state_key(state: str) -> str:
     # Hashed: the Redis keyspace never holds the state the browser's URL carries.
-    return STATE_PREFIX + _hash(state)
+    return STATE_PREFIX + _sha256(state)
 
 
 def begin(next_path: str | None) -> tuple[str, str]:
@@ -151,7 +153,7 @@ def begin(next_path: str | None) -> tuple[str, str]:
             "nonce": nonce,
             "next": next_path,
             "redirect_uri": callback,
-            "binding_hash": _hash(binding),
+            "binding_hash": _sha256(binding),
         }
     )
     try:
@@ -244,8 +246,9 @@ async def exchange(code: str, pending: PendingLogin) -> ExchangeResult:
         body = _body(response)
         if body.get("error") == "invalid_grant" and body.get("error_description") == ACCOUNT_UNAVAILABLE:
             return AccountUnavailable()
+        # Only a known RFC 6749 error code is logged: an echoed field could carry the request.
         error = body.get("error")
-        logger.info("Upstream token exchange refused: %s", error if isinstance(error, str) else "?")
+        logger.info("Upstream token exchange refused: %s", error if error in _TOKEN_ERRORS else "?")
         return Rejected()
     if status != 200:
         logger.warning("Upstream token exchange answered %s", status)
