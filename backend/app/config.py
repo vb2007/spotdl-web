@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     upstream_auth_base_url: str = Field(
         default="https://api.vb2007.hu", alias="UPSTREAM_AUTH_BASE_URL"
     )
+    # v73: spotdl's client at the upstream's identity provider ("Sign in with vb2007.hu",
+    # services/upstream_auth.py). Required: production's is registered upstream as `spotdl`, dev and
+    # the agent slots share `spotdl-dev` (localhost:5173-5178). The secret is a SecretStr, read only
+    # into the token call's Basic credentials, so it can't reach a log line or a repr.
+    upstream_oauth_client_id: str = Field(alias="UPSTREAM_OAUTH_CLIENT_ID")
+    upstream_oauth_client_secret: SecretStr = Field(alias="UPSTREAM_OAUTH_CLIENT_SECRET")
     session_secret: str = Field(alias="SESSION_SECRET")
 
     # v72: a dev override only. In production `is_admin` follows the upstream's `isSuperuser`
@@ -169,7 +175,8 @@ class Settings(BaseSettings):
     matrix_room_id: str | None = Field(default=None, alias="MATRIX_ROOM_ID")
 
     # Rate limits (v53), app/services/rate_limit.py. All optional; a limit of 0 turns that
-    # limiter off. Failed logins count per email and client address, job creates per user
+    # limiter off. Sign-ins count per client address (v73: every start and callback, at
+    # LOGIN_RATE_LIMIT_FAILURES times rate_limit.ADDRESS_LIMIT_FACTOR), job creates per user
     # and per API key.
     login_rate_limit_failures: int = Field(default=10, ge=0, alias="LOGIN_RATE_LIMIT_FAILURES")
     login_rate_limit_window_seconds: int = Field(
