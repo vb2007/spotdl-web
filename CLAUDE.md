@@ -42,9 +42,9 @@ auth onto `vb2007.hu-api` v3 (MFA, then "Sign in with vb2007.hu", upstream statu
 - **A PR isn't merge-ready until every change is re-tested against the real stack** (local compose,
   real Postgres, real network), not just `pytest`: unit tests pass while a fix fails on the real runtime.
 - **Mocked verification is not verification.** A feature touching the network, a proxy or the database needs one real
-  end-to-end run. Login included: at least one identity goes through the real upstream `vb2007.hu-api` (local
-  `host.docker.internal:3000` if running, else `https://api.vb2007.hu`; registration mails a code now, so reuse slot identities
-  and never turn MFA on a shared one), not only the direct-session-mint fallback (GOTCHAS v15). Skip only if neither is reachable.
+  end-to-end run. Login included: at least one identity signs in through the real "Sign in with vb2007.hu" (v73: the real
+  authorize page on vb2007.hu, the dev client `spotdl-dev` on `api.vb2007.hu`; e2e's global setup does it with Playwright; reuse
+  the slot identities, never turn MFA on a shared one), not only the direct-session-mint fallback (GOTCHAS v15). Skip only if it is unreachable.
 - **Upstream code changes go in as detailed template issues** in `vb2007.hu-api`/`-vue` (a full IdP included); config-only ones go over SSH or to the owner.
 - **Context comes from graphify, not exploration agents** (`query`/`path`/`explain` first; `update .` after code changes).
 - **Every version slice bumps the one shared app version**: identical `major.minor.patch` (master . slice, e.g. v21 →
@@ -82,7 +82,7 @@ name and role; never copy one's into another.
 | Frontend | SvelteKit + TypeScript |
 | Live updates | SSE (WebSocket later if genuinely needed) |
 | Ingress | Cloudflare Tunnel only — no port forwarding, ever |
-| Auth | Own session cookie + allowlist; identity from `vb2007.hu-api`: v71 proxies password + MFA (TOTP/email/recovery), v73 replaces it with "Sign in with vb2007.hu" (auth code + PKCE, vb2007.hu-api#575). An off-list address never learns more than a wrong password tells it |
+| Auth | Own session cookie + allowlist; identity from `vb2007.hu-api` as identity provider: "Sign in with vb2007.hu" (v73, auth code + PKCE, vb2007.hu-api#575; v71's password proxy deleted). The user signs in on vb2007.hu with any method; spotdl exchanges the one-time code server-to-server and never sees a password. An off-list identity gets one refusal whatever the upstream said of it |
 | Rate-limit handling | Per-track ladder **+** global circuit breaker |
 | Proxy strategy | Direct first → on failure wait out the ladder → *then* proxy |
 | Dedup | Global ledger keyed on Spotify track ID + disk reconciliation |

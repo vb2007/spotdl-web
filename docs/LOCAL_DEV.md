@@ -34,6 +34,14 @@ production follows the upstream's `isSuperuser`, and no test identity is api.vb2
 notably `LADDER_SECONDS` is pre-shortened to seconds instead of hours, since testing the real
 retry ladder shouldn't take literal days.
 
+**Sign-in (v73).** `UPSTREAM_OAUTH_CLIENT_ID=spotdl-dev` and `UPSTREAM_OAUTH_CLIENT_SECRET` are the
+dev client at the identity provider, registered on `api.vb2007.hu` (ask the owner for the secret;
+never commit it). It accepts the callbacks `http://localhost:5173`–`5178/login/callback` and
+`http://127.0.0.1:5173`–`5178/login/callback`, so `UPSTREAM_AUTH_BASE_URL` must be
+`https://api.vb2007.hu` (a local `vb2007.hu-api` has no dev client unless one is added to its own
+`OAUTH_CLIENTS`). The callback comes back to the `FRONTEND_ORIGINS` entry you started on (a
+sign-in's binding cookie belongs to that host), so sign in on the origin you browse.
+
 `worker-meta` bind-mounts `./proxies.txt` (see `docker-compose.override.yml`), so a file needs
 to exist at the project root before `docker compose up` or Docker creates an empty directory
 there instead (silently breaking `sync_from_file()` — see the v07 gotchas in `docs/GOTCHAS.md`):
@@ -93,11 +101,11 @@ sign in at once, with no restart. `ALLOWED_EMAILS` only seeds a fresh database (
 imports it); editing it later does nothing but make `api` log a startup warning. `ADMIN_EMAIL` stays
 whichever test account should be the dev operator.
 
-The second identity's `users` row is created automatically on its first successful login — real
-login needs a real password against whichever upstream `UPSTREAM_AUTH_BASE_URL` points at
-(`host.docker.internal:3000` if the local `vb2007.hu-api` instance is running, otherwise the live
-`https://api.vb2007.hu`; see `docs/GOTCHAS.md`'s v17 standing rule). Reuse an existing test
-identity (a slot's are in `.git/agent-stack/e2e.s<slot>.env`) rather than registering one.
+The second identity's `users` row is created automatically on its first successful sign-in. Since
+v73 that is "Sign in with vb2007.hu" in a browser, through the real authorize page, so the identity
+must be an account on the upstream the dev client is registered with (`api.vb2007.hu`; see
+`docs/GOTCHAS.md`'s v17 standing rule). Reuse an existing test identity (a slot's are in
+`.git/agent-stack/e2e.s<slot>.env`) rather than registering one.
 
 > **2026-11-25 (v71): registration changed.** It's two steps now: `POST /auth/register
 > {username, email, password}` mails a 6-digit code (`202`), then `POST /auth/register/verify
@@ -278,9 +286,13 @@ Diagnose a flake from its trace; don't re-run it into a pass.
 
 **How it stays cheap on the real stack**
 
-- Global setup logs both identities in once through the real `/api/auth/login`, cancels anything
-  they left in flight, archives the rest ("clear log"), and seeds one job each. The specs reuse
-  those sessions. Only spec 1 drives the login form itself.
+- Global setup signs both identities in once through the real "Sign in with vb2007.hu" (v73:
+  Playwright drives vb2007.hu's own authorize page, each identity in a fresh browser context, then
+  saves only its `SPOTDL_SESSION`), plus the TOTP identity (`E2E_MFA_*`) when the run has one,
+  cancels anything they left in flight, archives the rest ("clear log"), and seeds one job each.
+  The specs reuse those sessions; the ones about signing in (1, 14, 16, 20, 23, 27, 28) drive the
+  authorize page themselves. vb2007.hu's pages are English in every project. A TOTP step is used
+  once across the run's processes (`.auth/totp-step`).
 - Every job a default run creates is a track **already in the dev ledger** (`skipped_duplicate`,
   resolved in milliseconds by `worker-dl`'s dedup gate) or a Spotify id that doesn't exist (a
   `failed` expansion). The tracks are listed in `e2e/support/stack.ts`'s `LEDGER_TRACKS`, and they
@@ -399,8 +411,14 @@ Everything else is already per slot: the project name prefixes every container, 
 named volume (Redis's data included), and `./downloads`, `./test-library` and `./proxies.txt` are
 relative to the worktree (`up` creates them, so Docker doesn't create them root-owned).
 
-**Logins.** Each slot logs in through the real upstream its `.env.agent` names
-(`UPSTREAM_AUTH_BASE_URL`, copied from `.env`). Register its two identities there once, with a
+**Logins.** **v73 (2026-11-30):** a slot signs in through the real "Sign in with vb2007.hu", the
+dev client on `api.vb2007.hu` (`UPSTREAM_OAUTH_CLIENT_*` and `UPSTREAM_AUTH_BASE_URL`, copied from
+`.env`), so its identities are live `api.vb2007.hu` accounts, which need a real mailbox to register.
+Slot 1's (`.git/agent-stack/e2e.s1.env`) are the owner's Gmail aliases; `AGENT_ADMIN_EMAIL` takes
+reserved domains only, so after each `up` its admin is put back by hand (`ADMIN_EMAIL=` in
+`.env.agent`, then `scripts/agent_stack.sh 1 run docker compose up -d api worker-meta worker-expand
+beat`; `up` rewrites `.env.agent`) and the user is allowlisted with a row (`agent_stack.sh 1 psql`).
+What follows is the pre-v73 procedure, against the upstream `.env.agent` names. Register its two identities there once, with a
 plain alphanumeric username (§4). From the host, a `host.docker.internal:3000` upstream is
 `localhost:3000`:
 
