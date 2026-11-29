@@ -307,8 +307,12 @@ async def login_start(request: Request, next: str | None = None) -> RedirectResp
         await run_in_threadpool(rate_limit.hit_login, rate_limit.client_address(request))
     except ApiError as limited:
         return _to_login_page("rate_limited", next_path, limited.params.get("retry_after"))
+    # Which of FRONTEND_ORIGINS the browser is on: its same-origin Referer (the link on /login).
+    # Anything else falls back to the first (upstream_auth.redirect_uri).
+    referer = urlsplit(request.headers.get("referer", ""))
+    origin = f"{referer.scheme}://{referer.netloc}" if referer.scheme and referer.netloc else None
     try:
-        authorize_url, binding = await run_in_threadpool(upstream_auth.begin, next_path)
+        authorize_url, binding = await run_in_threadpool(upstream_auth.begin, next_path, origin)
     except upstream_auth.StateStoreError:
         return _to_login_page("login_unavailable", next_path)
     response = RedirectResponse(authorize_url, status_code=302)

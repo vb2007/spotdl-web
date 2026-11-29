@@ -437,3 +437,23 @@ def test_no_router_keeps_a_shared_error_to_raise():
         if isinstance(value, BaseException)
     ]
     assert shared == []
+
+
+@pytest.mark.parametrize(
+    ("referer", "callback"),
+    [
+        ("http://127.0.0.1:5173/login?next=%2Fshare", "http://127.0.0.1:5173/login/callback"),
+        ("http://localhost:5173/login", "http://localhost:5173/login/callback"),
+        ("https://evil.example/login", "http://localhost:5173/login/callback"),
+        ("not a url", "http://localhost:5173/login/callback"),
+        (None, "http://localhost:5173/login/callback"),
+    ],
+)
+def test_the_callback_is_on_the_frontend_origin_the_browser_started_on(client, referer, callback):
+    """v73: the `SPOTDL_LOGIN` cookie belongs to the host the start ran on, so the callback must
+    come back there: the FRONTEND_ORIGINS entry the link's Referer names, else the first."""
+    headers = {"Referer": referer} if referer else {}
+    started = client.get("/api/auth/login/start", headers=headers, follow_redirects=False)
+    query = parse_qs(urlsplit(started.headers["location"]).query)
+    assert query["redirect_uri"] == [callback]
+    assert upstream_auth.take(query["state"][0]).redirect_uri == callback

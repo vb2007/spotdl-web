@@ -106,11 +106,13 @@ def _b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
-def redirect_uri() -> str:
-    """The callback on this deployment's origin, exactly as registered upstream: the first
-    FRONTEND_ORIGINS entry (production's `https://spotdl.vb2007.hu`, a dev stack's
-    `http://localhost:<WEB_PORT>`). Not the request's Host: nginx and Vite's proxy rewrite it."""
-    return get_settings().frontend_origins[0].rstrip("/") + CALLBACK_PATH
+def redirect_uri(origin: str | None = None) -> str:
+    """The callback, exactly as registered upstream, on `origin` when it's one of FRONTEND_ORIGINS
+    (the one the browser started on: its `SPOTDL_LOGIN` cookie belongs to that host), else the
+    first (production's `https://spotdl.vb2007.hu`). Not the request's Host: nginx and Vite's proxy
+    rewrite it."""
+    origins = [o.rstrip("/") for o in get_settings().frontend_origins]
+    return (origin if origin in origins else origins[0]) + CALLBACK_PATH
 
 
 # --- The pending sign-in store ------------------------------------------------------------------
@@ -137,16 +139,17 @@ def _state_key(state: str) -> str:
     return STATE_PREFIX + _sha256(state)
 
 
-def begin(next_path: str | None) -> tuple[str, str]:
+def begin(next_path: str | None, origin: str | None = None) -> tuple[str, str]:
     """Starts a sign-in: (the upstream authorize URL to send the browser to, the binding for its
-    `SPOTDL_LOGIN` cookie). `next_path` is already checked (routers/auth.safe_next)."""
+    `SPOTDL_LOGIN` cookie). `next_path` is already checked (routers/auth.safe_next); `origin` is
+    where the browser started (see `redirect_uri`)."""
     settings = get_settings()
     state = secrets.token_urlsafe(32)
     # 32 random bytes as base64url: 43 characters, all from the verifier's alphabet.
     verifier = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     binding = secrets.token_urlsafe(32)
-    callback = redirect_uri()
+    callback = redirect_uri(origin)
     value = json.dumps(
         {
             "verifier": verifier,
