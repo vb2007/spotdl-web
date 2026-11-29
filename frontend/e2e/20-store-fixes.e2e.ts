@@ -7,7 +7,7 @@ import {
 	userIdentity
 } from './support/stack';
 import { m, t } from './support/i18n';
-import { loginViaUi, logoutViaUi, openDashboard } from './support/ui';
+import { loginViaUi, logoutViaUi, openDashboard, signInLink } from './support/ui';
 
 // Spec 20 (v62): the store and navigation fixes F1-F10, against the real stack.
 
@@ -574,7 +574,7 @@ test.describe('F9: a sign-out reaches the other tabs at once', () => {
 		expect(took).toBeLessThan(1_000);
 		// The push did it: no 401 reached tab B before it left for /login.
 		expect(b401s).toEqual([]);
-		await expect(b.getByRole('button', { name: t(m.login_connect), exact: true })).toBeVisible();
+		await expect(signInLink(b)).toBeVisible();
 		test.info().annotations.push({
 			type: 'tab B on /login after',
 			description: `${took} ms; requests: ${bRequests.join(', ')}`

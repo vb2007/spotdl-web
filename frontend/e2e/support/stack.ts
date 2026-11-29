@@ -8,6 +8,8 @@ import { E2E_DIR, REPO_ROOT, requireEnv } from './env';
 export const AUTH_DIR = path.join(E2E_DIR, '.auth');
 export const ADMIN_STATE = path.join(AUTH_DIR, 'admin.json');
 export const USER_STATE = path.join(AUTH_DIR, 'user.json');
+/** v73: the MFA identity's session, when the run has one (`E2E_MFA_*`). */
+export const MFA_STATE = path.join(AUTH_DIR, 'mfa.json');
 const SEED_FILE = path.join(AUTH_DIR, 'seed.json');
 /** Written first by global setup (and removed before it), so teardown never checks a window
  * belonging to an earlier run, even when this run's setup failed part-way. */
@@ -16,6 +18,8 @@ const RUN_FILE = path.join(AUTH_DIR, 'run.json');
 export interface Identity {
 	email: string;
 	password: string;
+	/** v73: an MFA identity's TOTP secret: vb2007.hu's sign-in asks for a code after the password. */
+	totpSecret?: string;
 }
 
 export function adminIdentity(): Identity {
@@ -24,6 +28,17 @@ export function adminIdentity(): Identity {
 
 export function userIdentity(): Identity {
 	return { email: requireEnv('E2E_USER_EMAIL'), password: requireEnv('E2E_USER_PASSWORD') };
+}
+
+/** v71: the dedicated TOTP identity (allowlisted, never a shared one), or null when the run has
+ * none. */
+export function mfaIdentity(): Identity | null {
+	const {
+		E2E_MFA_EMAIL: email,
+		E2E_MFA_PASSWORD: password,
+		E2E_MFA_TOTP_SECRET: totpSecret
+	} = process.env;
+	return email && password && totpSecret ? { email, password, totpSecret } : null;
 }
 
 /** v43: what spec 12 changed on the shared worker, written *before* it changes it, so the

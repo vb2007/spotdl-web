@@ -9,7 +9,7 @@
 # so it's re-runnable after any future version touching queries, endpoints, or events,
 # per CLAUDE.md's data-separation invariant.
 #
-# What it does: logs in as two distinct real identities (A, B), opens concurrent raw SSE
+# What it does: takes two distinct signed-in identities (A, B), opens concurrent raw SSE
 # captures (A's own channel, B's own channel, B attempting the admin all_users=true query
 # param, and -- if admin credentials are supplied -- the admin's real all-users
 # pattern-subscribe), has A create and cancel a real job on the real stack, and inspects
@@ -25,34 +25,35 @@
 #     job either. With an admin, the admin also creates and cancels a job of its own, and
 #     its view=all capture MUST contain both jobs while its view=others capture MUST contain
 #     A's job and MUST NOT contain the admin's own (others drops the admin's own channel).
-#   - v69, revocation (with an admin and B's email/password; SPOTDL_WEB_SKIP_REVOCATION=1
-#     skips it): B's stream is open, beside the admin's view=all and view=others streams, when
+#   - v69, revocation (with an admin; SPOTDL_WEB_SKIP_REVOCATION=1 skips it; it ends B's
+#     sessions, the saved one included, so B signs in again afterwards): B's stream is open, beside the admin's view=all and view=others streams, when
 #     the admin removes B's address from the allowlist. B's stream MUST end on its own, with
 #     its `session.revoked` event, and B's next request MUST be 401; the admin's two streams
 #     MUST stay open and carry no `session.revoked` (the control channel never matches the
 #     admin's pattern). B's address is added back at the end (B's sessions stay ended).
 #
-# Usage (against a running stack, local by default):
-#   SPOTDL_WEB_USER_A_EMAIL=a@example.com SPOTDL_WEB_USER_A_PASSWORD=... \
-#   SPOTDL_WEB_USER_B_EMAIL=b@example.com SPOTDL_WEB_USER_B_PASSWORD=... \
+# v73: sign-in is "Sign in with vb2007.hu", a browser's round trip through vb2007.hu's own page,
+# so this script signs nobody in. Each identity comes as a session it already has: the saved
+# session file the e2e suite's global setup writes for it (frontend/e2e/.auth/*.json, a real
+# sign-in through the real authorize page), or else a token minted directly (the documented
+# direct-session-mint fallback, docs/GOTCHAS.md v15; say so where you report the run).
+#
+# Usage (against a running stack, local by default; after an e2e run's global setup):
+#   SPOTDL_WEB_USER_A_STATE=frontend/e2e/.auth/user.json \
+#   SPOTDL_WEB_USER_B_STATE=frontend/e2e/.auth/mfa.json \
+#   SPOTDL_WEB_ADMIN_STATE=frontend/e2e/.auth/admin.json \
 #     ./scripts/verify_separation_sse.sh
 #
 # Env vars:
 #   SPOTDL_WEB_BASE_URL           default: http://127.0.0.1:${API_PORT:-8000} (v50: an agent
 #                                  slot's API port, e.g. API_PORT=8001 for slot 1)
-#   SPOTDL_WEB_USER_A_EMAIL / _PASSWORD   required -- must already be allowed to sign in (/users, v69)
-#   SPOTDL_WEB_USER_B_EMAIL / _PASSWORD   a DIFFERENT, non-admin user than A -- required
-#                                          unless SPOTDL_WEB_USER_B_TOKEN is set instead
-#   SPOTDL_WEB_USER_B_TOKEN       alternative to the email/password pair above: an
-#                                          already-minted SPOTDL_SESSION token for a second
-#                                          non-admin identity (e.g. via the direct-session
-#                                          -mint fallback documented in docs/GOTCHAS.md/
-#                                          CLAUDE.md, for when no second real-login-capable
-#                                          identity is available). Real login for at least
-#                                          one identity (A) is still exercised regardless.
-#   SPOTDL_WEB_ADMIN_EMAIL / _PASSWORD    optional -- if set, must be a real admin
-#                                          identity, distinct from A and B; enables the
-#                                          reverse-direction pattern-subscribe check
+#   SPOTDL_WEB_USER_A_STATE       required (or _TOKEN) -- A's saved session file; A must be allowed
+#                                  to sign in (/users, v69)
+#   SPOTDL_WEB_USER_B_STATE       required (or _TOKEN) -- a DIFFERENT, non-admin user than A
+#   SPOTDL_WEB_ADMIN_STATE        optional (or _TOKEN) -- a real admin identity, distinct from A
+#                                  and B; enables the reverse-direction pattern-subscribe check
+#                                  and the revocation check
+#   SPOTDL_WEB_<ROLE>_TOKEN       instead of a role's _STATE: its SPOTDL_SESSION token itself
 #   SPOTDL_WEB_TEST_TRACK_URL     default: a single well-known Spotify track (small,
 #                                  fast to expand) -- override if the default ever stops
 #                                  resolving
@@ -69,53 +70,45 @@ BASE_URL="${SPOTDL_WEB_BASE_URL:-http://127.0.0.1:${API_PORT:-8000}}"
 TEST_TRACK_URL="${SPOTDL_WEB_TEST_TRACK_URL:-https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT}"
 CAPTURE_SECONDS="${SPOTDL_WEB_CAPTURE_SECONDS:-60}"
 
-: "${SPOTDL_WEB_USER_A_EMAIL:?set SPOTDL_WEB_USER_A_EMAIL}"
-: "${SPOTDL_WEB_USER_A_PASSWORD:?set SPOTDL_WEB_USER_A_PASSWORD}"
-if [ -z "${SPOTDL_WEB_USER_B_TOKEN:-}" ]; then
-  : "${SPOTDL_WEB_USER_B_EMAIL:?set SPOTDL_WEB_USER_B_EMAIL, or SPOTDL_WEB_USER_B_TOKEN instead}"
-  : "${SPOTDL_WEB_USER_B_PASSWORD:?set SPOTDL_WEB_USER_B_PASSWORD, or SPOTDL_WEB_USER_B_TOKEN instead}"
-fi
-
 WORKDIR="$(mktemp -d)"
 trap 'jobs -p | xargs -r kill 2>/dev/null; rm -rf "$WORKDIR"' EXIT
 
-# Extracts the session token straight out of a raw Set-Cookie header rather than using
-# curl's own cookie-jar (-c/-b) mechanism -- the cookie is unconditionally `Secure`
-# (auth.py's _set_session_cookie), which a spec-compliant cookie jar refuses to replay
-# over plain http. Passing the token via an explicit `-H "Cookie: ..."` header instead
-# bypasses that jar logic entirely, matching what v17's own manual verification did.
-login() {
-  local email="$1" password="$2" headers_file
-  headers_file="$(mktemp -p "$WORKDIR")"
-  curl -sS -D "$headers_file" -o /dev/null \
-    -X POST "$BASE_URL/api/auth/login" \
-    -H "Content-Type: application/json" \
-    -d "{\"email\":\"$email\",\"password\":\"$password\"}"
-  local token
-  # `|| true`: under `set -eo pipefail`, a plain assignment whose right-hand side is a
-  # failing pipeline (grep finding no Set-Cookie line, e.g. on a genuine 401) aborts the
-  # whole script right here -- silently, before the deliberate diagnostic below ever gets
-  # a chance to run. Confirmed by reproducing it directly; the `|| true` makes the
-  # assignment itself always "succeed" so the empty-token check next is what actually
-  # decides pass/fail, not a bare script abort.
-  token="$(grep -i '^set-cookie: SPOTDL_SESSION=' "$headers_file" | head -n1 \
-    | sed -E 's/^[Ss]et-[Cc]ookie: SPOTDL_SESSION=([^;]+).*/\1/' | tr -d '\r\n')" || true
-  if [ -z "$token" ]; then
-    echo "login failed for $email -- no Set-Cookie in response (check credentials, and that the address is allowed on /users)" >&2
-    exit 1
+# v73: a role's SPOTDL_SESSION token, from SPOTDL_WEB_<ROLE>_TOKEN or its saved session file
+# (SPOTDL_WEB_<ROLE>_STATE, a Playwright storage state). Sent as an explicit `-H "Cookie: ..."`
+# header, never through curl's cookie jar: the cookie is `Secure`, which a spec-compliant jar
+# refuses to replay over plain http (matching what v17's own manual verification did).
+session_of() {
+  local role="$1" token_var="SPOTDL_WEB_$1_TOKEN" state_var="SPOTDL_WEB_$1_STATE"
+  if [ -n "${!token_var:-}" ]; then
+    echo "${!token_var}"
+    return
   fi
-  echo "$token"
+  [ -n "${!state_var:-}" ] || return 0
+  python3 -c '
+import json, sys
+cookies = [c for c in json.load(open(sys.argv[1]))["cookies"] if c["name"] == "SPOTDL_SESSION"]
+print(cookies[0]["value"] if cookies else "")' "${!state_var}"
 }
 
-echo "Logging in as A ($SPOTDL_WEB_USER_A_EMAIL)..."
-TOKEN_A="$(login "$SPOTDL_WEB_USER_A_EMAIL" "$SPOTDL_WEB_USER_A_PASSWORD")"
-if [ -n "${SPOTDL_WEB_USER_B_TOKEN:-}" ]; then
-  echo "Using pre-minted token for B..."
-  TOKEN_B="$SPOTDL_WEB_USER_B_TOKEN"
-else
-  echo "Logging in as B ($SPOTDL_WEB_USER_B_EMAIL)..."
-  TOKEN_B="$(login "$SPOTDL_WEB_USER_B_EMAIL" "$SPOTDL_WEB_USER_B_PASSWORD")"
-fi
+# A role's address, from its own session (`GET /api/auth/me`), empty when it isn't signed in.
+email_of() {
+  curl -sS "$BASE_URL/api/auth/me" -H "Cookie: SPOTDL_SESSION=$1" \
+    | python3 -c 'import json, sys
+try:
+    print(json.load(sys.stdin).get("email", ""))
+except ValueError:
+    print("")'
+}
+
+TOKEN_A="$(session_of USER_A)"
+TOKEN_B="$(session_of USER_B)"
+[ -n "$TOKEN_A" ] || { echo "set SPOTDL_WEB_USER_A_STATE (or _TOKEN)" >&2; exit 1; }
+[ -n "$TOKEN_B" ] || { echo "set SPOTDL_WEB_USER_B_STATE (or _TOKEN)" >&2; exit 1; }
+EMAIL_A="$(email_of "$TOKEN_A")"
+[ -n "$EMAIL_A" ] || { echo "A's session isn't signed in (sign in again, and check A is allowed on /users)" >&2; exit 1; }
+echo "A is $EMAIL_A."
+B_EMAIL="$(email_of "$TOKEN_B")"
+echo "B is ${B_EMAIL:-(not signed in)}."
 # B's all_users=true check below only means anything if B genuinely isn't admin -- catch
 # the easy-to-make mistake (reusing an admin identity for both B and ADMIN) with a clear
 # message instead of a confusing "FAIL" that's actually a test-setup error, not a real leak.
@@ -131,20 +124,18 @@ case "$ME_B" in
 esac
 case "$ME_B" in
   *'"is_admin":true'*)
-    echo "B (${SPOTDL_WEB_USER_B_EMAIL:-via SPOTDL_WEB_USER_B_TOKEN}) is admin -- the all_users=true check below would trivially pass for the wrong reason. Use a genuine non-admin identity for B." >&2
+    echo "B ($B_EMAIL) is admin -- the all_users=true check below would trivially pass for the wrong reason. Use a genuine non-admin identity for B." >&2
     exit 1
     ;;
 esac
 
-TOKEN_ADMIN=""
-if [ -n "${SPOTDL_WEB_ADMIN_EMAIL:-}" ]; then
-  echo "Logging in as admin ($SPOTDL_WEB_ADMIN_EMAIL)..."
-  TOKEN_ADMIN="$(login "$SPOTDL_WEB_ADMIN_EMAIL" "${SPOTDL_WEB_ADMIN_PASSWORD:?set SPOTDL_WEB_ADMIN_PASSWORD alongside SPOTDL_WEB_ADMIN_EMAIL}")"
+TOKEN_ADMIN="$(session_of ADMIN)"
+if [ -n "$TOKEN_ADMIN" ]; then
   ME="$(curl -sS "$BASE_URL/api/auth/me" -H "Cookie: SPOTDL_SESSION=$TOKEN_ADMIN")"
   case "$ME" in
-    *'"is_admin":true'*) ;;
+    *'"is_admin":true'*) echo "The admin's session is signed in." ;;
     *)
-      echo "SPOTDL_WEB_ADMIN_EMAIL is not actually an admin (got: $ME) -- skipping the reverse-direction check" >&2
+      echo "SPOTDL_WEB_ADMIN_STATE/_TOKEN is not a signed-in admin (got: $ME) -- skipping the reverse-direction check" >&2
       TOKEN_ADMIN=""
       ;;
   esac
@@ -196,7 +187,7 @@ echo "Creating a real job as A..."
 CREATE_RESPONSE="$(curl -sS -X POST "$BASE_URL/api/jobs" \
   -H "Content-Type: application/json" -H "Cookie: SPOTDL_SESSION=$TOKEN_A" \
   -d "{\"url\":\"$TEST_TRACK_URL\"}")"
-# `|| true`: same set -e/pipefail footgun as login()'s token extraction above -- without
+# `|| true`: the set -e/pipefail footgun (a failing pipeline in an assignment aborts) -- without
 # it, a response with no "id" field (a real failure worth the diagnostic below) instead
 # aborts the script silently right here.
 JOB_ID="$(echo "$CREATE_RESPONSE" | grep -oE '"id"[[:space:]]*:[[:space:]]*"[0-9a-f-]{36}"' | head -n1 | grep -oE '[0-9a-f-]{36}')" || true
@@ -321,13 +312,12 @@ if [ -n "$TOKEN_ADMIN" ]; then
 fi
 
 # --- v69: revocation -------------------------------------------------------------------------
-if [ -n "$TOKEN_ADMIN" ] && [ -n "${SPOTDL_WEB_USER_B_EMAIL:-}" ] && [ -z "${SPOTDL_WEB_USER_B_TOKEN:-}" ] \
-  && [ "${SPOTDL_WEB_SKIP_REVOCATION:-}" != "1" ]; then
+if [ -n "$TOKEN_ADMIN" ] && [ "${SPOTDL_WEB_SKIP_REVOCATION:-}" != "1" ]; then
   echo "Revocation: B's stream open beside the admin's while the admin removes B's address..."
   REV_B="$WORKDIR/revoke_b.log"
   REV_ADMIN_ALL="$WORKDIR/revoke_admin_all.log"
   REV_ADMIN_OTHERS="$WORKDIR/revoke_admin_others.log"
-  B_ADDRESS="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SPOTDL_WEB_USER_B_EMAIL")"
+  B_ADDRESS="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$B_EMAIL")"
   curl -sS -N --max-time 30 "$BASE_URL/api/stream" -H "Cookie: SPOTDL_SESSION=$TOKEN_B" >"$REV_B" 2>&1 &
   PID_REV_B=$!
   curl -sS -N --max-time 30 "$BASE_URL/api/stream?view=all" -H "Cookie: SPOTDL_SESSION=$TOKEN_ADMIN" >"$REV_ADMIN_ALL" 2>&1 &
@@ -376,7 +366,7 @@ if [ -n "$TOKEN_ADMIN" ] && [ -n "${SPOTDL_WEB_USER_B_EMAIL:-}" ] && [ -z "${SPO
   kill "$PID_REV_ALL" "$PID_REV_OTHERS" 2>/dev/null || true
   READDED="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/api/admin/allowlist" \
     -H "Cookie: SPOTDL_SESSION=$TOKEN_ADMIN" -H "Content-Type: application/json" \
-    -d "{\"email\":\"$SPOTDL_WEB_USER_B_EMAIL\"}")"
+    -d "{\"email\":\"$B_EMAIL\"}")"
   if [ "$READDED" = "201" ]; then
     echo "B's address is back on the allowlist."
   else

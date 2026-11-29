@@ -1,5 +1,11 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { request, type APIRequestContext, type FullConfig } from '@playwright/test';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	chromium,
+	request,
+	type APIRequestContext,
+	type Browser,
+	type FullConfig
+} from '@playwright/test';
 import type { Job, JobTracksPage } from '../src/lib/api';
 import { loadE2eEnv } from './support/env';
 import {
@@ -9,7 +15,9 @@ import {
 	RUN_FILE,
 	SEED_FILE,
 	USER_STATE,
+	MFA_STATE,
 	adminIdentity,
+	mfaIdentity,
 	detachedWebVolumes,
 	e2eDownloadsInFlight,
 	isSettled,
@@ -27,42 +35,27 @@ import {
 	type Seed,
 	type SeedJob
 } from './support/stack';
+import { signInAndSave } from './support/ui';
 
-/** Logs in through the real `/api/auth/login` (and so the real upstream), checks the identity
- * has the admin flag the suite expects of it, and saves the session for the specs to reuse. */
+/** Signs in in a fresh browser context of its own (`signInAndSave`), checks the identity has the
+ * admin flag the suite expects of it, and returns a request context on the saved session. */
 async function login(
+	browser: Browser,
 	baseURL: string,
 	identity: Identity,
-	expectAdmin: boolean,
+	expectAdmin: boolean | null,
 	statePath: string
 ): Promise<APIRequestContext> {
-	const context = await request.newContext({ baseURL });
-	const response = await context.post('/api/auth/login', {
-		data: { email: identity.email, password: identity.password }
-	});
-	if (!response.ok()) {
-		throw new Error(`login as ${identity.email} failed: ${response.status()}`);
-	}
-	const session = (await response.json()) as { is_admin: boolean };
-	if (session.is_admin !== expectAdmin) {
+	await signInAndSave(browser, baseURL, identity, statePath);
+	const signedIn = await request.newContext({ baseURL, storageState: statePath });
+	const session = (await (await signedIn.get('/api/auth/me')).json()) as { is_admin: boolean };
+	if (expectAdmin !== null && session.is_admin !== expectAdmin) {
 		throw new Error(
 			`${identity.email} has is_admin=${session.is_admin}; the suite needs it ${expectAdmin}. ` +
 				"Check the dev .env's ADMIN_EMAIL."
 		);
 	}
-	// v52 (D6): the suite runs on http://127.0.0.1, where Playwright's request contexts (unlike
-	// Chromium) never send a `Secure` cookie: they count only `localhost` as a secure origin over
-	// plain HTTP. The saved session drops the flag, so every context made from it (this one
-	// included, from here on) sends it. The server still sets it, and a login the browser makes
-	// itself (spec 1) keeps it.
-	await context.storageState({ path: statePath });
-	const state = JSON.parse(readFileSync(statePath, 'utf8')) as {
-		cookies: { secure: boolean }[];
-	};
-	for (const cookie of state.cookies) cookie.secure = false;
-	writeFileSync(statePath, JSON.stringify(state));
-	await context.dispose();
-	return request.newContext({ baseURL, storageState: statePath });
+	return signedIn;
 }
 
 /** Leaves the identity with nothing in flight and nothing unarchived, so every run starts from
@@ -169,8 +162,20 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 	// Before the first job is submitted, so teardown checks this run's window however setup ends.
 	writeFileSync(RUN_FILE, JSON.stringify({ startedAt }));
 
-	const admin = await login(baseURL, adminIdentity(), true, ADMIN_STATE);
-	const user = await login(baseURL, userIdentity(), false, USER_STATE);
+	// v73: one browser for the three sign-ins (each in its own context).
+	const browser = await chromium.launch();
+	let admin: APIRequestContext;
+	let user: APIRequestContext;
+	try {
+		admin = await login(browser, baseURL, adminIdentity(), true, ADMIN_STATE);
+		user = await login(browser, baseURL, userIdentity(), false, USER_STATE);
+		// v71's TOTP identity, when the run has one: its sign-in takes the authenticator step too.
+		const mfa = mfaIdentity();
+		rmSync(MFA_STATE, { force: true });
+		if (mfa) await (await login(browser, baseURL, mfa, null, MFA_STATE)).dispose();
+	} finally {
+		await browser.close();
+	}
 	// v46: a saved language (or clock) wins over the browser's, and every project pins its
 	// browser locale (en-US, or hu-HU for `hu`). Neither identity may carry one in from an
 	// earlier run or from a developer's own switch on /account. After login, so both users rows
