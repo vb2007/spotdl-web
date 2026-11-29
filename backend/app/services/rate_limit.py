@@ -1,14 +1,14 @@
-"""Redis-backed fixed-window rate limits (v53): failed logins per email and client address,
-job creates per user and per API key, (v65) short link resolves per user, and (v71) the login's
-second step per challenge and client address.
+"""Redis-backed fixed-window rate limits (v53): sign-ins per client address (v73: every start and
+callback of "Sign in with vb2007.hu"), job creates per user and per API key, and (v65) short link
+resolves per user.
 
 A window starts at a bucket's first counted event and lasts its `window` seconds (INCR, then
 EXPIRE NX), so `Retry-After` is the bucket's remaining TTL. Limits are best effort: a Redis
 outage lets the request through (logged), since locking every user out of login because
 Redis is down would be worse than an unthrottled minute.
 
-The limits are settings (`app/config.py`, all optional): LOGIN_RATE_LIMIT_FAILURES per
-LOGIN_RATE_LIMIT_WINDOW_SECONDS, and JOB_CREATE_RATE_LIMIT per
+The limits are settings (`app/config.py`, all optional): LOGIN_RATE_LIMIT_FAILURES (times
+ADDRESS_LIMIT_FACTOR) per LOGIN_RATE_LIMIT_WINDOW_SECONDS, and JOB_CREATE_RATE_LIMIT per
 JOB_CREATE_RATE_LIMIT_WINDOW_SECONDS. A limit of 0 turns that limiter off.
 """
 
@@ -24,7 +24,6 @@ from fastapi import Request
 
 from app.config import get_settings
 from app.errors import ApiError
-from app.services.upstream_auth import CHALLENGE_TTL_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -48,18 +47,14 @@ def _redis() -> redis.Redis:
     return _client
 
 
-def rate_limited(retry_after: int, reason: str | None = None) -> ApiError:
-    """The 429 every limit answers. v71: also the upstream's own 429s on login and MFA, with its
-    `reason` (`resendCooldown`, `mfaEmailLimit`) when it gave one."""
+def rate_limited(retry_after: int) -> ApiError:
+    """The 429 every limit answers, and (v71) the upstream's own on a sign-in."""
     retry_after = max(1, retry_after)
-    params: dict = {"retry_after": retry_after}
-    if reason:
-        params["reason"] = reason
     return ApiError(
         429,
         "rate_limited",
         "Too many requests; try again later",
-        params,
+        {"retry_after": retry_after},
         headers={"Retry-After": str(retry_after)},
     )
 
@@ -99,90 +94,35 @@ def client_address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-# The per-address bucket's limit, as a multiple of LOGIN_RATE_LIMIT_FAILURES: looser than the
-# email-and-address one (a household shares an address), but it stops one address spraying
-# guesses across many emails, each of which the upstream would otherwise be asked about.
+# The per-address limit, as a multiple of LOGIN_RATE_LIMIT_FAILURES: a sign-in is two requests
+# (start, callback), a household shares an address, and v53 set it this loose for any email.
 ADDRESS_LIMIT_FACTOR = 5
 
 
-def _login_bucket(email: str, address: str) -> str:
-    # Hashed, so the Redis keyspace never holds an email address. `surrogatepass`: a lone
-    # surrogate can't be UTF-8 encoded, and the caller refuses such an email anyway.
-    text = f"{email.strip().lower()}\n{_bucket_address(address)}"
-    digest = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
-    return f"{KEY_PREFIX}login:{digest}"
-
-
-def _address_bucket(address: str, kind: str = "login") -> str:
+def _address_bucket(address: str) -> str:
     digest = hashlib.sha256(_bucket_address(address).encode("utf-8", "surrogatepass")).hexdigest()
-    return f"{KEY_PREFIX}{kind}-address:{digest}"
+    return f"{KEY_PREFIX}login-address:{digest}"
 
 
-def hit_login(email: str, address: str) -> None:
-    """Counts this login attempt for its email and client address before the upstream is
-    asked, and raises 429 `rate_limited` once the window holds more than
-    LOGIN_RATE_LIMIT_FAILURES of them, so a right password is refused too until it ends.
-    Counted first, not after a failure: a burst of parallel guesses would otherwise all read
-    the same count and every one would reach the upstream. A success clears the email's bucket
-    (`clear_login_failures`), so what accumulates there is failures plus attempts in flight.
-    The address's own bucket (ADDRESS_LIMIT_FACTOR times looser) counts every attempt from it,
-    for any email, and isn't cleared by a success."""
+def hit_login(address: str) -> None:
+    """v73: counts one sign-in request (its start or its callback) for the client address, and
+    raises 429 `rate_limited` once the window holds more than LOGIN_RATE_LIMIT_FAILURES times
+    ADDRESS_LIMIT_FACTOR of them. Every request counts, a success too: the password is the
+    upstream's to limit now, and this only bounds what one address makes spotdl ask of it. A Redis
+    error lets the request through (fail open, logged)."""
     settings = get_settings()
     limit = settings.login_rate_limit_failures
     if limit <= 0:
         return
-    _hit(
-        ((_login_bucket(email, address), limit), (_address_bucket(address), limit * ADDRESS_LIMIT_FACTOR)),
-        settings.login_rate_limit_window_seconds,
-        "login attempt",
-    )
-
-
-def _hit(buckets, window: int, what: str) -> None:
-    """Counts one event in every (bucket, limit) and raises 429 when any is over its limit, with
-    the longest wait. A Redis error lets the event through (fail open, logged)."""
-    retry_after = None
+    bucket = _address_bucket(address)
     try:
-        for bucket, bucket_limit in buckets:
-            if _count(bucket, window) > bucket_limit:
-                ttl = _redis().ttl(bucket)
-                retry_after = max(retry_after or 0, ttl if ttl > 0 else 1)
+        if _count(bucket, settings.login_rate_limit_window_seconds) <= limit * ADDRESS_LIMIT_FACTOR:
+            return
+        ttl = _redis().ttl(bucket)
     except redis.RedisError:
-        logger.warning("rate_limit: %s not counted, Redis unavailable", what)
+        logger.warning("rate_limit: sign-in not counted, Redis unavailable")
         return
-    if retry_after is not None:
-        raise rate_limited(retry_after)
-
-
-def hit_mfa(challenge_id: str, address: str) -> None:
-    """v71: counts one second-step request (`/api/auth/mfa/verify` or `/email`) against its
-    challenge and its client address, by the login limit and window: the challenge's bucket at
-    LOGIN_RATE_LIMIT_FAILURES (upstream allows only 5 tries anyway; this caps the resends and the
-    requests sent after the tries ran out), the address's ADDRESS_LIMIT_FACTOR times looser."""
-    settings = get_settings()
-    limit = settings.login_rate_limit_failures
-    if limit <= 0:
-        return
-    challenge = hashlib.sha256(challenge_id.encode("utf-8", "surrogatepass")).hexdigest()
-    _hit(
-        (
-            (f"{KEY_PREFIX}mfa:{challenge}", limit),
-            (_address_bucket(address, "mfa"), limit * ADDRESS_LIMIT_FACTOR),
-        ),
-        # A wait of at most a challenge's whole life (its window starts at the first request).
-        min(settings.login_rate_limit_window_seconds, CHALLENGE_TTL_SECONDS),
-        "MFA request",
-    )
-
-
-def clear_login_failures(email: str, address: str) -> None:
-    """A successful login starts this email and address over."""
-    if get_settings().login_rate_limit_failures <= 0:
-        return
-    try:
-        _redis().delete(_login_bucket(email, address))
-    except redis.RedisError:
-        logger.warning("rate_limit: login failures not cleared, Redis unavailable")
+    raise rate_limited(ttl if ttl > 0 else 1)
 
 
 def hit_job_create(user_id: uuid.UUID, api_key_id: uuid.UUID | None) -> None:
