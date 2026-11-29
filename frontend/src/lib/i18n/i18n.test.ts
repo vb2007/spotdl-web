@@ -249,7 +249,6 @@ describe('plurals and numbers', () => {
 // no cascade. v65's /share does send `X-Spotdl-Client: share` and resolves short links, so
 // url_not_spotify and the short link codes do.
 const BACKEND_CODES = [
-	'invalid_credentials',
 	// v65
 	'url_not_spotify',
 	'short_link_unresolved',
@@ -307,14 +306,13 @@ const BACKEND_CODES = [
 	'email_already_allowed',
 	'cannot_remove_admin',
 	'allowed_email_not_found',
-	// v71
+	// v71, v73
 	'account_suspended',
-	'mfa_unsupported',
-	'mfa_code_invalid',
-	'mfa_expired',
-	'mfa_method_off',
-	'mail_unavailable',
-	'login_unavailable'
+	'login_unavailable',
+	'login_not_allowed',
+	'login_denied',
+	'login_expired',
+	'login_failed'
 ];
 const CLIENT_CODES = [
 	'request_invalid',
