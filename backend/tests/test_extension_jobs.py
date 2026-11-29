@@ -351,43 +351,41 @@ def test_a_keys_creates_count_against_its_user_too(client, authenticated_client,
     assert client.post("/api/jobs", json={"url": "search"}).status_code == 429
 
 
-def _fail_upstream(monkeypatch):
-    async def fake(email, password):
-        return auth_router.upstream_auth.Ok("upstream-session") if password == "right" else auth_router.upstream_auth.Invalid()
+def _signs_in_as_allowed(monkeypatch, store) -> list[int]:
+    """v73: the token exchange answers the allowed identity; returns, per exchange, the address
+    bucket's count when it was asked."""
+    from app.services import upstream_auth
 
-    monkeypatch.setattr(auth_router.upstream_auth, "login", fake)
+    counts: list[int] = []
+
+    async def fake(code, pending):
+        counts.append(sum(int(v) for k, v in store.values.items() if k.startswith("spotdl:ratelimit:login-address:")))
+        return upstream_auth.SignedIn("allowed@example.com", upstream_auth.Identity())
+
+    monkeypatch.setattr(auth_router.upstream_auth, "exchange", fake)
+    return counts
 
 
-def test_the_n_plus_first_failed_login_is_429_even_with_the_right_password(client, monkeypatch, low_limits, fake_redis):
-    _fail_upstream(monkeypatch)
-    for _ in range(2):
-        response = client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "wrong"})
-        assert response.status_code == 401
-    response = client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "right"})
-    assert response.status_code == 429
-    assert response.json()["code"] == "rate_limited"
-    assert 1 <= int(response.headers["Retry-After"]) <= 900
+def test_one_address_is_limited_across_starts_and_callbacks_and_another_isnt(client, monkeypatch, low_limits, fake_redis):
+    """v73: the login limit counts every start and callback per address (ADDRESS_LIMIT_FACTOR
+    times LOGIN_RATE_LIMIT_FAILURES), a success too; over it, a start goes back to /login saying
+    so and a callback is 429. Another address isn't held back."""
+    from app.services import rate_limit
 
-    # Another address isn't held back by this one's failures.
-    other = client.post(
-        "/api/auth/login",
-        json={"email": "allowed@example.com", "password": "right"},
-        headers={"X-Real-IP": "198.51.100.7"},
-    )
-    assert other.status_code == 200
+    allowed = low_limits.login_rate_limit_failures * rate_limit.ADDRESS_LIMIT_FACTOR
+    starts = [client.get("/api/auth/login/start", follow_redirects=False) for _ in range(allowed + 1)]
+    assert [r.headers["location"].split("?")[0].endswith("/oauth/authorize") for r in starts] == [True] * allowed + [False]
+    assert starts[allowed].headers["location"].startswith("/login?error=rate_limited&retry_after=")
+    over = client.post("/api/auth/login/callback", json={"state": "x", "code": "y"})
+    assert over.status_code == 429 and over.json()["code"] == "rate_limited"
+    assert 1 <= int(over.headers["Retry-After"]) <= 900
+
+    other = client.get("/api/auth/login/start", headers={"X-Real-IP": "198.51.100.7"}, follow_redirects=False)
+    assert other.headers["location"].split("?")[0].endswith("/oauth/authorize")
 
     fake_redis.values.clear()
     fake_redis.expires.clear()
-    assert client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "right"}).status_code == 200
-
-
-def test_a_successful_login_clears_the_failures(client, monkeypatch, low_limits):
-    _fail_upstream(monkeypatch)
-    login = lambda pw: client.post("/api/auth/login", json={"email": "allowed@example.com", "password": pw})  # noqa: E731
-    assert login("wrong").status_code == 401
-    assert login("right").status_code == 200
-    assert login("wrong").status_code == 401
-    assert login("right").status_code == 200
+    assert client.get("/api/auth/login/start", follow_redirects=False).headers["location"].split("?")[0].endswith("/oauth/authorize")
 
 
 def test_a_redis_outage_lets_requests_through(authenticated_client, monkeypatch, low_limits):
@@ -443,21 +441,15 @@ def test_the_log_formatter_redacts_a_key_too():
     assert "sdw_0a1b2c3d_[redacted]" in line
 
 
-def test_a_login_attempt_counts_before_the_upstream_is_asked(client, monkeypatch, low_limits, fake_redis):
-    """Review round 1 (M1): counted first, so parallel guesses can't all read the same count."""
-    seen = []
+def test_a_callback_counts_before_the_upstream_is_asked(client, monkeypatch, low_limits, fake_redis):
+    """Review round 1 (M1), v73: counted first, so a burst of callbacks can't all read the same count."""
+    from login_support import start_login
 
-    async def fake(email, password):
-        seen.append(sum(v for k, v in fake_redis.values.items() if k.startswith("spotdl:ratelimit:login:")))
-        return auth_router.upstream_auth.Invalid()
-
-    monkeypatch.setattr(auth_router.upstream_auth, "login", fake)
+    counts = _signs_in_as_allowed(monkeypatch, fake_redis)
     for _ in range(2):
-        client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "x"})
-    assert seen == [1, 2]
-    blocked = client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "x"})
-    assert blocked.status_code == 429
-    assert seen == [1, 2]  # the third never reached the upstream
+        assert client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c"}).status_code == 200
+    # Each callback counted itself (and its start) before its exchange.
+    assert counts == [2, 4]
 
 
 def test_an_album_by_various_artists_has_no_artist_to_cascade_to(client, user_key, monkeypatch, db_session):
@@ -568,49 +560,23 @@ def test_a_keys_own_bucket_answers_429_with_its_retry_after(client, authenticate
 
 
 @pytest.mark.parametrize(
-    "email,password",
-    [("x\ud800@example.com", "x"), ("allowed@example.com", "p\ud800"), ("a\u0000@example.com", "x")],
+    "body",
+    [{"state": "x\ud800", "code": "c"}, {"state": "a\u0000b", "code": "c"}, {"code": "p\ud800"}, {"error": "x\ud800"}],
 )
-def test_an_impossible_login_is_invalid_credentials_not_a_500(client, monkeypatch, fake_redis, email, password):
-    asked = []
+def test_an_impossible_callback_is_refused_not_a_500(client, monkeypatch, fake_redis, body):
+    """A state or code no one can have (a lone surrogate, a NUL) is refused before it reaches a
+    hash, the upstream or Postgres (each would be a 500)."""
+    from login_support import start_login
 
-    async def fake(e, p):
-        asked.append(e)
-        return auth_router.upstream_auth.Ok("upstream-session")
-
-    monkeypatch.setattr(auth_router.upstream_auth, "login", fake)
+    counts = _signs_in_as_allowed(monkeypatch, fake_redis)
     monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 10)
+    payload = {"state": start_login(client), **body}
     response = client.post(
-        "/api/auth/login",
-        content=json.dumps({"email": email, "password": password}),
-        headers={"Content-Type": "application/json"},
+        "/api/auth/login/callback", content=json.dumps(payload), headers={"Content-Type": "application/json"}
     )
-    assert response.status_code == 401
-    assert response.json()["code"] == "invalid_credentials"
-    assert asked == []
-
-
-def test_one_address_spraying_many_emails_is_limited(client, monkeypatch, low_limits, fake_redis):
-    """Review round 3: the per-address bucket (ADDRESS_LIMIT_FACTOR times looser) stops one
-    address guessing across emails, each under its own email limit."""
-    from app.services import rate_limit
-
-    async def fake(email, password):
-        return auth_router.upstream_auth.Invalid()
-
-    monkeypatch.setattr(auth_router.upstream_auth, "login", fake)
-    allowed = low_limits.login_rate_limit_failures * rate_limit.ADDRESS_LIMIT_FACTOR
-    statuses = [
-        client.post("/api/auth/login", json={"email": f"user{i}@example.com", "password": "x"}).status_code
-        for i in range(allowed + 1)
-    ]
-    assert statuses[:allowed] == [401] * allowed
-    assert statuses[allowed] == 429
-    # Another address isn't held back.
-    other = client.post(
-        "/api/auth/login", json={"email": "user0@example.com", "password": "x"}, headers={"X-Real-IP": "198.51.100.9"}
-    )
-    assert other.status_code == 401
+    assert response.status_code == 400
+    assert response.json()["code"] in ("login_expired", "login_failed")
+    assert counts == []
 
 
 def test_a_busy_cascade_says_so(client, user_key, monkeypatch):
@@ -653,8 +619,8 @@ def test_a_broker_error_fails_the_job_instead_of_leaving_it_expanding(client, us
 @pytest.mark.parametrize(
     "path,body",
     [
-        ("/api/auth/login", {"emial": "x@example.com\ud800", "password": "SECRET-MARKER"}),
-        ("/api/auth/login", {"email": ["\ud800"], "password": "SECRET-MARKER"}),
+        ("/api/auth/login/callback", {"state": {"x": "\ud800"}, "code": "SECRET-MARKER"}),
+        ("/api/auth/login/callback", {"state": ["\ud800"], "code": "SECRET-MARKER"}),
         ("/api/jobs", {"url": ["\ud800"]}),
         ("/api/account/api-keys", {"label": ["\ud800"]}),
     ],
@@ -683,27 +649,17 @@ def test_a_link_or_search_past_the_length_cap_is_refused(authenticated_client, d
 
 def test_an_ipv6_host_shares_one_login_bucket_across_its_64(client, monkeypatch, low_limits, fake_redis):
     """Review round 5: one host holds a whole /64 and could rotate through it."""
+    from app.services import rate_limit
 
-    async def fake(email, password):
-        return auth_router.upstream_auth.Invalid()
+    allowed = low_limits.login_rate_limit_failures * rate_limit.ADDRESS_LIMIT_FACTOR
 
-    monkeypatch.setattr(auth_router.upstream_auth, "login", fake)
-    statuses = [
-        client.post(
-            "/api/auth/login",
-            json={"email": "allowed@example.com", "password": "x"},
-            headers={"CF-Connecting-IP": f"2001:db8:1:2::{i:x}"},
-        ).status_code
-        for i in range(1, 4)
-    ]
-    assert statuses == [401, 401, 429]
+    def start(address):
+        response = client.get("/api/auth/login/start", headers={"CF-Connecting-IP": address}, follow_redirects=False)
+        return "rate_limited" not in response.headers["location"]
+
+    assert [start(f"2001:db8:1:2::{i:x}") for i in range(1, allowed + 2)] == [True] * allowed + [False]
     # Another /64 isn't held back.
-    other = client.post(
-        "/api/auth/login",
-        json={"email": "allowed@example.com", "password": "x"},
-        headers={"CF-Connecting-IP": "2001:db8:1:3::1"},
-    )
-    assert other.status_code == 401
+    assert start("2001:db8:1:3::1")
 
 
 def test_expand_job_stores_no_result():

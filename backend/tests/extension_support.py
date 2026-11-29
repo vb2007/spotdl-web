@@ -9,7 +9,7 @@ from app.services import rate_limit
 
 
 class FakeRedis:
-    """The few commands services/rate_limit.py uses, with real expiry."""
+    """The few commands services/rate_limit.py and (v73) the sign-in state store use, with real expiry."""
 
     def __init__(self) -> None:
         self.values: dict[str, int] = {}
@@ -44,6 +44,19 @@ class FakeRedis:
             return False
         self.expires[key] = time.monotonic() + seconds
         return True
+
+    def set(self, key, value, ex=None):
+        """v73: the sign-in state store's `SET ... EX`."""
+        self.values[key] = value
+        self.expires.pop(key, None)
+        if ex:
+            self.expires[key] = time.monotonic() + ex
+        return True
+
+    def getdel(self, key):
+        value = self.get(key)
+        self.delete(key)
+        return value
 
     def delete(self, key):
         self._expire_due(key)

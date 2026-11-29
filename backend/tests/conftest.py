@@ -121,6 +121,9 @@ os.environ["DATABASE_URL"] = RUN_DATABASE_URL or "postgresql+psycopg://refused@r
 os.environ["PGTZ"] = "UTC"
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 os.environ.setdefault("SESSION_SECRET", "test-secret")
+# v73: required (the upstream's identity provider); no test reaches it (`_upstream_offline`).
+os.environ.setdefault("UPSTREAM_OAUTH_CLIENT_ID", "spotdl-test")
+os.environ.setdefault("UPSTREAM_OAUTH_CLIENT_SECRET", "test-client-secret")
 # Two addresses, imported into the allowlist table by its migration (v69; ADMIN_EMAIL is always
 # allowed): most ownership/admin-gating tests need a non-admin *and* an admin identity available.
 os.environ.setdefault("ALLOWED_EMAILS", "allowed@example.com,admin@example.com")
@@ -145,6 +148,9 @@ from app.db import Base, engine, get_db
 from app.main import app
 from app.models import AllowedEmail, User
 from app.routers import auth as auth_router
+from app.services import upstream_auth
+from extension_support import FakeRedis
+from login_support import sign_in_as
 from app.services.sessions import create_session
 
 _BACKEND = Path(__file__).resolve().parents[1]
@@ -285,10 +291,17 @@ def _rate_limits_off(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _login_state_in_memory(monkeypatch) -> FakeRedis:
+    """v73: a started sign-in's state lives in an in-memory Redis, never a real one."""
+    fake = FakeRedis()
+    monkeypatch.setattr(upstream_auth, "_redis", lambda: fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
 def _upstream_offline(monkeypatch):
-    """v71: no test reaches a real `vb2007.hu-api` (its default is the live one). A login fake's
-    `Ok` makes the router fetch the username and log the upstream session out; those calls get a
-    connection error here, which they shrug off. A test giving its own transport keeps it."""
+    """v71: no test reaches a real `vb2007.hu-api` (its default is the live one): an unfaked token
+    exchange gets a connection error here. A test giving its own transport keeps it."""
     import httpx
 
     real = httpx.AsyncClient
@@ -442,18 +455,10 @@ def client(db_session):
 
 
 def _login(client: TestClient, monkeypatch, email: str) -> None:
-    async def fake_login(email_: str, password: str):
-        return auth_router.upstream_auth.Ok("upstream-session")
-
     # v72: `is_admin` follows the upstream's `isSuperuser`; this fake upstream's superuser is
     # admin@example.com (ADMIN_EMAIL is a dev-only override, blanked in this suite).
-    async def fake_finish(session):
-        return auth_router.upstream_auth.Identity(is_superuser=email.strip().lower() == "admin@example.com")
-
-    monkeypatch.setattr(auth_router.upstream_auth, "login", fake_login)
-    monkeypatch.setattr(auth_router.upstream_auth, "finish", fake_finish)
-    response = client.post("/api/auth/login", json={"email": email, "password": "x"})
-    assert response.status_code == 200
+    response = sign_in_as(client, monkeypatch, email, is_superuser=email.strip().lower() == "admin@example.com")
+    assert response.status_code == 200, response.text
 
 
 @pytest.fixture()

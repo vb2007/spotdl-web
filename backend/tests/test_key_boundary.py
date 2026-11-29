@@ -31,14 +31,14 @@ pytestmark = pytest.mark.usefixtures("fake_redis")
 # extension's "how is my submission doing", and `me`).
 KEY_ROUTES = {("POST", "/api/jobs"), ("GET", "/api/jobs/{job_id}"), ("GET", "/api/auth/me")}
 # Routes that need no credential at all.
-# v71: the login's second step, keyed by its own `SPOTDL_MFA` cookie and nothing else.
+# v73: "Sign in with vb2007.hu", its start and the upstream's answer (keyed by the sign-in's own
+# state and `SPOTDL_LOGIN` cookie and nothing else). v71's password and second-step routes are gone.
 PUBLIC_ROUTES = {
     ("GET", "/api/health"),
-    ("POST", "/api/auth/login"),
-    ("POST", "/api/auth/mfa/verify"),
-    ("POST", "/api/auth/mfa/email"),
+    ("GET", "/api/auth/login/start"),
+    ("POST", "/api/auth/login/callback"),
 }
-MFA_ROUTES = sorted(r for r in PUBLIC_ROUTES if r[1].startswith("/api/auth/mfa/"))
+SIGN_IN_ROUTES = sorted(r for r in PUBLIC_ROUTES if r[1].startswith("/api/auth/login/"))
 # FastAPI's own schema and docs pages (plain Starlette routes): no data, the same to anyone,
 # and outside nginx's `/api/` location.
 FRAMEWORK_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
@@ -491,16 +491,25 @@ def test_a_key_is_refused_on_every_other_route(request, client, holder, carriers
 
 
 @pytest.mark.parametrize("holder", ["admin", "user"])
-@pytest.mark.parametrize(("method", "path"), MFA_ROUTES)
-def test_the_second_step_routes_refuse_a_key(request, client, holder, method, path):
-    """v71: a key (on every carrier at once) is no challenge: the answer is the no-cookie one,
-    and no session comes of it."""
+@pytest.mark.parametrize(("method", "path"), SIGN_IN_ROUTES)
+def test_the_sign_in_routes_refuse_a_key(request, client, db_session, holder, method, path):
+    """v73: a key (on every carrier at once) signs nobody in: the start only sends the browser to
+    the upstream, and the callback answers a state it didn't start like any unknown one."""
+    from app.models import UserSession
+
     raw = _key(request, holder)
+    before = db_session.query(UserSession).count()
     headers = bearer(raw) | {"X-Spotdl-Client": "extension/1.0.2", "Origin": "moz-extension://a1b2c3", "X-Api-Key": raw}
-    response = client.request(method, f"{path}?key={raw}&api_key={raw}", headers=headers, json={"method": "totp", "code": "123456"})
-    assert response.status_code == 401, response.text
-    assert response.json()["code"] == "mfa_expired"
-    assert "SPOTDL_SESSION" not in response.cookies
+    response = client.request(
+        method, f"{path}?key={raw}&api_key={raw}", headers=headers, json={"state": raw, "code": raw}, follow_redirects=False
+    )
+    if method == "GET":
+        assert response.status_code == 302 and "/oauth/authorize?" in response.headers["location"]
+    else:
+        assert (response.status_code, response.json()["code"]) == (400, "login_expired")
+    assert "SPOTDL_SESSION" not in response.headers.get("set-cookie", "")
+    db_session.expire_all()
+    assert db_session.query(UserSession).count() == before
 
 
 @pytest.mark.parametrize(
