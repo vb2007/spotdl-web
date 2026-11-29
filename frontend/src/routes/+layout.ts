@@ -41,6 +41,8 @@ let localeAppliedFor: string | null | undefined;
 
 export const load: LayoutLoad = async ({ url }) => {
 	const onLoginPage = url.pathname === '/login';
+	// v73: the sign-in's callback is a signed-out page too, never sent away before it posts.
+	const signingIn = onLoginPage || url.pathname === '/login/callback';
 
 	let session: api.SessionInfo | null;
 	// v42: only a 401 says the session is gone. A network error or a 5xx (api restarting)
@@ -68,9 +70,9 @@ export const load: LayoutLoad = async ({ url }) => {
 	// other answer (a 4xx from something in front of the app) won't pass by waiting, so it
 	// goes to /login as before rather than retrying forever.
 	const transient = failedStatus === 0 || failedStatus === 429 || (failedStatus ?? 0) >= 500;
-	const unreachable = session === null && transient && !onLoginPage;
+	const unreachable = session === null && transient && !signingIn;
 
-	if (session === null && !onLoginPage && !unreachable) {
+	if (session === null && !signingIn && !unreachable) {
 		// `queue` is a module-level singleton that survives this client-side redirect (no
 		// hard reload) -- explicit onLogout isn't the only path here. A session can go
 		// invalid for other reasons (expiry, revocation) and surface through this exact

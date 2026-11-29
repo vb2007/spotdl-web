@@ -159,7 +159,7 @@
 				notifications.reset();
 			} finally {
 				// v69: a reason that arrives during the navigation is left for /login's handler
-				// to drop; a new sign-in clears any (api.login), so it never reaches a later end.
+				// to drop; a new sign-in clears any (api.completeLogin), so it never reaches a later end.
 				ending = false;
 			}
 		})

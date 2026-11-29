@@ -544,14 +544,8 @@ export class ApiError extends Error {
 // registers the one handler (back to /login, saying why), so no page is left showing "Not
 // authenticated" with a retry that can only fail again. `/api/auth/me` is left to its callers:
 // the layout's own load already redirects on it.
-// v71: and the login's second step, whose 401 (`mfa_expired`) is the sign-in's own answer.
-const SESSION_PATHS = new Set([
-	'/api/auth/login',
-	'/api/auth/mfa/verify',
-	'/api/auth/mfa/email',
-	'/api/auth/logout',
-	'/api/auth/me'
-]);
+// v73: and the sign-in's callback, whose refusals are the sign-in's own answer.
+const SESSION_PATHS = new Set(['/api/auth/login/callback', '/api/auth/logout', '/api/auth/me']);
 let unauthorizedHandler: (() => void) | null = null;
 // v47: set while this tab signs out (until the next sign-in): a request answered 401 in that
 // window is the sign-out itself, not a session that ended under the user.
@@ -721,38 +715,31 @@ function tracksQuery(params: ListTracksParams): string {
 	});
 }
 
-/** v71: a second step the login proxy can answer, in upstream's order. */
-export type MfaMethod = 'totp' | 'email' | 'recovery';
-
-/** v71: a right password on an account with MFA on: no session yet, a second step to pass. */
-export interface MfaRequired {
-	mfa_required: true;
-	methods: MfaMethod[];
+/** v73: where "Sign in with vb2007.hu" starts: a top-level navigation (the backend answers a
+ * redirect to vb2007.hu's authorize page), carrying where to go after, if anywhere. */
+export function loginStartUrl(next: string | null): string {
+	const path = '/api/auth/login/start';
+	return next ? `${path}?${new URLSearchParams({ next })}` : path;
 }
 
-export async function login(email: string, password: string): Promise<SessionInfo | MfaRequired> {
-	const answer = await request<SessionInfo | MfaRequired>('/api/auth/login', {
+/** v73: what vb2007.hu sent the browser back to /login/callback with. */
+export interface LoginCallback {
+	state: string;
+	code?: string;
+	error?: string;
+}
+
+/** v73: hands vb2007.hu's answer to the backend, which exchanges the code for the identity and
+ * answers the session, plus the `next` the sign-in started with. */
+export async function completeLogin(
+	callback: LoginCallback
+): Promise<SessionInfo & { next: string | null }> {
+	const answer = await request<SessionInfo & { next: string | null }>('/api/auth/login/callback', {
 		method: 'POST',
-		body: JSON.stringify({ email, password })
+		body: JSON.stringify(callback)
 	});
-	// v71: a second step comes first; the session (and the other tabs' news of it) after it.
-	if ('mfa_required' in answer) return answer;
-	return signedIn(answer);
-}
-
-/** v71: the second step (an authenticator code, an emailed code or a recovery code). */
-export async function verifyMfa(method: MfaMethod, code: string): Promise<SessionInfo> {
-	return signedIn(
-		await request<SessionInfo>('/api/auth/mfa/verify', {
-			method: 'POST',
-			body: JSON.stringify({ method, code })
-		})
-	);
-}
-
-/** v71: mails a fresh code for the waiting second step. */
-export async function sendMfaEmail(): Promise<void> {
-	await request<{ status: string }>('/api/auth/mfa/email', { method: 'POST' });
+	signedIn(answer);
+	return answer;
 }
 
 function signedIn(session: SessionInfo): SessionInfo {
