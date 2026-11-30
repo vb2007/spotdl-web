@@ -1,7 +1,7 @@
 {
   "CLAUDE.md": {
-    "mtime": 1795996480.9021368,
-    "ast_hash": "d66a3dac3875a5af2b5a41c28bafbf31",
+    "mtime": 1796004022.947561,
+    "ast_hash": "7514b6517d534b66e5301a3f6332d238",
     "semantic_hash": ""
   },
   "README.md": {
@@ -100,8 +100,8 @@
     "semantic_hash": "ffcb0e97b69eb555d5739e9efe961ca0"
   },
   "frontend/src/routes/+layout.svelte": {
-    "mtime": 1795993963.664236,
-    "ast_hash": "589403068299ab6e69aaf8404ba2beb2",
+    "mtime": 1796002947.9958315,
+    "ast_hash": "afdc050c5a3b687e8cd4b451d055a344",
     "semantic_hash": ""
   },
   "frontend/src/routes/+layout.ts": {
@@ -155,13 +155,13 @@
     "semantic_hash": ""
   },
   "docs/DEPLOYMENT.md": {
-    "mtime": 1795996512.1601882,
-    "ast_hash": "64525688a4b40408bfbe5b5b3e8ed086",
+    "mtime": 1796003973.4637086,
+    "ast_hash": "878292fb1d43c97747707775e2ecbb55",
     "semantic_hash": ""
   },
   "docs/LOCAL_DEV.md": {
-    "mtime": 1795996505.9130042,
-    "ast_hash": "6c94fe06ac2907f1547b37d9e77dcbdb",
+    "mtime": 1796002999.7862432,
+    "ast_hash": "22cfa1c58deade9cc888649631134e18",
     "semantic_hash": ""
   },
   "backend/alembic/versions/ebc1d43e2c21_initial_schema.py": {
@@ -200,8 +200,8 @@
     "semantic_hash": "c56dbe8d4a14e59494c84de3f41ddfc6"
   },
   "backend/app/routers/auth.py": {
-    "mtime": 1795996293.462276,
-    "ast_hash": "752d9509e31dc2c7b5c87ebd442f26e2",
+    "mtime": 1796002919.7468128,
+    "ast_hash": "2fecb1fe6379faa00096281026d05034",
     "semantic_hash": ""
   },
   "backend/app/services/sessions.py": {
@@ -210,8 +210,8 @@
     "semantic_hash": ""
   },
   "backend/app/services/upstream_auth.py": {
-    "mtime": 1795994430.5864198,
-    "ast_hash": "de2e4b72d67339e3c68b82a1eccc5882",
+    "mtime": 1796003973.4634538,
+    "ast_hash": "63989193cef702d90a24527f572871ce",
     "semantic_hash": ""
   },
   "backend/tests/conftest.py": {
@@ -220,8 +220,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_auth.py": {
-    "mtime": 1795996293.462368,
-    "ast_hash": "d9d8cfa4725d3b9ff2a309d67507913b",
+    "mtime": 1796002932.2782867,
+    "ast_hash": "0f4902211f9cbb1d801b95b5999a95ec",
     "semantic_hash": ""
   },
   "backend/app/routers/jobs.py": {
@@ -365,8 +365,8 @@
     "semantic_hash": ""
   },
   "frontend/src/routes/login/+page.svelte": {
-    "mtime": 1795998884.2718458,
-    "ast_hash": "732194a903df4c536d658aa9f3894835",
+    "mtime": 1796003989.6882637,
+    "ast_hash": "8dcd50d1aff36b445da670135cf3e31f",
     "semantic_hash": ""
   },
   "PRODUCT.md": {
@@ -625,8 +625,8 @@
     "semantic_hash": ""
   },
   "docs/GOTCHAS.md": {
-    "mtime": 1795996566.7756276,
-    "ast_hash": "0824e534e32d73d208cf17f7423c5a63",
+    "mtime": 1796004018.4277894,
+    "ast_hash": "61d3b72415674f3d35c26dd2d366b993",
     "semantic_hash": ""
   },
   "plan/master-v2/v14-audit-report.md": {
@@ -800,8 +800,8 @@
     "semantic_hash": ""
   },
   "scripts/verify_separation_sse.sh": {
-    "mtime": 1795994735.3693128,
-    "ast_hash": "ee80b5bf4d30d407706f4c557b6efe4f",
+    "mtime": 1796000165.4466946,
+    "ast_hash": "4d96fc7d691211b2e745db40a05c3160",
     "semantic_hash": ""
   },
   "backend/alembic/versions/c1a9f0e2b3d4_add_no_output_track_error_type.py": {
@@ -875,8 +875,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_upstream_auth.py": {
-    "mtime": 1795992895.1217732,
-    "ast_hash": "b88671127bd57b88cc54f6e59bdb276b",
+    "mtime": 1796001392.096606,
+    "ast_hash": "b132598ca71369c63509dbe4bc993388",
     "semantic_hash": ""
   },
   "frontend/src/lib/components/WorkerStatusPill.svelte": {
@@ -1075,8 +1075,8 @@
     "semantic_hash": ""
   },
   "backend/app/services/redaction.py": {
-    "mtime": 1795992731.892341,
-    "ast_hash": "fd30d3494cb3a3515cd05646004dbbeb",
+    "mtime": 1796001362.3490028,
+    "ast_hash": "a7228e820b0c532b7ef3a462f5118712",
     "semantic_hash": ""
   },
   "backend/app/tasks/alerts.py": {
@@ -1130,8 +1130,8 @@
     "semantic_hash": ""
   },
   "frontend/e2e/global-setup.ts": {
-    "mtime": 1795994611.0296137,
-    "ast_hash": "acec4d1659a0a6dea895577cc6224227",
+    "mtime": 1796002947.9959586,
+    "ast_hash": "7e2a94f89e74dbaff5403565d3d58916",
     "semantic_hash": ""
   },
   "frontend/e2e/global-teardown.ts": {
@@ -1425,8 +1425,8 @@
     "semantic_hash": ""
   },
   "frontend/e2e/14-keyboard.e2e.ts": {
-    "mtime": 1795998733.9414678,
-    "ast_hash": "f2f778e8f77d7360ad3959b1bfd68636",
+    "mtime": 1796005367.5957172,
+    "ast_hash": "5dc2772a4fc3c8689f121339c006c196",
     "semantic_hash": ""
   },
   "frontend/e2e/support/guards.ts": {
@@ -1805,8 +1805,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_extension_jobs.py": {
-    "mtime": 1795996191.1699107,
-    "ast_hash": "151f109e0cb927319425de9704d514c2",
+    "mtime": 1796003080.8773026,
+    "ast_hash": "25e0b9ad0166cbd04a8f3a638fe198fe",
     "semantic_hash": ""
   },
   "backend/tests/test_rate_limit.py": {
@@ -2240,13 +2240,13 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/nextPath.test.ts": {
-    "mtime": 1795992024.0628967,
-    "ast_hash": "89984bb47d35120f2229b42bcf07a015",
+    "mtime": 1796004044.800601,
+    "ast_hash": "79fe0caeaf8341de82d2c69521fae55f",
     "semantic_hash": ""
   },
   "frontend/src/lib/nextPath.ts": {
-    "mtime": 1795992024.0628967,
-    "ast_hash": "94991e8b5d77d09440f303a26f2f9fb0",
+    "mtime": 1796003989.6881652,
+    "ast_hash": "9baa6dda9835a6eb25f752eea61b27ac",
     "semantic_hash": ""
   },
   "frontend/src/lib/shareTarget.test.ts": {
@@ -2470,8 +2470,8 @@
     "semantic_hash": ""
   },
   "frontend/e2e/support/totp.ts": {
-    "mtime": 1795995701.7615757,
-    "ast_hash": "dd22881577a1e41795f08deb4a5894d0",
+    "mtime": 1796002970.0216343,
+    "ast_hash": "1619349ebcc7236466f65ea3a63e30d7",
     "semantic_hash": ""
   },
   "plan/master-v6/00-master-plan.md": {
@@ -2525,8 +2525,8 @@
     "semantic_hash": ""
   },
   "backend/tests/login_support.py": {
-    "mtime": 1795992852.951883,
-    "ast_hash": "d092a0d318afb3598f0b467b44734098",
+    "mtime": 1796001392.096407,
+    "ast_hash": "a43e5c0fc745c3df310ed95bc3ed0c38",
     "semantic_hash": ""
   },
   "frontend/e2e/28-sign-in.e2e.ts": {
@@ -2545,8 +2545,8 @@
     "semantic_hash": ""
   },
   "frontend/src/routes/login/callback/+page.svelte": {
-    "mtime": 1795994211.1863787,
-    "ast_hash": "5e2e0a0096df4a26975669afb9de9292",
+    "mtime": 1796003989.6883276,
+    "ast_hash": "304b1cf1e470a32da69bad4619cda35a",
     "semantic_hash": ""
   },
   "frontend/src/routes/login/callback/+page.ts": {
