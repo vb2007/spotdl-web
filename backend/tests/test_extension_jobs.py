@@ -575,8 +575,12 @@ def test_an_impossible_callback_is_refused_not_a_500(client, monkeypatch, fake_r
     response = client.post(
         "/api/auth/login/callback", content=json.dumps(payload), headers={"Content-Type": "application/json"}
     )
-    assert response.status_code == 400
-    assert response.json()["code"] in ("login_expired", "login_failed")
+    # v73 (review round 2): with the fields capped, pydantic refuses a lone surrogate itself (422).
+    assert (response.status_code, response.json()["code"]) in {
+        (400, "login_expired"),
+        (400, "login_failed"),
+        (422, "request_invalid"),
+    }
     assert counts == []
 
 
