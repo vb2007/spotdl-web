@@ -1221,7 +1221,12 @@ test.describe('signing in and out', () => {
 			await expect(page.getByLabel(t(m.dashboard_submit_input_label), { exact: true })).toBeVisible(
 				{ timeout: 20_000 }
 			);
-			await expect(page.locator('h1')).toBeFocused();
+			// v73: the sign-in comes back by a full navigation (review round 3), a fresh page whose
+			// first stop is its skip link, as on any page load.
+			await page.keyboard.press('Tab');
+			await expect(
+				page.getByRole('link', { name: t(m.layout_skip_to_queue), exact: true })
+			).toBeFocused();
 
 			const disconnect = page.getByRole('button', { name: t(m.dashboard_disconnect), exact: true });
 			await tabTo(page, disconnect);
