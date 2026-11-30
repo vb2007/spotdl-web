@@ -136,6 +136,7 @@ spotdl's production and dev clients, their secrets and redirect URIs.
 | **v72** | `dev-upstream-identity` | 1 / 1 | none | `is_admin` from `isSuperuser`; `ADMIN_EMAIL` becomes dev-only; vb2007.hu account links on `/account` and `/login` |
 | **v72.1** | `dev-worker-boot-memory` | patch / 5 | none | **Inserted 2026-11-26 (incident).** Worker healthchecks stop importing the app; `reconcile_disk` streams two columns; `beat` 384M. Ships before any other deploy |
 | **v73** | `dev-idp-login` | 2 / 1 | API-1, VUE-1 | "Sign in with vb2007.hu"; v71's proxy deleted; passkeys, GitHub and the MFA link work; the e2e harness signs in through the real authorize page |
+| **v73.1** | `dev-reclaim-orphan-pending` | patch / 5 | none | **Inserted 2026-11-30 (incident).** Beat re-dispatches a `pending` track whose expand message was spent without a run (1131 stranded by a Postgres restart) |
 | **v74** | `dev-upstream-status-sync` | 3 / 2 | API-3 | A beat task syncs suspension/deletion (ends sessions, streams and keys), usernames and `is_admin` |
 | **v75** | `dev-upstream-api-keys` | 3 / 3 | API-2, VUE-2 | `sdw_` keys → upstream `vbk_` keys via introspection; the extension switches and ships a signed release |
 
@@ -350,3 +351,14 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   sign-in answers its `next`, and `/login` also remembers it per tab, so a share survives any
   refusal; a start whose `Sec-Fetch-Site` is `cross-site`/`same-site` goes to `/login` uncounted; the
   callback's fields are length-capped; the callback page leaves by a full navigation.
+
+### 2026-11-30 (v73.1, owner-directed incident fix)
+
+- **v73.1 inserted as a patch after v73** (no plan file, as for an incident: GOTCHAS v73.1 carries the
+  cause). On 2026-11-29 at 23:39 an unattended apt upgrade restarted the host's Postgres while
+  worker-dl drained three artist expansions. 1133 `download_track` messages raised and were acked,
+  which left 1131 tracks `pending` with no marker, outside both dispatch and the stale sweep.
+  Nothing downloaded from 08:55 UTC until the deploy.
+- The fix is in beat's stale sweep (re-arm the marker past `STALE_TRACK_AFTER_SECONDS`, held and
+  cancelled jobs excluded). Its trade-off: a backlog deeper than the threshold gets duplicate
+  messages on the existing `queued` reclaim cycle. That is for the owner to accept.
