@@ -285,8 +285,9 @@ needed" claim — rather than silently deleted.
 - A redirect URI matches exactly, host and port included (`localhost` ≠ `127.0.0.1`); the callback
   goes to the `FRONTEND_ORIGINS` entry the start's Referer names, since the binding cookie is that
   host's → *v73*
-- `SPOTDL_LOGIN` binds a sign-in to its browser: a newer start rebinds it, a stray callback leaves
-  it alone, and a sign-in costs one against the per-address limit → *v73*
+- Each sign-in has its own `SPOTDL_LOGIN_<state hash>` cookie binding it to its browser; a callback
+  is checked against it before its state is spent, and a sign-in costs one against the per-address
+  limit → *v73*
 - SvelteKit's `replaceState` throws in a first load's `onMount` (no router yet): use `afterNavigate`;
   the layout moves focus to the heading a tick after an in-app navigation → *v73*
 - Playwright: `page.route` never sees a redirect's hop, `?` in a route glob is one character, and
@@ -8450,11 +8451,14 @@ independently-found production bug from the same conversation)
   origin ends on vb2007.hu's own "this sign-in link would send you somewhere the app didn't
   register" page, before any sign-in.
 - **The binding cookie, and what may clear it.** A state kept only in Redis would let anyone send a
-  victim's browser a callback with the attacker's own code (login CSRF); `SPOTDL_LOGIN` (httponly,
-  Lax, `Path=/api/auth`, 10 min) holds a secret whose hash the state stores. A second start in the
-  same browser rebinds it, so only the newest sign-in there can finish (an older tab's says
-  "expired"). A refusal clears it only when the callback spent this browser's sign-in: one naming an
-  unknown or foreign state leaves it, or a forged link could end a sign-in under way.
+  victim's browser a callback with the attacker's own code (login CSRF), so each sign-in sets a
+  cookie of its own, `SPOTDL_LOGIN_<first 16 hex of the state's SHA-256>` (httponly, Lax,
+  `Path=/api/auth`, 10 min), whose value's hash the state stores. The first build had one
+  `SPOTDL_LOGIN` per browser: a second tab's start (or any site's top-level link to the start)
+  rebound it, and the earlier sign-in came back "expired" (both review rounds 1 caught it). The
+  callback checks the binding *before* it spends the state (GET, check, GETDEL), so a stray or forged
+  callback neither spends nor clears a sign-in under way; a refusal of this browser's own sign-in
+  clears its cookie and answers its `next`, so a share stays waiting on `/login` (round 1).
 - **The login limit counts a sign-in once.** Counting start and callback made every sign-in two
   hits, and the full e2e suite (three sign-ins in global setup, more in seven specs, three
   projects) ran into the per-address 50 in 15 minutes. Only the start counts, plus a callback naming
@@ -8485,6 +8489,11 @@ independently-found production bug from the same conversation)
   `Referrer-Policy: no-referrer` (vb2007.hu's redirect to it sends only the authorize URL). The page
   replaces its history entry when it leaves, so Back never posts a spent code. Cloudflare still sees
   the URL; the code is single-use and dies in 60 s.
+- **A callback's failure must map to a code `/login` knows.** With the api stopped, Vite's proxy (and
+  production nginx) answers a non-JSON 5xx, which `api.ts` codes `server_error`: passed through,
+  `/login` showed nothing at all (live review round 1). The callback page passes only the sign-in's
+  own codes and maps the rest: 502/503/504 "couldn't reach", other 5xx "unavailable", anything
+  else "didn't confirm".
 - **Log only known values from the upstream.** A test with an echoing upstream caught the token
   error path logging the body's `error` verbatim, which an echo fills with the form (code and
   verifier). Only the three RFC 6749 codes are logged now, anything else as `?`.

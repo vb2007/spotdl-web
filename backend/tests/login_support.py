@@ -10,12 +10,23 @@ from app.services import upstream_auth
 
 
 def start_login(client: TestClient, next_path: str | None = None) -> str:
-    """v73: `GET /api/auth/login/start` (its `SPOTDL_LOGIN` cookie lands in the client's jar);
-    returns the state it sent the browser to the upstream with."""
+    """v73: `GET /api/auth/login/start` (its `SPOTDL_LOGIN_<state hash>` cookie lands in the
+    client's jar); returns the state it sent the browser to the upstream with."""
     params = {"next": next_path} if next_path is not None else None
     started = client.get("/api/auth/login/start", params=params, follow_redirects=False)
     assert started.status_code == 302, started.text
     return parse_qs(urlsplit(started.headers["location"]).query)["state"][0]
+
+
+def stored(state: str) -> upstream_auth.PendingLogin | None:
+    """What the state store holds for `state`, read without spending it or checking a binding."""
+    raw = upstream_auth._redis().get(upstream_auth._state_key(state))
+    return None if raw is None else upstream_auth._pending(raw)
+
+
+def binding(client: TestClient, state: str) -> str | None:
+    """The client's binding cookie for the sign-in `state` names."""
+    return client.cookies.get(upstream_auth.binding_cookie_name(state))
 
 
 def sign_in_as(

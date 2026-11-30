@@ -75,7 +75,7 @@ class DeadRedis:
 
 
 def test_begin_sends_the_browser_to_the_authorize_page_with_an_s256_challenge(store):
-    url, binding = upstream_auth.begin("/share?url=x")
+    url, cookie, binding = upstream_auth.begin("/share?url=x")
 
     parts = urlsplit(url)
     assert f"{parts.scheme}://{parts.netloc}" == get_settings().upstream_auth_base_url
@@ -93,7 +93,10 @@ def test_begin_sends_the_browser_to_the_authorize_page_with_an_s256_challenge(st
     # Under a hash of the state, for the 10 minutes a sign-in may take.
     assert query["state"] not in key and key.startswith(upstream_auth.STATE_PREFIX)
     assert store.ttl(key) == upstream_auth.STATE_TTL_SECONDS == 600
-    pending = upstream_auth.take(query["state"])
+    # Named after the state's hash, never the state itself: one cookie per sign-in.
+    assert cookie == upstream_auth.binding_cookie_name(query["state"]) and cookie.startswith("SPOTDL_LOGIN_")
+    assert query["state"] not in cookie
+    pending = upstream_auth.take(query["state"], binding)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(pending.verifier.encode()).digest()).rstrip(b"=").decode()
     assert query["code_challenge"] == challenge and len(challenge) == 43
     assert 43 <= len(pending.verifier) <= 128
@@ -106,19 +109,23 @@ def test_begin_sends_the_browser_to_the_authorize_page_with_an_s256_challenge(st
     assert pending.bound_to(binding) and not pending.bound_to("another") and not pending.bound_to(None)
 
 
-def test_a_state_works_once(store):
-    url, _ = upstream_auth.begin(None)
+def test_a_state_works_once_and_only_for_its_own_browser(store):
+    url, _, binding = upstream_auth.begin(None)
     state = parse_qs(urlsplit(url).query)["state"][0]
 
-    assert upstream_auth.take(state) is not None
-    assert upstream_auth.take(state) is None
-    assert upstream_auth.take("never-issued") is None
+    # Another browser's (or no) binding spends nothing.
+    assert upstream_auth.take(state, None) is None
+    assert upstream_auth.take(state, "a-guessed-binding") is None
+    assert len(store.values) == 1
+    assert upstream_auth.take(state, binding) is not None
+    assert upstream_auth.take(state, binding) is None
+    assert upstream_auth.take("never-issued", binding) is None
     assert store.values == {}
 
 
 def test_every_sign_in_gets_its_own_secrets(store):
     first, second = (upstream_auth.begin(None) for _ in range(2))
-    assert first[0] != second[0] and first[1] != second[1]
+    assert len({first[0], second[0]}) == len({first[1], second[1]}) == len({first[2], second[2]}) == 2
     assert len(store.values) == 2
 
 
@@ -128,7 +135,7 @@ def test_the_state_store_fails_closed_on_a_redis_error(monkeypatch):
     with pytest.raises(upstream_auth.StateStoreError):
         upstream_auth.begin(None)
     with pytest.raises(upstream_auth.StateStoreError):
-        upstream_auth.take("some-state")
+        upstream_auth.take("some-state", "some-binding")
 
 
 def test_a_pending_sign_ins_repr_never_shows_its_secrets():
@@ -279,12 +286,12 @@ async def test_no_secret_code_or_verifier_reaches_a_log_line(monkeypatch, caplog
 
 
 def test_the_binding_cookie_is_redacted_in_text_and_in_the_log_formatter():
-    """The net under the sign-in's own care: `redact_text` and the JSON log formatter both drop the
-    `SPOTDL_LOGIN` value (quoted or not), keeping the name."""
+    """The net under the sign-in's own care: `redact_text` and the JSON log formatter both drop a
+    `SPOTDL_LOGIN_<state hash>` value (quoted or not), keeping the name."""
     from app.logging_config import _redact
     from app.services.redaction import redact_text
 
-    line = 'Cookie: SPOTDL_LOGIN=bind.1; x=1, set-cookie: SPOTDL_LOGIN="bind.2", sdw_ABCDEFGH_key4'
+    line = 'Cookie: SPOTDL_LOGIN_0123abcd4567ef89=bind.1; x=1, set-cookie: SPOTDL_LOGIN_ffff="bind.2", sdw_ABCDEFGH_key4'
     for redacted in (redact_text(line), _redact(line)):
         assert all(secret not in redacted for secret in ("bind.1", "bind.2", "key4"))
-        assert "SPOTDL_LOGIN=[redacted]" in redacted
+        assert "SPOTDL_LOGIN_0123abcd4567ef89=[redacted]" in redacted

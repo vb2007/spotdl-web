@@ -4,7 +4,8 @@ authorization code + PKCE (S256), as its `docs/oauth.md` ships it (API-1, vb2007
 The user signs in on vb2007.hu itself, with any method it has. spotdl only ever holds:
 - the pending sign-in, in Redis for 10 minutes under a hash of its `state` (`begin`/`take`):
   the PKCE verifier, the nonce, where to go after (`next`), the redirect URI it used and a hash
-  of the browser binding (the httponly `SPOTDL_LOGIN` cookie, against login CSRF);
+  of the browser binding (an httponly `SPOTDL_LOGIN_<state hash>` cookie of its own, against
+  login CSRF: one per sign-in, so two tabs, or a start from another site, never unbind another);
 - the one-time `code`, for the one server-to-server `POST /oauth/token` (`exchange`), which
   answers the identity. No upstream session is made, kept or ended.
 
@@ -35,6 +36,7 @@ CALLBACK_PATH = "/login/callback"
 # How long a started sign-in may take, the upstream's own page included.
 STATE_TTL_SECONDS = 10 * 60
 STATE_PREFIX = "spotdl:login-state:"
+BINDING_COOKIE_PREFIX = "SPOTDL_LOGIN_"
 # `Responses.OAuth.accountUnavailable`, the one `invalid_grant` that isn't about the code itself
 # (upstream v3.6.0 words it so; tests pin it).
 ACCOUNT_UNAVAILABLE = "The code's account was deleted or suspended."
@@ -54,7 +56,7 @@ class PendingLogin:
     binding_hash: str = field(repr=False)
 
     def bound_to(self, binding: str | None) -> bool:
-        """Whether this browser started it: its `SPOTDL_LOGIN` cookie hashes to the stored one."""
+        """Whether this browser started it: its binding cookie hashes to the stored one."""
         return binding is not None and hmac.compare_digest(_sha256(binding), self.binding_hash)
 
 
@@ -139,9 +141,9 @@ def _state_key(state: str) -> str:
     return STATE_PREFIX + _sha256(state)
 
 
-def begin(next_path: str | None, origin: str | None = None) -> tuple[str, str]:
-    """Starts a sign-in: (the upstream authorize URL to send the browser to, the binding for its
-    `SPOTDL_LOGIN` cookie). `next_path` is already checked (routers/auth.safe_next); `origin` is
+def begin(next_path: str | None, origin: str | None = None) -> tuple[str, str, str]:
+    """Starts a sign-in: (the upstream authorize URL to send the browser to, its binding cookie's
+    name and value). `next_path` is already checked (routers/auth.safe_next); `origin` is
     where the browser started (see `redirect_uri`)."""
     settings = get_settings()
     state = secrets.token_urlsafe(32)
@@ -174,18 +176,16 @@ def begin(next_path: str | None, origin: str | None = None) -> tuple[str, str]:
             "nonce": nonce,
         }
     )
-    return f"{settings.upstream_auth_base_url}/oauth/authorize?{query}", binding
+    return f"{settings.upstream_auth_base_url}/oauth/authorize?{query}", binding_cookie_name(state), binding
 
 
-def take(state: str) -> PendingLogin | None:
-    """The sign-in `state` names, removed in the same step (GETDEL), so it works once; None when
-    it expired, was used or never existed."""
-    try:
-        raw = _redis().getdel(_state_key(state))
-    except redis.RedisError as exc:
-        raise StateStoreError from exc
-    if raw is None:
-        return None
+def binding_cookie_name(state: str) -> str:
+    """The cookie that binds the sign-in `state` names to its browser: named after a hash of the
+    state (never the state itself), so each sign-in has its own."""
+    return BINDING_COOKIE_PREFIX + _sha256(state)[:16]
+
+
+def _pending(raw: bytes | str) -> PendingLogin:
     data = json.loads(raw)
     return PendingLogin(
         verifier=data["verifier"],
@@ -194,6 +194,23 @@ def take(state: str) -> PendingLogin | None:
         redirect_uri=data["redirect_uri"],
         binding_hash=data["binding_hash"],
     )
+
+
+def take(state: str, binding: str | None) -> PendingLogin | None:
+    """The sign-in `state` names, if this browser started it (`binding`, its cookie's value): removed
+    in the same step (GETDEL), so it works once. None when it expired, was used, never existed or
+    is another browser's, which leaves it alone: a stray or forged callback can't spend a sign-in
+    under way."""
+    key = _state_key(state)
+    try:
+        raw = _redis().get(key)
+        if raw is None or not _pending(raw).bound_to(binding):
+            return None
+        raw = _redis().getdel(key)
+    except redis.RedisError as exc:
+        raise StateStoreError from exc
+    # Gone between the two reads: another callback of this browser's spent it first.
+    return None if raw is None else _pending(raw)
 
 
 # --- The code exchange --------------------------------------------------------------------------

@@ -20,9 +20,9 @@ from app.services.users import get_or_create_user, normalize_email
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 COOKIE_NAME = "SPOTDL_SESSION"
-# v73: binds a started sign-in to the browser that started it (login CSRF): set by the start,
-# checked and cleared by the callback, only ever sent to this router's paths.
-LOGIN_COOKIE_NAME = "SPOTDL_LOGIN"
+# v73: each started sign-in's cookie binding it to the browser that started it (login CSRF),
+# `SPOTDL_LOGIN_<state hash>` (upstream_auth.binding_cookie_name): set by the start, checked and
+# cleared by the callback, only ever sent to this router's paths.
 _LOGIN_COOKIE_PATH = "/api/auth"
 
 
@@ -230,11 +230,11 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 
-def _cleared_login_cookie() -> str:
-    """The `Set-Cookie` that removes `SPOTDL_LOGIN`, as a header an `ApiError` can carry (a raised
-    error drops whatever the route set on its injected `Response`)."""
+def _cleared_login_cookie(name: str) -> str:
+    """The `Set-Cookie` that removes a sign-in's binding cookie, as a header an `ApiError` can
+    carry (a raised error drops whatever the route set on its injected `Response`)."""
     cleared = Response()
-    cleared.delete_cookie(LOGIN_COOKIE_NAME, path=_LOGIN_COOKIE_PATH, secure=True, httponly=True, samesite="lax")
+    cleared.delete_cookie(name, path=_LOGIN_COOKIE_PATH, secure=True, httponly=True, samesite="lax")
     return cleared.headers["set-cookie"]
 
 
@@ -312,12 +312,12 @@ async def login_start(request: Request, next: str | None = None) -> RedirectResp
     referer = urlsplit(request.headers.get("referer", ""))
     origin = f"{referer.scheme}://{referer.netloc}" if referer.scheme and referer.netloc else None
     try:
-        authorize_url, binding = await run_in_threadpool(upstream_auth.begin, next_path, origin)
+        authorize_url, cookie_name, binding = await run_in_threadpool(upstream_auth.begin, next_path, origin)
     except upstream_auth.StateStoreError:
         return _to_login_page("login_unavailable", next_path)
     response = RedirectResponse(authorize_url, status_code=302)
     response.set_cookie(
-        LOGIN_COOKIE_NAME,
+        cookie_name,
         binding,
         path=_LOGIN_COOKIE_PATH,
         httponly=True,
@@ -338,19 +338,20 @@ class LoginCallbackRequest(BaseModel):
     error: str | None = None
 
 
-def _refused(status: int, code: str, detail: str) -> ApiError:
-    """A callback's refusal: it also clears `SPOTDL_LOGIN` (its sign-in is spent either way)."""
-    return ApiError(status, code, detail, headers={"set-cookie": _cleared_login_cookie()})
+def _refused(pending: upstream_auth.PendingLogin, cookie: str, status: int, code: str, detail: str) -> ApiError:
+    """A refusal of this browser's own sign-in: it clears that sign-in's cookie (spent either
+    way) and says where it was for (`next`, a v65 share), so /login can keep it waiting."""
+    params = {"next": pending.next} if pending.next else None
+    return ApiError(status, code, detail, params, headers={"set-cookie": _cleared_login_cookie(cookie)})
 
 
 def _login_expired() -> ApiError:
-    """No sign-in of this browser's: its `SPOTDL_LOGIN` is left alone (a stray or forged callback
-    must not end a sign-in still under way here)."""
+    """No sign-in of this browser's: nothing is spent or cleared (a stray or forged callback must
+    not end a sign-in still under way here)."""
     return ApiError(400, "login_expired", "The sign-in expired or was already used; sign in again")
 
 
-def _login_failed() -> ApiError:
-    return _refused(400, "login_failed", "vb2007.hu didn't confirm the sign-in; sign in again")
+_LOGIN_FAILED = (400, "login_failed", "vb2007.hu didn't confirm the sign-in; sign in again")
 
 
 @router.post("/login/callback")
@@ -361,13 +362,15 @@ async def login_callback(
     once and only in the browser that started it; then the code is exchanged server-to-server
     (upstream_auth.exchange) and the shared login tail runs. Answers the session and `next`."""
     pending = None
+    cookie = ""
     if payload.state and storable(payload.state):
+        cookie = upstream_auth.binding_cookie_name(payload.state)
         try:
-            # Consumed before anything else is checked: a refused callback spends its state too.
-            pending = await run_in_threadpool(upstream_auth.take, payload.state)
+            # Spent only when this browser started it, before anything else is checked.
+            pending = await run_in_threadpool(upstream_auth.take, payload.state, request.cookies.get(cookie))
         except upstream_auth.StateStoreError:
             raise _login_unavailable() from None
-    if pending is None or not pending.bound_to(request.cookies.get(LOGIN_COOKIE_NAME)):
+    if pending is None:
         # Counted against the address's login limit: a callback naming no sign-in of this
         # browser's. One that does was counted at its start (a sign-in costs one), and only it can
         # reach the upstream.
@@ -375,39 +378,41 @@ async def login_callback(
         raise _login_expired()
     if payload.error is not None:
         if payload.error == "access_denied":
-            raise _refused(400, "login_denied", "The sign-in was cancelled on vb2007.hu")
-        raise _login_failed()
+            raise _refused(pending, cookie, 400, "login_denied", "The sign-in was cancelled on vb2007.hu")
+        raise _refused(pending, cookie, *_LOGIN_FAILED)
     if not payload.code or not storable(payload.code):
-        raise _login_failed()
+        raise _refused(pending, cookie, *_LOGIN_FAILED)
 
     result = await upstream_auth.exchange(payload.code, pending)
     if isinstance(result, upstream_auth.AccountUnavailable):
-        raise _refused(403, "account_suspended", "This vb2007.hu account is suspended")
+        raise _refused(pending, cookie, 403, "account_suspended", "This vb2007.hu account is suspended")
     if isinstance(result, upstream_auth.RateLimited):
         limited = rate_limit.rate_limited(result.retry_after)
-        raise ApiError(
-            limited.status_code,
-            limited.code,
-            limited.detail,
-            limited.params,
-            headers={**(limited.headers or {}), "set-cookie": _cleared_login_cookie()},
-        )
-    if isinstance(result, upstream_auth.Unavailable):
-        raise _refused(503, "login_unavailable", "Sign-in is unavailable; try again later")
-    if not isinstance(result, upstream_auth.SignedIn) or not storable(result.email):
-        raise _login_failed()
-
-    try:
-        answer = await _complete_login(db, response, result.email, result.identity)
-    except ApiError as refused:
+        refused = _refused(pending, cookie, limited.status_code, limited.code, limited.detail)
         raise ApiError(
             refused.status_code,
             refused.code,
             refused.detail,
-            refused.params,
-            headers={**(refused.headers or {}), "set-cookie": _cleared_login_cookie()},
+            {**limited.params, **(refused.params or {})},
+            headers={**(limited.headers or {}), **(refused.headers or {})},
+        )
+    if isinstance(result, upstream_auth.Unavailable):
+        raise _refused(pending, cookie, 503, "login_unavailable", "Sign-in is unavailable; try again later")
+    if not isinstance(result, upstream_auth.SignedIn) or not storable(result.email):
+        raise _refused(pending, cookie, *_LOGIN_FAILED)
+
+    try:
+        answer = await _complete_login(db, response, result.email, result.identity)
+    except ApiError as refused:
+        spent = _refused(pending, cookie, refused.status_code, refused.code, refused.detail)
+        raise ApiError(
+            refused.status_code,
+            refused.code,
+            refused.detail,
+            {**(refused.params or {}), **(spent.params or {})},
+            headers={**(refused.headers or {}), **(spent.headers or {})},
         ) from None
-    response.delete_cookie(LOGIN_COOKIE_NAME, path=_LOGIN_COOKIE_PATH, secure=True, httponly=True, samesite="lax")
+    response.delete_cookie(cookie, path=_LOGIN_COOKIE_PATH, secure=True, httponly=True, samesite="lax")
     return {**answer, "next": pending.next}
 
 

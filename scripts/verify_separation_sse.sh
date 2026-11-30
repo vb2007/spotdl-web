@@ -54,6 +54,8 @@
 #                                  and B; enables the reverse-direction pattern-subscribe check
 #                                  and the revocation check
 #   SPOTDL_WEB_<ROLE>_TOKEN       instead of a role's _STATE: its SPOTDL_SESSION token itself
+#   The revocation check ends B's sessions, the saved one included: give B a session no other
+#   run needs (the e2e MFA identity's mfa.json), or sign in again (the next global setup) after.
 #   SPOTDL_WEB_TEST_TRACK_URL     default: a single well-known Spotify track (small,
 #                                  fast to expand) -- override if the default ever stops
 #                                  resolving

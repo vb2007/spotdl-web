@@ -164,7 +164,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 
 	// v73: one browser for the three sign-ins (each in its own context).
 	const browser = await chromium.launch();
-	let admin: APIRequestContext;
+	let admin: APIRequestContext | undefined;
 	let user: APIRequestContext;
 	try {
 		admin = await login(browser, baseURL, adminIdentity(), true, ADMIN_STATE);
@@ -173,6 +173,10 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 		const mfa = mfaIdentity();
 		rmSync(MFA_STATE, { force: true });
 		if (mfa) await (await login(browser, baseURL, mfa, null, MFA_STATE)).dispose();
+	} catch (err) {
+		// A later sign-in failed: the earlier one's context goes with the run.
+		await admin?.dispose();
+		throw err;
 	} finally {
 		await browser.close();
 	}
