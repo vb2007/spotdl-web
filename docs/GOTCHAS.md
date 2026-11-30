@@ -458,6 +458,9 @@ needed" claim — rather than silently deleted.
   anything measuring "due" must use `coalesce(scheduled_at, updated_at)` → *v59*
 - `expand_job`'s tracks carry an outbox marker (`pending` + `scheduled_at`) under a lease, so a
   broker error mid-enqueue is beat's next tick, never a stranded track → *v56*
+- A sent message can still be spent without a run: one that raised (Postgres down) is acked under
+  `acks_late` too. Beat re-arms a `pending` track left unmarked past `STALE_TRACK_AFTER_SECONDS`
+  (not held, not cancelled) → *v73.1*
 - A watched job's schedule is `jobs.next_expand_at` alone (beat's tick, never an ETA); "one
   re-expansion at a time per job" is a Redis marker (`spotdl:reexpand:<id>`, a token per claim,
   the claim lease's 15 min until the run starts, 2h while it runs), not a lock the work relies on:
@@ -8526,3 +8529,26 @@ independently-found production bug from the same conversation)
 - **vb2007.hu's pages are English in every locale**, so the e2e helpers address them in English
   (`E-mail`, `Password`, `Code from your authenticator app`, `Continue`, `Cancel`) in the `hu`
   project too.
+
+### v73.1 orphan-pending gotchas (learned from the 2026-11-29 stall)
+
+- **A sent message isn't a delivered run.** At 23:39 local on 2026-11-29 an unattended apt upgrade
+  (`docker-ce`, `postgresql-common`) restarted the host's Postgres while worker-dl was draining three
+  fresh artist expansions. For ~100 s every `download_track` raised `OperationalError` on its first
+  query, and Celery acks a task that raised (`task_reject_on_worker_lost` covers only a killed
+  worker), so 1133 messages were spent in that window. 1131 tracks stayed `pending` with no
+  `scheduled_at`: expand_job clears its v56 marker once it has sent, dispatch only takes a due
+  marker, and the stale sweep only looked at `queued`/`downloading`. Nothing ever dispatched them
+  again, and v59's watchdog said so ("isn't taking due tracks") once the rest of the queue had drained.
+- **The fix is beat's, not Celery's.** `_reclaim_stale_tracks` re-arms the marker
+  (`scheduled_at = now`, state stays `pending`, no attempt row: it never ran) on a `pending`,
+  unmarked track whose `updated_at` is older than `STALE_TRACK_AFTER_SECONDS`, unless its job is held
+  (v69 parks tracks in exactly that shape) or cancelled. The same tick's dispatch sends it. No
+  `autoretry_for`/countdown on the task: an ETA is the invariant this app forbids, and an immediate
+  requeue hot-loops through an outage. Reproduced on slot 5 (Postgres stopped while worker-dl took
+  two messages, both spent, tracks stranded; aged past the threshold, beat dispatched both in one tick).
+- **Trade-off, same as `queued`'s.** A healthy deep backlog (that night's three artists, ~1500 tracks at ~150/h) keeps
+  its later messages in the broker for hours, so those tracks are re-armed after 30 min and get a
+  second message too; then they ride the existing `queued` reclaim churn (5423 `held` rows that
+  night). Whichever of the two messages arrives second is dropped by download_track's gates once
+  the track has moved on, as for `queued`.

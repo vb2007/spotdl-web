@@ -357,6 +357,39 @@ def test_dispatch_due_tracks_leaves_recent_downloading_track_alone(db_session, m
     assert db_session.get(Track, fresh.id).state == TrackState.DOWNLOADING
 
 
+def test_dispatch_due_tracks_redispatches_a_stale_unmarked_pending_track(db_session, monkeypatch):
+    """Production, 2026-11-29: a Postgres restart made download_track raise on 1131 freshly
+    expanded tracks; their messages were acked, and the tracks sat `pending` with no marker,
+    which neither dispatch nor the stale sweep ever looked at again."""
+    _patch_session(monkeypatch, db_session)
+    stale = datetime.now(timezone.utc) - beat_task.stale_track_after() - timedelta(minutes=1)
+    owner = _owner(db_session)
+    orphan = _make_track(db_session, state=TrackState.PENDING)
+    young = _make_track(db_session, state=TrackState.PENDING, spotify_track_id="young")
+    held_job = _make_job(db_session, owner, track_states=[TrackState.PENDING])
+    held_job.held_at = stale
+    cancelled_job = _make_job(db_session, owner, job_state=JobState.CANCELLED, track_states=[TrackState.PENDING])
+    db_session.commit()
+    held, cancelled = (db_session.query(Track).filter(Track.job_id == job.id).one() for job in (held_job, cancelled_job))
+    for track in (orphan, held, cancelled):
+        track.updated_at = stale
+    db_session.commit()
+
+    dispatched_ids = []
+    monkeypatch.setattr(beat_task.download_track, "delay", lambda track_id: dispatched_ids.append(track_id))
+    monkeypatch.setattr(events, "publish_track_event", lambda *args, **kwargs: None)
+
+    beat_task.dispatch_due_tracks()
+
+    assert dispatched_ids == [str(orphan.id)]
+    assert db_session.get(Track, orphan.id).state == TrackState.QUEUED
+    for untouched in (young, held, cancelled):
+        db_session.refresh(untouched)
+        assert (untouched.state, untouched.scheduled_at) == (TrackState.PENDING, None)
+    # Re-armed, not reclaimed: it never ran, so no attempt row is owed.
+    assert db_session.query(TrackAttempt).count() == 0
+
+
 def test_dispatch_due_tracks_skips_entirely_while_paused(db_session, monkeypatch):
     _patch_session(monkeypatch, db_session)
     due = _make_track(

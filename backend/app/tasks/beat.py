@@ -38,6 +38,23 @@ def _reclaim_stale_tracks(db) -> None:
     threshold = stale_track_after()
     stale_cutoff = now - threshold
 
+    # A `pending` track without a marker had its message sent by expand_job; if that message
+    # was spent without a run (acked after raising on a Postgres restart: 1131 tracks, an apt
+    # upgrade, 2026-11-29), nothing else dispatches it again. Re-arming the marker hands it to
+    # this tick's dispatch; an original still in the broker is a duplicate the gates drop.
+    # A held job's tracks wait in this shape on purpose (v69), and a cancelled one is owed nothing.
+    db.execute(
+        update(Track)
+        .where(
+            Track.state == TrackState.PENDING,
+            Track.scheduled_at.is_(None),
+            Track.updated_at < stale_cutoff,
+            Track.job_id.in_(select(Job.id).where(Job.held_at.is_(None), Job.state != JobState.CANCELLED)),
+        )
+        .values(scheduled_at=now)
+        .execution_options(synchronize_session=False)
+    )
+
     # Snapshot state/updated_at *before* the update below, rather than reading
     # them back via that update's own RETURNING -- SQLAlchemy 2.0's ORM-enabled bulk
     # UPDATE (built from the mapped class, as below) still populates a column's
@@ -54,6 +71,7 @@ def _reclaim_stale_tracks(db) -> None:
         )
     }
     if not stale_before:
+        db.commit()  # the re-arm above
         return
 
     # v55 (E2): the UPDATE re-checks each row's snapshotted state and staleness, so a track
