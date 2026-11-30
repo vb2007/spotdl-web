@@ -8440,7 +8440,8 @@ independently-found production bug from the same conversation)
   deleted account included: only its `error_description` (`The code's account was deleted or
   suspended.`, pinned in `tests/fixtures/upstream_auth.json`) tells it apart, so an upstream rewording
   turns "suspended" into "didn't confirm". Wrong client credentials are `401 invalid_client`, which
-  spotdl logs as a configuration error and answers `login_unavailable`. Upstream 3.6.0's first
+  spotdl logs as a configuration error and answers `login_unavailable`; after 10 of those from one
+  address the upstream answers `429` instead (its `clientChecksPerIp`), logged as such (round 3). Upstream 3.6.0's first
   deploy failed in `buildx` (`graceful_stop`, a runner blip); the OpenAPI kept saying 3.5.0 until a
   re-run of the failed jobs.
 - **A redirect URI is one host and one port.** The upstream matches `redirect_uri` exactly, so the
@@ -8505,6 +8506,20 @@ independently-found production bug from the same conversation)
   token endpoint answers no email then, so there's nothing to read the allowlist with. It needs a
   ≤60 s race (upstream deletes an account's codes when suspending it) and tells only the person who
   just signed in about their own account: accepted (review round 2).
+- **The callback leaves by a full navigation.** nginx gives `/login/callback` `Referrer-Policy:
+  no-referrer`, and a document keeps its policy through client-side `goto`s: every later start from
+  that tab went out with no Referer (the start then falls back to the first `FRONTEND_ORIGINS`
+  entry, whose host may not hold the binding cookie) and every POST with `Origin: null`. The page
+  leaves with `location.replace` (review round 3). Dev's Vite sends no such header, so there the
+  code rides in that page's own same-origin Referers (none logged).
+- **A share survives a refusal the server can't tie to its sign-in.** An expired state, or Redis or
+  the api down at the callback, has no `next` to answer, so `/login` writes this tab's `next` to
+  `sessionStorage` as it starts the sign-in and the callback page falls back to it (review round 3).
+- **Accepted limits (review rounds 2–3).** A reload while the callback's POST is in flight can leave
+  a session row whose cookie the aborted fetch never stored, and the re-post then says "expired"; a
+  start with the api down shows the proxy's own 502 page (a top-level navigation the app can't
+  catch); and the mailed MFA link completes only in the browser that started the sign-in, which
+  vb2007.hu already requires (its MFA challenge cookie lives there).
 - **Log only known values from the upstream.** A test with an echoing upstream caught the token
   error path logging the body's `error` verbatim, which an echo fills with the form (code and
   verifier). Only the three RFC 6749 codes are logged now, anything else as `?`.

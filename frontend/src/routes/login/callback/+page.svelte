@@ -1,25 +1,29 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import * as api from '$lib/api';
 	import * as m from '$lib/paraglide/messages';
 	import { clearProgress } from '$lib/stores/progressCache';
-	import { safeNext } from '$lib/nextPath';
+	import { safeNext, takeSignInNext } from '$lib/nextPath';
 	import Tuner from '../Tuner.svelte';
 
 	// v73: where vb2007.hu sends the browser back, with `code` and `state` (or `error` and
 	// `state`). The answer goes to the backend once, which exchanges the code for the identity;
 	// then on to where the sign-in was for. A refusal goes back to /login, which says why. Either
 	// way this entry is replaced, so the code leaves the history (a reload meanwhile re-posts a
-	// spent state: "expired").
+	// spent state: "expired"), and by a full navigation: this document's `no-referrer` policy
+	// (nginx) would otherwise follow the app into the next start, whose Referer names its origin
+	// (review round 3).
 	onMount(async () => {
 		const params = new URLSearchParams(window.location.search);
 		const state = params.get('state');
 		const code = params.get('code') ?? undefined;
 		const error = params.get('error') ?? undefined;
+		// Where this tab's sign-in was for, by the page's own note: the server's answer says it
+		// too, except when it can't tie the callback to the sign-in (review round 3).
+		const remembered = takeSignInNext();
 		if (!state) {
-			await toLogin('login_expired');
+			toLogin('login_expired', undefined, remembered);
 			return;
 		}
 		try {
@@ -28,13 +32,11 @@
 			clearProgress();
 			// v65: back to what sent the sign-in (a share opened signed out), if it's a path of
 			// this site. This entry is replaced: Back then leaves, never re-running the sign-in.
-			const next = safeNext(answer.next);
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- `next` is a same-origin path safeNext checked, query included, which resolve() can't type
-			await goto(next ?? resolve('/'), { replaceState: true });
+			window.location.replace(safeNext(answer.next) ?? resolve('/'));
 		} catch (err) {
 			const params = err instanceof api.ApiError ? err.params : {};
 			// v65 (review round 1): a refused sign-in for a share keeps the share waiting on /login.
-			await toLogin(failure(err), params.retry_after, safeNext(String(params.next ?? '')));
+			toLogin(failure(err), params.retry_after, safeNext(String(params.next ?? '')) ?? remembered);
 		}
 	});
 
@@ -44,8 +46,7 @@
 		const query: Record<string, string> = { error };
 		if (retryAfter !== undefined) query.retry_after = String(retryAfter);
 		if (next) query.next = next;
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- /login plus its query, which resolve() can't type
-		return goto(`${resolve('/login')}?${new URLSearchParams(query)}`, { replaceState: true });
+		window.location.replace(`${resolve('/login')}?${new URLSearchParams(query)}`);
 	}
 
 	// The sign-in's own answers, each with its sentence on /login.

@@ -258,6 +258,13 @@ async def exchange(code: str, pending: PendingLogin) -> ExchangeResult:
 
     status = response.status_code
     if status == 429:
+        # Two causes look alike here: the client's own failed-exchange budget, or (after 10 refused
+        # client credentials from this address) a wrong UPSTREAM_OAUTH_CLIENT_SECRET, which the
+        # upstream then answers 429 for instead of 401 (review round 3).
+        logger.warning(
+            "Upstream token exchange rate-limited: too many failed exchanges, or refused client credentials"
+            " (check UPSTREAM_OAUTH_CLIENT_ID/_SECRET)"
+        )
         return RateLimited(_retry_after(response))
     if status == 401:
         logger.error("Upstream refused spotdl's client credentials: check UPSTREAM_OAUTH_CLIENT_ID/_SECRET")

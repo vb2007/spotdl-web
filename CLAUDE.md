@@ -238,7 +238,7 @@ with 1 `LookupError` is "Done — 9 of 10", never "failed" or a bare green tick.
 ## Version roadmap
 
 Masters v1–v5 (v00–v70) are complete. Master v6 is open: v71 (upstream login, ships first) and v72 (identity) need no upstream
-change; v73–v75 wait on their upstream issues. Slices live in `plan/master-vN/` (Amendments); findings in `docs/GOTCHAS.md`.
+change; v73–v75 wait on their upstream issues (v73's, API-1 and VUE-1, are deployed since 2026-11-29). Slices live in `plan/master-vN/` (Amendments); findings in `docs/GOTCHAS.md`.
 
 ## Maintaining this file
 

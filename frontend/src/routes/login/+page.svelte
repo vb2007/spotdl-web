@@ -8,7 +8,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { counted } from '$lib/i18n/format';
 	import { apiErrorText } from '$lib/i18n/errors';
-	import { safeNext } from '$lib/nextPath';
+	import { rememberSignInNext, safeNext } from '$lib/nextPath';
 	import Tuner from './Tuner.svelte';
 
 	// v73: "Sign in with vb2007.hu". The one action leaves for vb2007.hu (through the backend's
@@ -132,6 +132,7 @@
 			event.preventDefault();
 			leaving = true;
 			errorMessage = '';
+			rememberSignInNext(next);
 			window.location.replace(startUrl);
 		}}
 	>
