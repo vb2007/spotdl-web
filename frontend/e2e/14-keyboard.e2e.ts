@@ -1314,7 +1314,8 @@ test.describe('the shortcut switch', () => {
 
 			// …and to a second browser signed in as the same user.
 			const identity = userIdentity();
-			const second2 = await browser.newContext();
+			// v73: signed out (the describe's saved session would carry over), for a sign-in of its own.
+			const second2 = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 			try {
 				const other = await second2.newPage();
 				// v73: a sign-in of its own, through vb2007.hu.

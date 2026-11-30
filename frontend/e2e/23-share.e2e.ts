@@ -42,6 +42,8 @@ function pageFetch(page: Page, path: string, init?: FetchInit) {
 
 /** v73: from /login (where the share sent this tab, `next` and all), through vb2007.hu and back. */
 async function signIn(page: Page): Promise<void> {
+	// The browser's vb2007.hu session from an earlier sign-in would skip its login form.
+	await page.context().clearCookies({ domain: /(^|\.)vb2007\.hu$/ });
 	await signInLink(page).click();
 	await signInOnVb2007(page, userIdentity());
 }
@@ -141,8 +143,9 @@ test.describe('signed out', () => {
 		await signIn(page);
 		await expect(page).toHaveURL(`${baseURL}${SHARE}`);
 		await expect(page.getByRole('button', { name: t(m.share_queue), exact: true })).toBeFocused();
-		// The hop to /login and back replaced the share's entry each way: nothing behind it.
-		expect(await page.evaluate(() => history.length)).toBe(entries);
+		// The hop to /login and back replaced the share's entry each way: nothing behind it but
+		// (v73) this sign-in's own page on vb2007.hu, as the first one left.
+		expect(await page.evaluate(() => history.length)).toBe(entries + 1);
 	});
 
 	test('an off-site next is refused after the login', async ({ page, baseURL }) => {

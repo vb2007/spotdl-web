@@ -127,8 +127,12 @@
 		onclick={(event) => {
 			// A new tab or window (a modifier held) leaves this page where it is.
 			if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+			// Replacing this entry, as the redirect here replaced the share's (v65): after the
+			// sign-in, Back never comes through /login to a confirm again.
+			event.preventDefault();
 			leaving = true;
 			errorMessage = '';
+			window.location.replace(startUrl);
 		}}
 	>
 		{leaving ? m.login_connecting() : m.login_signin()}
