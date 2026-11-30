@@ -54,7 +54,6 @@ def _reclaim_stale_tracks(db) -> None:
         .values(scheduled_at=now)
         .execution_options(synchronize_session=False)
     )
-    db.commit()
 
     # Snapshot state/updated_at *before* the update below, rather than reading
     # them back via that update's own RETURNING -- SQLAlchemy 2.0's ORM-enabled bulk
@@ -72,6 +71,7 @@ def _reclaim_stale_tracks(db) -> None:
         )
     }
     if not stale_before:
+        db.commit()  # the re-arm above
         return
 
     # v55 (E2): the UPDATE re-checks each row's snapshotted state and staleness, so a track
