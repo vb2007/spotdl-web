@@ -329,8 +329,10 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   plan's "it keeps v72's links": the owner's call on the impeccable brief, since vb2007.hu's own
   sign-in page offers both. `/account`'s links stay.
 - **The sign-in is bound to its browser** (owner's yes): beside the plan's Redis state, the start
-  sets an httponly `SPOTDL_LOGIN` cookie whose hash the state keeps, and the callback refuses a state
-  this browser didn't start (login CSRF, RFC 6749 §10.12).
+  sets an httponly cookie for that sign-in alone, `SPOTDL_LOGIN_<state hash>`, whose value's hash the
+  state keeps; the callback checks it before the state is spent and refuses a state this browser
+  didn't start (login CSRF, RFC 6749 §10.12). One cookie per sign-in since review round 1, so two
+  tabs, or another site's start, never unbind one another.
 - **The callback comes back to the origin the sign-in started on** (the `FRONTEND_ORIGINS` entry
   the start's Referer names, else the first), so the e2e suite stays on `127.0.0.1` (v52). The dev
   client `spotdl-dev` registers both hosts for 5173–5178 (twelve URIs; added over SSH with the
@@ -344,3 +346,7 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   plain ones (owner's Gmail aliases, codes relayed by the owner) and the shared live TOTP identity.
   The slot's dev admin is put back in `.env.agent` by hand after each `up` (`AGENT_ADMIN_EMAIL` keeps
   refusing non-reserved domains, the owner's choice).
+- **Behaviour the review rounds added** (all in the PR's Reviews section and GOTCHAS v73): a refused
+  sign-in answers its `next`, and `/login` also remembers it per tab, so a share survives any
+  refusal; a start whose `Sec-Fetch-Site` is `cross-site`/`same-site` goes to `/login` uncounted; the
+  callback's fields are length-capped; the callback page leaves by a full navigation.
