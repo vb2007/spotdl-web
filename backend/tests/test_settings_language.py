@@ -1,21 +1,18 @@
 """v46: the per-user interface language and time format."""
 
 from app.routers import auth
-
-
-def _mock_upstream_login(monkeypatch) -> None:
-    async def fake_login(email: str, password: str):
-        return auth.upstream_auth.Ok("upstream-session")
-
-    monkeypatch.setattr(auth.upstream_auth, "login", fake_login)
+from app.services import upstream_auth
+from login_support import start_login
 
 
 def _login(client, monkeypatch, **extra):
-    _mock_upstream_login(monkeypatch)
-    return client.post(
-        "/api/auth/login",
-        json={"email": "allowed@example.com", "password": "correct", **extra},
-    )
+    """v73: a sign-in whose callback body carries `extra` too."""
+
+    async def fake_exchange(code, pending):
+        return upstream_auth.SignedIn("allowed@example.com", upstream_auth.Identity())
+
+    monkeypatch.setattr(auth.upstream_auth, "exchange", fake_exchange)
+    return client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c", **extra})
 
 
 def test_language_defaults_to_no_preference(authenticated_client, db_session):

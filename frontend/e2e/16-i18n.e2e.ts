@@ -9,6 +9,7 @@ import {
 	userIdentity,
 	type Identity
 } from './support/stack';
+import { signInLink, signInOnVb2007 } from './support/ui';
 
 // Spec 16 (v46). Each test opens its own browser contexts, one per browser language, and runs
 // once (desktop project). Both identities start with no saved language or clock (global setup),
@@ -22,21 +23,22 @@ async function htmlLang(page: Page): Promise<string> {
 	return page.evaluate(() => document.documentElement.lang);
 }
 
-/** Signs in through the real form (real upstream), reading the form in `lang` and then the
- * dashboard in `landsIn` (a saved preference can make it another language than the form's). */
+/** Signs in through the real "Sign in with vb2007.hu" (real upstream), reading /login in `lang`
+ * and then the dashboard in `landsIn` (a saved preference can make it another language than
+ * /login's). vb2007.hu's own pages are English whatever the browser. */
 async function signIn(
 	page: Page,
 	identity: Identity,
 	lang: Lang,
 	landsIn: Lang = lang
 ): Promise<void> {
+	await page.context().clearCookies({ domain: /(^|\.)vb2007\.hu$/ });
 	if (new URL(page.url()).pathname !== '/login') await page.goto('/login');
-	await page.getByLabel(t(m.login_email, {}, lang), { exact: true }).fill(identity.email);
-	await page.getByLabel(t(m.login_password, {}, lang), { exact: true }).fill(identity.password);
-	await page.getByRole('button', { name: t(m.login_connect, {}, lang), exact: true }).click();
+	await signInLink(page, lang).click();
+	await signInOnVb2007(page, identity);
 	await expect(
 		page.getByLabel(t(m.dashboard_submit_input_label, {}, landsIn), { exact: true })
-	).toBeVisible();
+	).toBeVisible({ timeout: 20_000 });
 }
 
 /** Signs out from a dashboard in `lang`; /login then speaks `landsIn` (signed out, the

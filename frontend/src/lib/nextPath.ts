@@ -26,6 +26,31 @@ export function safeNext(raw: string | null | undefined): string | null {
 	return path;
 }
 
+// v73: where a sign-in started in this tab was for, kept until its callback: a refusal the server
+// can't tie to the sign-in (expired, or Redis or the api down) has no `next` of its own.
+const SIGN_IN_NEXT = 'spotdl:sign-in-next';
+
+/** v73: remembers `next` for this tab's sign-in under way (nothing to remember clears it). */
+export function rememberSignInNext(next: string | null): void {
+	try {
+		if (next) sessionStorage.setItem(SIGN_IN_NEXT, next);
+		else sessionStorage.removeItem(SIGN_IN_NEXT);
+	} catch {
+		// Storage refused (a private window): the server's own `next` still covers most refusals.
+	}
+}
+
+/** v73: the `next` this tab's sign-in started with, read once, through `safeNext`. */
+export function takeSignInNext(): string | null {
+	try {
+		const next = sessionStorage.getItem(SIGN_IN_NEXT);
+		sessionStorage.removeItem(SIGN_IN_NEXT);
+		return safeNext(next);
+	} catch {
+		return null;
+	}
+}
+
 /** The `/login` address that comes back to `path` (with its query) after signing in. */
 export function loginFor(path: string): string {
 	return `/login?next=${encodeURIComponent(path)}`;

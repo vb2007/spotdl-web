@@ -1,18 +1,32 @@
 {
-  "_source": "vb2007.hu-api v3.4.0 (fe19ae2): src/constants/responses.ts, src/controllers/authentication.ts, docs/mfa.md. Re-check on an upstream bump.",
-  "invalid_credentials": {
-    "error": "Incorrect e-mail address or password. If you signed up with GitHub, log in with GitHub."
+  "_source": "vb2007.hu-api v3.6.0 (main, #617): src/controllers/oauthAuthorize.ts, src/constants/responses.ts, docs/oauth.md. Re-check on an upstream bump.",
+  "token_ok": {
+    "sub": "6745a1f2c3d4e5f601234567",
+    "email": "allowed@example.com",
+    "email_verified": false,
+    "username": "someone",
+    "isSuperuser": false,
+    "nonce": "<the sign-in's nonce>"
   },
-  "account_suspended": {
-    "error": "This account is suspended: it can't log in until the superuser lifts the suspension."
+  "invalid_code": {
+    "error": "invalid_grant",
+    "error_description": "The code is unknown, expired, already used or wasn't issued to this client."
   },
-  "mfa_required": { "mfaRequired": true, "methods": ["email", "totp", "passkey", "recovery"] },
-  "wrong_code": {
-    "error": "The code is wrong, expired or already used: check it or request a new one.",
-    "attemptsLeft": 3
+  "code_mismatch": {
+    "error": "invalid_grant",
+    "error_description": "The redirect_uri or code_verifier doesn't match the code's."
   },
-  "challenge_ended": {
-    "error": "The login's second step expired, used up its tries or was never started: log in again."
+  "account_unavailable": {
+    "error": "invalid_grant",
+    "error_description": "The code's account was deleted or suspended."
   },
-  "too_many_failures": { "error": "Too many failed attempts: try again later.", "retryAfter": 840 }
+  "invalid_request": {
+    "error": "invalid_request",
+    "error_description": "Send grant_type=authorization_code with code, redirect_uri and code_verifier."
+  },
+  "invalid_client": {
+    "error": "invalid_client",
+    "error_description": "The client credentials are missing or wrong: send them as Authorization: Basic base64(client_id:client_secret)."
+  },
+  "too_many_failures": { "error": "Too many requests from this client: try again later.", "retryAfter": 840 }
 }

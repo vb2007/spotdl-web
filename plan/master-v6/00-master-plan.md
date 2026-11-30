@@ -322,3 +322,31 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   probe must be exactly the app-less template, any rendered `redis://` is refused, and so is any
   celery CLI default (`APP`, `BROKER_URL`, …, every `CELERY_*`) in a probed service's environment.
   Its docstring lists what it can't see.
+
+### 2026-11-30 (v73, owner-directed during the slice)
+
+- **`/login` drops v72's two vb2007.hu links** (forgot password, create an account), against the v73
+  plan's "it keeps v72's links": the owner's call on the impeccable brief, since vb2007.hu's own
+  sign-in page offers both. `/account`'s links stay.
+- **The sign-in is bound to its browser** (owner's yes): beside the plan's Redis state, the start
+  sets an httponly cookie for that sign-in alone, `SPOTDL_LOGIN_<state hash>`, whose value's hash the
+  state keeps; the callback checks it before the state is spent and refuses a state this browser
+  didn't start (login CSRF, RFC 6749 §10.12). One cookie per sign-in since review round 1, so two
+  tabs, or another site's start, never unbind one another.
+- **The callback comes back to the origin the sign-in started on** (the `FRONTEND_ORIGINS` entry
+  the start's Referer names, else the first), so the e2e suite stays on `127.0.0.1` (v52). The dev
+  client `spotdl-dev` registers both hosts for 5173–5178 (twelve URIs; added over SSH with the
+  owner's go-ahead, the upstream `.env` backed up beside it).
+- **A sign-in costs one against the per-address limit**: the plan's "the start and callback
+  endpoints" counts the start, and a callback only when it names no started sign-in (only a
+  started one can reach the upstream). Counting both halved the limit and tripped the full suite.
+- **The callback answers `next` in its JSON** and the page navigates there: a `fetch` can't follow
+  a redirect for the page.
+- **Slot 1's e2e identities are live `api.vb2007.hu` accounts** (the dev client lives there): two
+  plain ones (owner's Gmail aliases, codes relayed by the owner) and the shared live TOTP identity.
+  The slot's dev admin is put back in `.env.agent` by hand after each `up` (`AGENT_ADMIN_EMAIL` keeps
+  refusing non-reserved domains, the owner's choice).
+- **Behaviour the review rounds added** (all in the PR's Reviews section and GOTCHAS v73): a refused
+  sign-in answers its `next`, and `/login` also remembers it per tab, so a share survives any
+  refusal; a start whose `Sec-Fetch-Site` is `cross-site`/`same-site` goes to `/login` uncounted; the
+  callback's fields are length-capped; the callback page leaves by a full navigation.

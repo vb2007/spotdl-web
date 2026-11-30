@@ -1,47 +1,59 @@
+"""v73: "Sign in with vb2007.hu" through the router: `/api/auth/login/start` and `/callback`, the
+shared login tail (allowlist, v72's admin flag, the session), and every refusal."""
+
 import json
+import re
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
-from app.config import get_settings
 from app.models import AllowedEmail, Job, JobSourceType, JobState, Track, TrackState, UserSession
 from app.routers import auth
 from app.services import upstream_auth
 from extension_support import FakeRedis
-from test_upstream_auth import DeadRedis, StoreRedis
+from login_support import binding, sign_in_as, start_login, stored
+from test_upstream_auth import DeadRedis
 
 UPSTREAM = json.loads((Path(__file__).parent / "fixtures" / "upstream_auth.json").read_text())
 ALLOWED = "allowed@example.com"
 OFF_LIST = "someone-else@example.com"
 
 
-def _mock_upstream_login(
-    monkeypatch, *, ok: bool, username: str | None = None, is_superuser: bool | None = None
-) -> list[str]:
-    """`login` answers Ok (or Invalid) and `finish` the identity; returns the sessions finished."""
-    finished: list[str] = []
-
-    async def fake_login(email: str, password: str):
-        return upstream_auth.Ok("upstream-session") if ok else upstream_auth.Invalid()
-
-    async def fake_finish(session):
-        finished.append(session)
-        return upstream_auth.Identity(username, is_superuser)
-
-    monkeypatch.setattr(auth.upstream_auth, "login", fake_login)
-    monkeypatch.setattr(auth.upstream_auth, "finish", fake_finish)
-    return finished
+def _sessions(db_session) -> int:
+    db_session.expire_all()
+    return db_session.query(UserSession).count()
 
 
-def test_login_success_sets_cookie_and_me_returns_email(client, monkeypatch):
-    _mock_upstream_login(monkeypatch, ok=True)
+def _login_cookie_cleared(response) -> bool:
+    return any(
+        c.startswith("SPOTDL_LOGIN_") and "Max-Age=0" in c and "Path=/api/auth" in c
+        for c in response.headers.get_list("set-cookie")
+    )
 
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
+
+def _exchange_answers(monkeypatch, result) -> list[str]:
+    """`upstream_auth.exchange` answers `result`; returns the codes it was asked about."""
+    asked: list[str] = []
+
+    async def fake(code, pending):
+        asked.append(code)
+        return result
+
+    monkeypatch.setattr(auth.upstream_auth, "exchange", fake)
+    return asked
+
+
+def test_a_sign_in_sets_the_session_and_me_returns_the_identity(client, monkeypatch, db_session):
+    response = sign_in_as(client, monkeypatch, ALLOWED)
 
     assert response.status_code == 200
-    assert response.json() == {"email": ALLOWED, "username": None, "is_admin": False}
-    assert "SPOTDL_SESSION" in response.cookies
+    assert response.json() == {"email": ALLOWED, "username": None, "is_admin": False, "next": None}
+    session_cookie = next(c for c in response.headers.get_list("set-cookie") if c.startswith("SPOTDL_SESSION="))
+    assert "HttpOnly" in session_cookie and "Secure" in session_cookie and "SameSite=lax" in session_cookie
+    assert _login_cookie_cleared(response)
+    assert _sessions(db_session) == 1
 
     me_response = client.get("/api/auth/me")
     assert me_response.status_code == 200
@@ -56,40 +68,24 @@ def test_login_success_sets_cookie_and_me_returns_email(client, monkeypatch):
     }
 
 
-def test_login_stores_and_returns_username_from_upstream(client, monkeypatch):
-    finished = _mock_upstream_login(monkeypatch, ok=True, username="cooluser")
-
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
+def test_a_sign_in_stores_and_returns_the_upstream_username(client, monkeypatch):
+    response = sign_in_as(client, monkeypatch, ALLOWED, username="cooluser")
 
     assert response.status_code == 200
     assert response.json()["username"] == "cooluser"
-    assert finished == ["upstream-session"]
     assert client.get("/api/auth/me").json()["username"] == "cooluser"
 
 
-def test_login_with_failed_username_fetch_falls_back_to_email_and_still_succeeds(client, monkeypatch):
-    _mock_upstream_login(monkeypatch, ok=True, username=None)
-
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
-
-    assert response.status_code == 200
-    assert response.json()["username"] is None
-    assert response.json()["email"] == ALLOWED
+def test_a_new_username_overwrites_the_stale_one_and_none_keeps_it(client, monkeypatch):
+    sign_in_as(client, monkeypatch, ALLOWED, username="oldname")
+    assert sign_in_as(client, monkeypatch, ALLOWED, username="newname").json()["username"] == "newname"
+    # A later sign-in whose answer has no usable username keeps the last known-good value.
+    assert sign_in_as(client, monkeypatch, ALLOWED, username=None).json()["username"] == "newname"
 
 
-def test_second_login_with_new_username_overwrites_stale_one(client, monkeypatch):
-    """A username changed upstream must propagate on the next login."""
-    _mock_upstream_login(monkeypatch, ok=True, username="oldname")
-    client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
-
-    _mock_upstream_login(monkeypatch, ok=True, username="newname")
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
-    assert response.json()["username"] == "newname"
-
-    # A later login whose username fetch fails keeps the last known-good value.
-    _mock_upstream_login(monkeypatch, ok=True, username=None)
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
-    assert response.json()["username"] == "newname"
+def test_the_upstream_address_is_matched_case_insensitively(client, monkeypatch):
+    response = sign_in_as(client, monkeypatch, "Allowed@Example.COM")
+    assert response.status_code == 200 and response.json()["email"] == ALLOWED
 
 
 def test_protected_route_without_session_returns_401(client):
@@ -97,11 +93,275 @@ def test_protected_route_without_session_returns_401(client):
 
 
 def test_logout_clears_session(client, monkeypatch):
-    _mock_upstream_login(monkeypatch, ok=True)
-    client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
+    sign_in_as(client, monkeypatch, ALLOWED)
 
     assert client.post("/api/auth/logout").status_code == 200
     assert client.get("/api/auth/me").status_code == 401
+
+
+# --- the start ----------------------------------------------------------------------------------
+
+
+def test_the_start_redirects_to_the_authorize_page_and_binds_this_browser(client):
+    started = client.get("/api/auth/login/start", params={"next": "/share?url=https://x"}, follow_redirects=False)
+
+    assert started.status_code == 302
+    location = urlsplit(started.headers["location"])
+    assert location.path == "/oauth/authorize"
+    query = parse_qs(location.query)
+    assert query["redirect_uri"] == ["http://localhost:5173/login/callback"]
+    (cookie,) = [c for c in started.headers.get_list("set-cookie") if c.startswith("SPOTDL_LOGIN_")]
+    for attribute in ("HttpOnly", "Secure", "SameSite=lax", "Path=/api/auth", "Max-Age=600"):
+        assert attribute in cookie
+    pending = stored(query["state"][0])
+    assert pending.next == "/share?url=https://x"
+    assert cookie.startswith(upstream_auth.binding_cookie_name(query["state"][0]) + "=")
+    assert pending.bound_to(binding(client, query["state"][0]))
+
+
+@pytest.mark.parametrize(
+    "next_path",
+    ["https://evil.example/share", "//evil.example/share", "/\\evil.example", "/settings", "/share/../x", "/sharex", "/share\nx"],
+)
+def test_a_next_off_the_share_page_is_dropped(client, next_path):
+    state = start_login(client, next_path)
+    assert stored(state).next is None
+
+
+def test_a_rate_limited_start_goes_back_to_login_saying_so(client, monkeypatch):
+    from app.config import get_settings
+
+    store = FakeRedis()
+    monkeypatch.setattr(auth.rate_limit, "_redis", lambda: store)
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
+    for _ in range(auth.rate_limit.ADDRESS_LIMIT_FACTOR):
+        start_login(client)
+
+    refused = client.get("/api/auth/login/start", params={"next": "/share?url=x"}, follow_redirects=False)
+
+    assert refused.status_code == 302
+    location = urlsplit(refused.headers["location"])
+    assert location.path == "/login" and not location.netloc
+    assert parse_qs(location.query) == {"error": ["rate_limited"], "retry_after": ["900"], "next": ["/share?url=x"]}
+    assert "SPOTDL_LOGIN_" not in refused.headers.get("set-cookie", "")
+
+
+def test_a_state_store_outage_fails_the_start_closed(client, monkeypatch):
+    monkeypatch.setattr(upstream_auth, "_redis", lambda: DeadRedis())
+    refused = client.get("/api/auth/login/start", follow_redirects=False)
+    assert refused.status_code == 302 and refused.headers["location"] == "/login?error=login_unavailable"
+    assert "set-cookie" not in refused.headers
+
+
+# --- the callback's refusals ----------------------------------------------------------------------
+
+
+def _assert_refused(response, db_session, status: int, code: str) -> None:
+    assert (response.status_code, response.json()["code"]) == (status, code), response.text
+    assert "SPOTDL_SESSION" not in response.headers.get("set-cookie", "")
+    # A refusal that spent this browser's sign-in clears its binding; one naming none (expired)
+    # leaves it, so a stray callback can't end a sign-in under way.
+    assert _login_cookie_cleared(response) is (code != "login_expired")
+    assert _sessions(db_session) == 0
+
+
+def test_a_reused_state_is_login_expired(client, monkeypatch, db_session):
+    _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    state = start_login(client)
+    assert client.post("/api/auth/login/callback", json={"state": state, "code": "c"}).status_code == 200
+    client.cookies.delete("SPOTDL_SESSION")
+    db_session.query(UserSession).delete()
+    db_session.commit()
+
+    _assert_refused(client.post("/api/auth/login/callback", json={"state": state, "code": "c"}), db_session, 400, "login_expired")
+
+
+@pytest.mark.parametrize("body", [{"code": "c"}, {"state": "", "code": "c"}, {"state": "never-issued", "code": "c"}, {"state": "a\x00b", "code": "c"}])
+def test_a_missing_or_unknown_state_is_login_expired(client, monkeypatch, db_session, body):
+    asked = _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    start_login(client)
+    _assert_refused(client.post("/api/auth/login/callback", json=body), db_session, 400, "login_expired")
+    assert asked == []
+
+
+def test_a_state_from_another_browser_is_login_expired_and_left_alone(client, monkeypatch, db_session):
+    """Login CSRF: a callback URL carrying someone else's state and code never signs this browser
+    in, and doesn't spend that sign-in either (its own browser still finishes it)."""
+    asked = _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    state = start_login(client)
+    name, value = upstream_auth.binding_cookie_name(state), binding(client, state)
+    client.cookies.delete(name, path="/api/auth")
+    _assert_refused(client.post("/api/auth/login/callback", json={"state": state, "code": "c"}), db_session, 400, "login_expired")
+    client.cookies.set(name, "a-guessed-binding", path="/api/auth")
+    _assert_refused(client.post("/api/auth/login/callback", json={"state": state, "code": "c"}), db_session, 400, "login_expired")
+    assert asked == [] and stored(state) is not None
+    client.cookies.set(name, value, path="/api/auth")
+    assert client.post("/api/auth/login/callback", json={"state": state, "code": "c"}).status_code == 200
+
+
+def test_a_wrong_code_is_login_failed(client, monkeypatch, db_session):
+    asked = _exchange_answers(monkeypatch, upstream_auth.Rejected())
+    state = start_login(client)
+    _assert_refused(client.post("/api/auth/login/callback", json={"state": state, "code": "wrong"}), db_session, 400, "login_failed")
+    assert asked == ["wrong"]
+
+
+def test_upstream_access_denied_is_login_denied_without_an_exchange(client, monkeypatch, db_session):
+    asked = _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    state = start_login(client)
+    response = client.post("/api/auth/login/callback", json={"state": state, "error": "access_denied"})
+    _assert_refused(response, db_session, 400, "login_denied")
+    assert asked == []
+
+
+@pytest.mark.parametrize("body", [{"error": "invalid_request"}, {"error": "unsupported_response_type", "code": "c"}, {}, {"code": ""}])
+def test_another_upstream_error_or_no_code_is_login_failed(client, monkeypatch, db_session, body):
+    asked = _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    state = start_login(client)
+    _assert_refused(client.post("/api/auth/login/callback", json={"state": state, **body}), db_session, 400, "login_failed")
+    assert asked == []
+
+
+@pytest.mark.parametrize(
+    ("result", "status", "code"),
+    [
+        (upstream_auth.AccountUnavailable(), 403, "account_suspended"),
+        (upstream_auth.Unavailable(), 503, "login_unavailable"),
+        (upstream_auth.RateLimited(840), 429, "rate_limited"),
+    ],
+)
+def test_the_exchanges_other_answers_each_have_their_code(client, monkeypatch, db_session, result, status, code):
+    _exchange_answers(monkeypatch, result)
+    state = start_login(client)
+    response = client.post("/api/auth/login/callback", json={"state": state, "code": "c"})
+    _assert_refused(response, db_session, status, code)
+    if code == "rate_limited":
+        assert response.json()["params"] == {"retry_after": 840} and response.headers["retry-after"] == "840"
+
+
+def test_a_state_store_outage_fails_the_callback_closed(client, monkeypatch, db_session):
+    asked = _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    state = start_login(client)
+    monkeypatch.setattr(upstream_auth, "_redis", lambda: DeadRedis())
+    response = client.post("/api/auth/login/callback", json={"state": state, "code": "c"})
+    assert (response.status_code, response.json()["code"]) == (503, "login_unavailable")
+    assert asked == [] and _sessions(db_session) == 0
+
+
+def test_a_sign_in_costs_one_and_junk_callbacks_count_too(client, monkeypatch):
+    """v73: the address limit counts each start (a sign-in costs one: its callback doesn't count),
+    and each callback naming no sign-in of this browser's; over it, a junk callback is 429 before
+    anything is read, while a real sign-in's callback still finishes."""
+    from app.config import get_settings
+
+    store = FakeRedis()
+    monkeypatch.setattr(auth.rate_limit, "_redis", lambda: store)
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
+    _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    limit = auth.rate_limit.ADDRESS_LIMIT_FACTOR
+    for _ in range(limit - 2):
+        assert client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c"}).status_code == 200
+    assert sum(int(v) for v in store.values.values()) == limit - 2
+    started = start_login(client)
+    junk = client.post("/api/auth/login/callback", json={"state": "never-issued", "code": "c"})
+    assert (junk.status_code, junk.json()["code"]) == (400, "login_expired")
+    over = client.post("/api/auth/login/callback", json={"state": "never-issued", "code": "c"})
+    assert (over.status_code, over.json()["code"]) == (429, "rate_limited")
+    # The window is full, yet the sign-in started inside it finishes.
+    assert client.post("/api/auth/login/callback", json={"state": started, "code": "c"}).status_code == 200
+
+
+def test_two_sign_ins_in_one_browser_both_finish(client, monkeypatch, db_session):
+    """Each sign-in has its own binding cookie: two tabs signing in at once (or a start from another
+    site) never unbind one another, whichever answers first."""
+    _exchange_answers(monkeypatch, upstream_auth.SignedIn(ALLOWED, upstream_auth.Identity()))
+    first, second = start_login(client), start_login(client)
+    assert client.post("/api/auth/login/callback", json={"state": second, "code": "c"}).status_code == 200
+    assert client.post("/api/auth/login/callback", json={"state": first, "code": "c"}).status_code == 200
+    assert _sessions(db_session) == 2
+
+
+# --- no oracle: an off-list identity ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "identity",
+    [
+        upstream_auth.Identity(),
+        upstream_auth.Identity("someone", False),
+        upstream_auth.Identity("someone", True),
+        upstream_auth.Identity(None, None),
+    ],
+)
+def test_an_off_list_identity_gets_one_answer_whatever_the_upstream_said(client, monkeypatch, db_session, identity):
+    """However it signed in on vb2007.hu (password, MFA, a passkey: spotdl never learns which), and
+    whatever its flags, an off-list identity gets exactly the same bytes, and no session."""
+    answers = set()
+    for email in (OFF_LIST, "another-stranger@example.com"):
+        _exchange_answers(monkeypatch, upstream_auth.SignedIn(email, identity))
+        response = client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c"})
+        answers.add(_answer_bytes(response))
+        _assert_refused(response, db_session, 403, "login_not_allowed")
+    reference = _off_list_reference(client, monkeypatch)
+    assert answers == {reference}
+
+
+def _answer_bytes(response):
+    """Status, body and the Set-Cookie headers, byte for byte, but for the cleared binding cookie's
+    name, which comes from the sign-in's own (random) state, never from what the upstream said."""
+    cookies = tuple(re.sub(r"SPOTDL_LOGIN_[0-9a-f]+=", "SPOTDL_LOGIN_<state>=", c) for c in response.headers.get_list("set-cookie"))
+    return response.status_code, response.content, cookies
+
+
+def _off_list_reference(client, monkeypatch):
+    _exchange_answers(monkeypatch, upstream_auth.SignedIn(OFF_LIST, upstream_auth.Identity()))
+    return _answer_bytes(client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c"}))
+
+
+def test_a_demoted_admin_without_a_row_gets_the_off_list_answer(client, monkeypatch, make_user, db_session):
+    make_user(OFF_LIST, is_admin=True)
+    db_session.commit()
+    _exchange_answers(monkeypatch, upstream_auth.SignedIn(OFF_LIST, upstream_auth.Identity(None, False)))
+    demoted = client.post("/api/auth/login/callback", json={"state": start_login(client), "code": "c"})
+    assert _answer_bytes(demoted) == _off_list_reference(client, monkeypatch)
+
+
+# --- the real exchange behind the router, upstream mocked at the transport -----------------------
+
+
+def test_the_whole_flow_sends_the_stored_verifier_and_never_answers_a_secret(client, monkeypatch, db_session):
+    """Start, the upstream's token call (mocked at the transport, answering the nonce the start
+    sent) and the callback: the verifier is the start's S256 challenge's, the client secret goes
+    only to the token call, and neither it, the code nor the verifier is in any answer."""
+    seen: list[httpx.Request] = []
+    real = httpx.AsyncClient
+    nonce: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={**UPSTREAM["token_ok"], "nonce": nonce["value"], "isSuperuser": False})
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **kw: real(*a, **{**kw, "transport": httpx.MockTransport(handler)}))
+    started = client.get("/api/auth/login/start", follow_redirects=False)
+    query = {k: v[0] for k, v in parse_qs(urlsplit(started.headers["location"]).query).items()}
+    nonce["value"] = query["nonce"]
+
+    done = client.post("/api/auth/login/callback", json={"state": query["state"], "code": "the-one-time-code"})
+
+    assert done.status_code == 200, done.text
+    assert done.json() == {"email": ALLOWED, "username": "someone", "is_admin": False, "next": None}
+    (token,) = seen
+    form = {k: v[0] for k, v in parse_qs(token.content.decode()).items()}
+    import base64
+    import hashlib
+
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(form["code_verifier"].encode()).digest()).rstrip(b"=").decode()
+    assert challenge == query["code_challenge"]
+    assert form["redirect_uri"] == query["redirect_uri"] and form["code"] == "the-one-time-code"
+    for response in (started, done):
+        shown = response.text + json.dumps(dict(response.headers))
+        for secret in ("test-client-secret", "the-one-time-code", form["code_verifier"]):
+            assert secret not in shown
 
 
 # --- v72: is_admin follows the upstream's isSuperuser ---------------------------------------------
@@ -119,16 +379,14 @@ def _admin_answers(client, cookies=None) -> tuple[int, int]:
 
 
 def test_is_superuser_true_grants_admin_and_false_revokes_it(client, monkeypatch, db_session, session_cookie):
-    _mock_upstream_login(monkeypatch, ok=True, is_superuser=True)
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
+    response = sign_in_as(client, monkeypatch, ALLOWED, is_superuser=True)
     assert response.json()["is_admin"] is True
     assert _admin_answers(client) == (200, 200)
     # Another device's session of the same user: the flag is the user's, not the session's.
     other_device = session_cookie(ALLOWED)
     assert _admin_answers(client, other_device) == (200, 200)
 
-    _mock_upstream_login(monkeypatch, ok=True, is_superuser=False)
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
+    response = sign_in_as(client, monkeypatch, ALLOWED, is_superuser=False)
     assert response.status_code == 200 and response.json()["is_admin"] is False
     assert _admin_answers(client) == (404, 403)
     assert _admin_answers(client, other_device) == (404, 403)
@@ -137,11 +395,9 @@ def test_is_superuser_true_grants_admin_and_false_revokes_it(client, monkeypatch
 
 @pytest.mark.parametrize("start", [True, False])
 def test_an_unknown_superuser_flag_changes_nothing(client, monkeypatch, start):
-    """A failed or odd `GET /user` (upstream_auth's Identity with None) keeps the flag, either way."""
-    _mock_upstream_login(monkeypatch, ok=True, is_superuser=start)
-    client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
-    _mock_upstream_login(monkeypatch, ok=True, is_superuser=None)
-    response = client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"})
+    """An odd flag in the token answer (upstream_auth's Identity with None) keeps it, either way."""
+    sign_in_as(client, monkeypatch, ALLOWED, is_superuser=start)
+    response = sign_in_as(client, monkeypatch, ALLOWED, is_superuser=None)
     assert response.status_code == 200 and response.json()["is_admin"] is start
 
 
@@ -163,9 +419,8 @@ def test_a_demoted_admin_without_a_row_is_refused_and_cut_off(client, monkeypatc
     control = []
     monkeypatch.setattr(events, "publish_control", lambda user_id, kind: control.append(kind))
     monkeypatch.setattr(allowlist, "_announce_jobs", lambda *a: None)
-    _mock_upstream_login(monkeypatch, ok=True, is_superuser=False)
-    response = client.post("/api/auth/login", json={"email": OFF_LIST, "password": "correct"})
-    assert response.status_code == 401 and response.json()["code"] == "invalid_credentials"
+    response = sign_in_as(client, monkeypatch, OFF_LIST, is_superuser=False)
+    assert response.status_code == 403 and response.json()["code"] == "login_not_allowed"
     assert "SPOTDL_SESSION" not in response.cookies
     db_session.refresh(user)
     db_session.refresh(job)
@@ -183,397 +438,15 @@ def test_a_demoting_login_tells_the_open_streams(client, monkeypatch):
     control = []
     monkeypatch.setattr(events, "publish_control", lambda user_id, kind: control.append(kind))
     for flag in (True, True, None, False, False):
-        _mock_upstream_login(monkeypatch, ok=True, is_superuser=flag)
-        assert client.post("/api/auth/login", json={"email": ALLOWED, "password": "correct"}).status_code == 200
+        assert sign_in_as(client, monkeypatch, ALLOWED, is_superuser=flag).status_code == 200
     assert control == [events.CONTROL_ADMIN_LOST]
 
 
 def test_an_admin_without_a_row_still_signs_in(client, monkeypatch, db_session, make_user):
     make_user(OFF_LIST, is_admin=True)
     db_session.commit()
-    _mock_upstream_login(monkeypatch, ok=True, is_superuser=True)
-    response = client.post("/api/auth/login", json={"email": OFF_LIST, "password": "correct"})
+    response = sign_in_as(client, monkeypatch, OFF_LIST, is_superuser=True)
     assert response.status_code == 200 and response.json()["is_admin"] is True
-
-
-# --- v71: the real proxy behind the router, upstream mocked at the transport ---------------------
-
-
-class Upstream:
-    """A mocked vb2007.hu-api: an answer per path, and every request it got."""
-
-    def __init__(self, monkeypatch) -> None:
-        self.answers: dict[str, httpx.Response | Exception] = {}
-        self.seen: list[httpx.Request] = []
-        real = httpx.AsyncClient
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            self.seen.append(request)
-            answer = self.answers.get(request.url.path, httpx.Response(404))
-            if isinstance(answer, Exception):
-                raise answer
-            return answer
-
-        def client(*args, **kwargs):
-            kwargs["transport"] = httpx.MockTransport(handler)
-            return real(*args, **kwargs)
-
-        monkeypatch.setattr(httpx, "AsyncClient", client)
-
-    def paths(self) -> list[str]:
-        return [r.url.path for r in self.seen]
-
-
-def _ok(session="sess-secret-1") -> httpx.Response:
-    return httpx.Response(
-        200, json={"message": "ok"}, headers=[("set-cookie", f"__Host-VB-AUTH={session}; Path=/; HttpOnly; Secure")]
-    )
-
-
-def _mfa(methods=("totp", "passkey", "recovery"), challenge="uid.mfa-secret-1") -> httpx.Response:
-    return httpx.Response(
-        202,
-        json={"mfaRequired": True, "methods": list(methods)},
-        headers=[("set-cookie", f"__Host-VB-MFA={challenge}; Path=/; HttpOnly; Secure")],
-    )
-
-
-@pytest.fixture()
-def upstream(monkeypatch) -> Upstream:
-    up = Upstream(monkeypatch)
-    up.answers["/user"] = httpx.Response(200, json={"username": "realuser"})
-    up.answers["/auth/logout"] = httpx.Response(200, json={})
-    return up
-
-
-@pytest.fixture()
-def store(monkeypatch) -> StoreRedis:
-    fake = StoreRedis()
-    monkeypatch.setattr(upstream_auth, "_redis", lambda: fake)
-    return fake
-
-
-def _login(client, email=ALLOWED, password="correct"):
-    return client.post("/api/auth/login", json={"email": email, "password": password})
-
-
-def _assert_no_upstream_token(response, *tokens):
-    raw = response.text + "\n".join(f"{k}: {v}" for k, v in response.headers.multi_items())
-    for token in ("__Host-VB-AUTH", "__Host-VB-MFA", "VB-AUTH", *tokens):
-        assert token not in raw
-
-
-def test_a_plain_login_fetches_the_username_and_logs_the_upstream_session_out(client, upstream, store):
-    upstream.answers["/auth/login"] = _ok()
-
-    response = _login(client)
-
-    assert response.status_code == 200
-    assert response.json()["username"] == "realuser"
-    assert upstream.paths() == ["/auth/login", "/user", "/auth/logout"]
-    assert upstream.seen[2].headers["cookie"] == "__Host-VB-AUTH=sess-secret-1"
-    _assert_no_upstream_token(response, "sess-secret-1")
-
-
-def test_an_mfa_login_keeps_the_challenge_server_side_and_answers_the_proxied_methods(client, upstream, store):
-    upstream.answers["/auth/login"] = _mfa(("email", "totp", "passkey", "recovery"))
-
-    response = _login(client)
-
-    assert response.status_code == 200
-    assert response.json() == {"mfa_required": True, "methods": ["email", "totp", "recovery"]}
-    assert "SPOTDL_SESSION" not in response.cookies
-    cookie = response.headers["set-cookie"]
-    assert cookie.startswith("SPOTDL_MFA=") and "HttpOnly" in cookie and "Secure" in cookie
-    assert "samesite=lax" in cookie.lower() and "Max-Age=600" in cookie
-    (stored,) = store.values.values()
-    assert json.loads(stored) == {"upstream_mfa_token": "uid.mfa-secret-1", "email": ALLOWED}
-    assert upstream.paths() == ["/auth/login"]
-    _assert_no_upstream_token(response, "mfa-secret-1")
-
-
-def test_a_passkey_only_challenge_is_mfa_unsupported_with_nothing_kept(client, upstream, store):
-    upstream.answers["/auth/login"] = _mfa(("passkey",))
-
-    response = _login(client)
-
-    assert (response.status_code, response.json()["code"]) == (403, "mfa_unsupported")
-    assert "set-cookie" not in response.headers
-    assert store.values == {}
-
-
-def test_a_challenge_store_outage_fails_the_login_closed(client, upstream, monkeypatch):
-    monkeypatch.setattr(upstream_auth, "_redis", lambda: DeadRedis())
-    upstream.answers["/auth/login"] = _mfa()
-
-    response = _login(client)
-
-    assert (response.status_code, response.json()["code"]) == (503, "login_unavailable")
-    assert "set-cookie" not in response.headers
-
-
-def test_a_suspended_allowed_address_is_told_so(client, upstream, store):
-    upstream.answers["/auth/login"] = httpx.Response(403, json=UPSTREAM["account_suspended"])
-
-    response = _login(client)
-
-    assert (response.status_code, response.json()["code"]) == (403, "account_suspended")
-
-
-def test_upstreams_429_is_rate_limited_with_its_wait(client, upstream, store):
-    upstream.answers["/auth/login"] = httpx.Response(
-        429, json=UPSTREAM["too_many_failures"], headers={"Retry-After": "840"}
-    )
-
-    response = _login(client)
-
-    assert response.status_code == 429
-    assert response.json()["code"] == "rate_limited"
-    assert response.json()["params"] == {"retry_after": 840}
-    assert response.headers["retry-after"] == "840"
-
-
-def test_spotdls_own_login_limit_answers_rate_limited_with_its_wait(client, upstream, monkeypatch):
-    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 2)
-    fake = FakeRedis()
-    monkeypatch.setattr(auth.rate_limit, "_redis", lambda: fake)
-    upstream.answers["/auth/login"] = httpx.Response(403, json=UPSTREAM["invalid_credentials"])
-
-    answers = [_login(client, password="wrong") for _ in range(3)]
-
-    assert [a.status_code for a in answers] == [401, 401, 429]
-    assert answers[2].json()["code"] == "rate_limited"
-    assert answers[2].json()["params"]["retry_after"] > 0
-
-
-def test_an_unreachable_upstream_reads_as_a_refusal_on_the_password_step(client, upstream, store):
-    upstream.answers["/auth/login"] = httpx.ConnectError("refused")
-
-    response = _login(client)
-
-    assert (response.status_code, response.json()["code"]) == (401, "invalid_credentials")
-
-
-# --- No oracle: an off-list address with the right password reads exactly like a wrong password ---
-
-
-def _wire(response) -> tuple:
-    return response.status_code, response.content, sorted(response.headers.multi_items())
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [_ok, _mfa, lambda: httpx.Response(403, json=UPSTREAM["account_suspended"])],
-    ids=["plain-200", "mfa-202", "suspended-403"],
-)
-def test_an_off_list_right_password_is_byte_identical_to_a_wrong_password(client, upstream, store, answer):
-    upstream.answers["/auth/login"] = httpx.Response(403, json=UPSTREAM["invalid_credentials"])
-    wrong = _login(client, email=ALLOWED, password="wrong")
-
-    upstream.seen.clear()
-    upstream.answers["/auth/login"] = answer()
-    off_list = _login(client, email=OFF_LIST, password="correct")
-
-    assert _wire(off_list) == _wire(wrong)
-    assert off_list.json()["code"] == "invalid_credentials"
-    assert "set-cookie" not in off_list.headers
-    assert store.values == {}
-    # No username fetched for it; a session it got is logged out (after the answer was sent).
-    if answer is _ok:
-        assert upstream.paths() == ["/auth/login", "/auth/logout"]
-        assert upstream.seen[1].headers["cookie"] == "__Host-VB-AUTH=sess-secret-1"
-    else:
-        assert upstream.paths() == ["/auth/login"]
-
-
-# --- The second step -------------------------------------------------------------------------------
-
-
-def _start_mfa(client, upstream, methods=("email", "totp", "recovery")) -> None:
-    upstream.answers["/auth/login"] = _mfa(methods)
-    started = _login(client)
-    assert started.json()["mfa_required"] is True
-    upstream.seen.clear()
-
-
-def _verify(client, code="123456", method="totp"):
-    return client.post("/api/auth/mfa/verify", json={"method": method, "code": code})
-
-
-@pytest.mark.parametrize("method", ["totp", "email", "recovery"])
-def test_a_right_code_finishes_the_login_through_the_shared_tail(client, upstream, store, method):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = _ok("sess-secret-2")
-
-    response = _verify(client, "abcde-fghij" if method == "recovery" else "123456", method)
-
-    assert response.status_code == 200
-    assert response.json() == {"email": ALLOWED, "username": "realuser", "is_admin": False}
-    assert "SPOTDL_SESSION" in response.cookies
-    cleared = [c for c in response.headers.get_list("set-cookie") if c.startswith("SPOTDL_MFA=")]
-    assert len(cleared) == 1 and "Max-Age=0" in cleared[0]
-    assert upstream.paths() == ["/auth/mfa/verify", "/user", "/auth/logout"]
-    assert upstream.seen[0].headers["cookie"] == "__Host-VB-MFA=uid.mfa-secret-1"
-    assert json.loads(upstream.seen[0].content)["method"] == method
-    assert store.values == {}
-    _assert_no_upstream_token(response, "sess-secret-2", "mfa-secret-1")
-    assert client.get("/api/auth/me").json()["email"] == ALLOWED
-
-
-def test_a_wrong_code_answers_the_tries_left_and_keeps_the_challenge(client, upstream, store):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = httpx.Response(400, json=UPSTREAM["wrong_code"])
-
-    response = _verify(client, "000000")
-
-    assert response.status_code == 400
-    assert response.json()["code"] == "mfa_code_invalid"
-    assert response.json()["params"] == {"attempts_left": 3}
-    assert len(store.values) == 1
-
-
-def test_the_last_wrong_code_drops_the_challenge(client, upstream, store):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = httpx.Response(400, json={**UPSTREAM["wrong_code"], "attemptsLeft": 0})
-
-    response = _verify(client, "000000")
-
-    assert (response.status_code, response.json()["params"]) == (400, {"attempts_left": 0})
-    cleared = response.headers["set-cookie"]
-    assert cleared.startswith("SPOTDL_MFA=") and "Max-Age=0" in cleared
-    assert store.values == {}
-
-
-@pytest.mark.parametrize("reason", ["noChallenge", "triesUsedUp", "expired", "ended"])
-def test_an_ended_challenge_answers_its_reason_and_is_dropped(client, upstream, store, reason):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = httpx.Response(
-        403, json={**UPSTREAM["challenge_ended"], "reason": reason}
-    )
-
-    response = _verify(client)
-
-    assert response.status_code == 401
-    assert response.json()["code"] == "mfa_expired"
-    assert response.json()["params"] == {"reason": reason}
-    cleared = response.headers["set-cookie"]
-    assert cleared.startswith("SPOTDL_MFA=") and "Max-Age=0" in cleared
-    assert store.values == {}
-
-
-def test_no_or_an_unknown_challenge_cookie_is_mfa_expired(client, upstream, store):
-    response = _verify(client)
-    assert (response.status_code, response.json()["code"], response.json()["params"]) == (
-        401,
-        "mfa_expired",
-        {"reason": "noChallenge"},
-    )
-
-    client.cookies.set("SPOTDL_MFA", "made-up-id")
-    response = client.post("/api/auth/mfa/email")
-    assert (response.status_code, response.json()["params"]) == (401, {"reason": "expired"})
-    assert upstream.seen == []
-
-
-def test_upstreams_429_on_the_second_step_is_rate_limited(client, upstream, store):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = httpx.Response(429, json=UPSTREAM["too_many_failures"])
-
-    response = _verify(client)
-
-    assert (response.status_code, response.json()["params"]) == (429, {"retry_after": 840})
-
-
-def test_spotdls_own_limit_counts_second_step_requests_per_challenge(client, upstream, store, monkeypatch):
-    _start_mfa(client, upstream)
-    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 2)
-    monkeypatch.setattr(auth.rate_limit, "_redis", lambda: store)
-    upstream.answers["/auth/mfa/verify"] = httpx.Response(400, json=UPSTREAM["wrong_code"])
-
-    answers = [_verify(client, "000000") for _ in range(3)]
-
-    assert [a.status_code for a in answers] == [400, 400, 429]
-    assert answers[2].json()["code"] == "rate_limited"
-    assert upstream.paths().count("/auth/mfa/verify") == 2
-
-
-def test_an_unreachable_upstream_keeps_the_challenge(client, upstream, store):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = httpx.ConnectError("refused")
-
-    response = _verify(client)
-
-    assert (response.status_code, response.json()["code"]) == (503, "login_unavailable")
-    assert len(store.values) == 1
-
-
-def test_an_address_removed_during_the_second_step_is_refused_and_logged_out(client, upstream, store, db_session):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = _ok("sess-secret-3")
-    removed = db_session.query(AllowedEmail).filter(AllowedEmail.email == ALLOWED).delete()
-    db_session.flush()
-    assert removed == 1
-
-    response = _verify(client)
-
-    assert (response.status_code, response.json()["code"]) == (401, "invalid_credentials")
-    assert "SPOTDL_SESSION" not in response.cookies
-    assert upstream.paths() == ["/auth/mfa/verify", "/auth/logout"]
-
-
-def test_a_removal_at_the_locked_recheck_clears_the_cookie_and_nothing_else(client, upstream, store, monkeypatch):
-    from app.services import allowlist
-
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/verify"] = _ok("sess-secret-4")
-    real = allowlist.is_allowed
-    monkeypatch.setattr(allowlist, "is_allowed", lambda db, email, lock=False: False if lock else real(db, email))
-
-    refused = _verify(client)
-
-    assert (refused.status_code, refused.json()["code"]) == (401, "invalid_credentials")
-    assert refused.headers["set-cookie"].startswith("SPOTDL_MFA=")
-    # Only that refusal carries it: a plain wrong password still answers without a cookie.
-    upstream.answers["/auth/login"] = httpx.Response(403, json=UPSTREAM["invalid_credentials"])
-    wrong = _login(client, password="wrong")
-    assert "set-cookie" not in wrong.headers
-
-
-@pytest.mark.parametrize(
-    ("answer", "status", "code", "params"),
-    [
-        (httpx.Response(202, json={"message": "sent"}), 200, None, None),
-        (
-            httpx.Response(429, json={"reason": "resendCooldown", "retryAfter": 42}),
-            429,
-            "rate_limited",
-            {"retry_after": 42, "reason": "resendCooldown"},
-        ),
-        (
-            httpx.Response(429, json={"reason": "mfaEmailLimit", "retryAfter": 3000}),
-            429,
-            "rate_limited",
-            {"retry_after": 3000, "reason": "mfaEmailLimit"},
-        ),
-        (httpx.Response(503, json={"error": "not sent"}), 503, "mail_unavailable", None),
-        (httpx.Response(400, json={"error": "off"}), 400, "mfa_method_off", None),
-        (httpx.Response(403, json={"reason": "expired"}), 401, "mfa_expired", {"reason": "expired"}),
-    ],
-)
-def test_the_email_code_send_maps_upstreams_answers(client, upstream, store, answer, status, code, params):
-    _start_mfa(client, upstream)
-    upstream.answers["/auth/mfa/email"] = answer
-
-    response = client.post("/api/auth/mfa/email")
-
-    assert response.status_code == status
-    if code is None:
-        assert response.json() == {"status": "sent"}
-    else:
-        assert response.json()["code"] == code
-        assert response.json().get("params") == params
-    assert upstream.seen[0].headers["cookie"] == "__Host-VB-MFA=uid.mfa-secret-1"
-    _assert_no_upstream_token(response, "mfa-secret-1")
 
 
 def test_no_router_keeps_a_shared_error_to_raise():
@@ -592,3 +465,75 @@ def test_no_router_keeps_a_shared_error_to_raise():
         if isinstance(value, BaseException)
     ]
     assert shared == []
+
+
+@pytest.mark.parametrize(
+    ("referer", "callback"),
+    [
+        ("http://127.0.0.1:5173/login?next=%2Fshare", "http://127.0.0.1:5173/login/callback"),
+        ("http://localhost:5173/login", "http://localhost:5173/login/callback"),
+        ("https://evil.example/login", "http://localhost:5173/login/callback"),
+        ("not a url", "http://localhost:5173/login/callback"),
+        (None, "http://localhost:5173/login/callback"),
+    ],
+)
+def test_the_callback_is_on_the_frontend_origin_the_browser_started_on(client, referer, callback):
+    """v73: the `SPOTDL_LOGIN` cookie belongs to the host the start ran on, so the callback must
+    come back there: the FRONTEND_ORIGINS entry the link's Referer names, else the first."""
+    headers = {"Referer": referer} if referer else {}
+    started = client.get("/api/auth/login/start", headers=headers, follow_redirects=False)
+    query = parse_qs(urlsplit(started.headers["location"]).query)
+    assert query["redirect_uri"] == [callback]
+    assert stored(query["state"][0]).redirect_uri == callback
+
+
+@pytest.mark.parametrize(
+    ("body", "result", "code"),
+    [
+        ({"error": "access_denied"}, None, "login_denied"),
+        ({"code": "c"}, upstream_auth.Rejected(), "login_failed"),
+        ({"code": "c"}, upstream_auth.AccountUnavailable(), "account_suspended"),
+        ({"code": "c"}, upstream_auth.Unavailable(), "login_unavailable"),
+        ({"code": "c"}, upstream_auth.RateLimited(60), "rate_limited"),
+        ({"code": "c"}, upstream_auth.SignedIn(OFF_LIST, upstream_auth.Identity()), "login_not_allowed"),
+    ],
+)
+def test_a_refused_sign_in_says_where_it_was_for(client, monkeypatch, db_session, body, result, code):
+    """v73 (review round 1): a refusal of this browser's own sign-in answers its `next` (a v65
+    share), so /login keeps the share waiting for the next try."""
+    _exchange_answers(monkeypatch, result)
+    state = start_login(client, "/share?url=https://open.spotify.com/track/x")
+    refused = client.post("/api/auth/login/callback", json={"state": state, **body})
+    assert refused.json()["code"] == code
+    assert refused.json()["params"]["next"] == "/share?url=https://open.spotify.com/track/x"
+    assert _login_cookie_cleared(refused) and _sessions(db_session) == 0
+
+
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_another_sites_start_is_sent_to_login_uncounted(client, monkeypatch, site, _login_state_in_memory):
+    """v73 (review round 2): another site's link or `<img>` to the start neither counts against the
+    address's sign-in limit nor stores a state; it goes to /login (keeping a safe `next`)."""
+    from app.config import get_settings
+
+    store = FakeRedis()
+    monkeypatch.setattr(auth.rate_limit, "_redis", lambda: store)
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
+    answer = client.get(
+        "/api/auth/login/start",
+        params={"next": "/share?url=x"},
+        headers={"Sec-Fetch-Site": site},
+        follow_redirects=False,
+    )
+    assert answer.status_code == 302 and answer.headers["location"] == "/login?next=%2Fshare%3Furl%3Dx"
+    assert "set-cookie" not in answer.headers
+    assert store.values == {} and _login_state_in_memory.values == {}
+    # This site's own link (or none: a bookmark, the installed app) still starts one.
+    for own in ("same-origin", "none"):
+        started = client.get("/api/auth/login/start", headers={"Sec-Fetch-Site": own}, follow_redirects=False)
+        assert "/oauth/authorize?" in started.headers["location"]
+
+
+@pytest.mark.parametrize("body", [{"state": "s" * 513, "code": "c"}, {"state": "s", "code": "c" * 513}, {"state": "s", "error": "e" * 65}])
+def test_an_oversized_callback_is_refused_before_anything_is_read(client, body):
+    refused = client.post("/api/auth/login/callback", json=body)
+    assert (refused.status_code, refused.json()["code"]) == (422, "request_invalid")

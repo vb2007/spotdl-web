@@ -37,7 +37,14 @@ import {
 } from './support/stack';
 import { TITLE, anyTitle, m, prefix, projectLang, t } from './support/i18n';
 import { baseLocale, overwriteGetLocale } from '../src/lib/paraglide/runtime.js';
-import { jobRow, jobToggle, openDashboard } from './support/ui';
+import {
+	jobRow,
+	jobToggle,
+	loginViaUi,
+	openDashboard,
+	signInLink,
+	signInOnVb2007
+} from './support/ui';
 
 // Spec 14 (v45): every journey without the mouse. Each test drives the page through
 // `page.keyboard` (or trusted CDP key events for the Hungarian layout) and never clicks;
@@ -1179,7 +1186,7 @@ test.describe('the help overlay', () => {
 		const page = await context.newPage();
 		try {
 			await page.goto('/login');
-			await expect(page.getByLabel(t(m.login_email), { exact: true })).toBeVisible();
+			await expect(signInLink(page)).toBeVisible();
 			await page.keyboard.press('h');
 			expect(byId(await overlayEntries(page))).toEqual(byId(expected('/login', false, false)));
 			await page.keyboard.press('Escape');
@@ -1198,33 +1205,33 @@ test.describe('signing in and out', () => {
 		const page = await context.newPage();
 		try {
 			await page.goto('/login');
-			await expect(page.getByLabel(t(m.login_email), { exact: true })).toBeVisible();
+			await expect(signInLink(page)).toBeVisible();
 			await page.keyboard.press('Tab');
 			await expect(
 				page.getByRole('link', { name: t(m.layout_skip_to_content), exact: true })
 			).toBeFocused();
 			await page.keyboard.press('Enter');
 			await expect(page.locator('#main')).toBeFocused();
-			const email = page.getByLabel(t(m.login_email), { exact: true });
-			await tabTo(page, email);
-			// Typing in the field is never a shortcut (`h` is in plenty of addresses).
-			await page.keyboard.type(identity.email);
-			await noOpenDialog(page);
+			// v73: the one action is the next stop, and Enter leaves for vb2007.hu.
 			await page.keyboard.press('Tab');
-			await expect(page.getByLabel(t(m.login_password), { exact: true })).toBeFocused();
-			await page.keyboard.type(identity.password);
+			await expect(signInLink(page)).toBeFocused();
 			await page.keyboard.press('Enter');
+			// vb2007.hu's own page is the upstream's (its keyboard is its own to answer for).
+			await signInOnVb2007(page, identity);
+			await expect(page.getByLabel(t(m.dashboard_submit_input_label), { exact: true })).toBeVisible(
+				{ timeout: 20_000 }
+			);
+			// v73: the sign-in comes back by a full navigation (review round 3), a fresh page whose
+			// first stop is its skip link, as on any page load.
+			await page.keyboard.press('Tab');
 			await expect(
-				page.getByLabel(t(m.dashboard_submit_input_label), { exact: true })
-			).toBeVisible();
-			await expect(page.locator('h1')).toBeFocused();
+				page.getByRole('link', { name: t(m.layout_skip_to_queue), exact: true })
+			).toBeFocused();
 
 			const disconnect = page.getByRole('button', { name: t(m.dashboard_disconnect), exact: true });
 			await tabTo(page, disconnect);
 			await page.keyboard.press('Enter');
-			await expect(
-				page.getByRole('button', { name: t(m.login_connect), exact: true })
-			).toBeVisible();
+			await expect(signInLink(page)).toBeVisible();
 			await expect(page).toHaveURL('/login');
 		} finally {
 			await context.close();
@@ -1312,13 +1319,12 @@ test.describe('the shortcut switch', () => {
 
 			// …and to a second browser signed in as the same user.
 			const identity = userIdentity();
-			const second2 = await browser.newContext();
+			// v73: signed out (the describe's saved session would carry over), for a sign-in of its own.
+			const second2 = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 			try {
-				const login = await second2.request.post(`${baseURL}/api/auth/login`, {
-					data: { email: identity.email, password: identity.password }
-				});
-				expect(login.ok()).toBe(true);
 				const other = await second2.newPage();
+				// v73: a sign-in of its own, through vb2007.hu.
+				await loginViaUi(other, identity);
 				await other.goto('/account');
 				await expect(
 					other

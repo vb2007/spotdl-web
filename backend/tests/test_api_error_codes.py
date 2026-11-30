@@ -44,13 +44,10 @@ class _FakeOutputSettings:
 
 
 def test_auth_errors_carry_codes(client, monkeypatch):
-    from app.routers import auth
+    from login_support import sign_in_as
 
-    async def rejected(email: str, password: str):
-        return auth.upstream_auth.Invalid()
-
-    monkeypatch.setattr(auth.upstream_auth, "login", rejected)
-    _error(client.post("/api/auth/login", json={"email": "a@example.com", "password": "x"}), 401, "invalid_credentials")
+    _error(sign_in_as(client, monkeypatch, "a@example.com"), 403, "login_not_allowed")
+    _error(client.post("/api/auth/login/callback", json={"state": "x", "code": "y"}), 400, "login_expired")
     _error(client.get("/api/auth/me"), 401, "not_authenticated")
     client.cookies.set("SPOTDL_SESSION", "not-a-real-token")
     _error(client.get("/api/jobs"), 401, "not_authenticated")

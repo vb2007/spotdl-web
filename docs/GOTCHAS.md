@@ -265,11 +265,14 @@ needed" claim — rather than silently deleted.
 - Upstream v3 login: `202` + `__Host-VB-MFA` for an MFA account, the session cookie is
   `__Host-VB-AUTH`, one upstream session per account (a spotdl login logs the user out of
   vb2007.hu), and upstream sees spotdl's one address for every user → *v71*
+  *(2026-11-30, v73: the proxy is gone: "Sign in with vb2007.hu" signs in on vb2007.hu itself, makes no upstream session and spotdl never sees the password or the client address question; see v73)*
 - An off-list address with a right password (plain, MFA or suspended) answers exactly a wrong
   password's bytes; its upstream session is logged out after the answer is sent → *v71*
+  *(2026-11-30, v73: with the identity provider an off-list identity gets one `login_not_allowed`, whatever the upstream said of it, after the code exchange; see v73)*
 - The slot identities: `.test` addresses on a local `vb2007.hu-api` (dev Mongo, code printed); slots
   2–5 have none saved (the dead ones were removed); the live TOTP identity is shared by every agent in
   `.git/agent-stack/live-mfa.env`; never MFA on a shared identity → *v71*
+  *(2026-11-30, v73: slot 1 now signs in with live `api.vb2007.hu` accounts (the dev client lives there); see v73)*
 - Never raise one module-level exception instance twice: each raise chains that request's
   traceback onto it, keeping its frames (passwords, tokens) alive for the process → *v71*
 - `is_admin` follows a login's `GET /user` `isSuperuser` (a JSON boolean only; anything else changes
@@ -277,6 +280,20 @@ needed" claim — rather than silently deleted.
   as the admin (no row) is refused once demoted → *v72*
 - To test grant/revoke for real, start the local `vb2007.hu-api` with `SUPERUSER_EMAIL=<slot
   identity>`, then restart it without → *v72*
+- "Sign in with vb2007.hu": the token answer is plain JSON (no `id_token`), and a suspended or
+  deleted account is only told apart by `invalid_grant`'s exact `error_description` → *v73*
+- A redirect URI matches exactly, host and port included (`localhost` ≠ `127.0.0.1`); the callback
+  goes to the `FRONTEND_ORIGINS` entry the start's Referer names, since the binding cookie is that
+  host's → *v73*
+- Each sign-in has its own `SPOTDL_LOGIN_<state hash>` cookie binding it to its browser; a callback
+  is checked against it before its state is spent, and a sign-in costs one against the per-address
+  limit → *v73*
+- SvelteKit's `replaceState` throws in a first load's `onMount` (no router yet): use `afterNavigate`;
+  the layout moves focus to the heading a tick after an in-app navigation → *v73*
+- Playwright: `page.route` never sees a redirect's hop, `?` in a route glob is one character, and
+  `test.info()` doesn't exist in global setup → *v73*
+- Live slot identities need a real mailbox (production stores codes only as HMACs and refuses
+  reserved domains); `AGENT_ADMIN_EMAIL` refuses them, and `up` rewrites `.env.agent` → *v73*
 - Admin routes: 404 (`require_admin_hidden`) where the path names an id, 403 elsewhere → *v56*
 - A `failed` job's cancel is the incoming overlay's "dismiss": a cancel rule must keep it → *v56*
 - A Firefox MV3 extension's background fetch carries the session cookie (loopback HTTP and HTTPS
@@ -285,9 +302,11 @@ needed" claim — rather than silently deleted.
 - Rate limits (logins per email + address and per address, IPv6 by /64; creates per user and
   key) fail open at once on a Redis error (no retries); low limits on a slot go in `.env.agent`
   plus a `run … --force-recreate api` → *v53*
+  *(2026-11-30, v73: the login limit is per address only: each sign-in start, and each callback naming no started sign-in)*
 - FastAPI's default 422 echoes the body (a surrogate there was a 500 logging a password); a
   stored task result made `.delay()` wait ~19 s on a dead Redis → *v53*
 - Upstream `vb2007.hu-api` hardcodes `Domain=localhost`; login must be server-to-server → *v03*
+  *(2026-11-30, v73: login is a browser redirect to vb2007.hu now; only the code exchange is server-to-server)*
 - `Secure` cookies work over `http://localhost` in browsers but **not** in `httpx`/`TestClient` —
   tests need `base_url="https://testserver"` → *v03*
 - SQLite returns naive datetimes for `func.now()`; session/breaker checks normalize to UTC → *v03,
@@ -301,6 +320,7 @@ needed" claim — rather than silently deleted.
   `vb2007.hu-api` for at least one identity**, local instance preferred, live
   `https://api.vb2007.hu` as fallback — the direct-session-mint fallback alone is not enough
   → *v17*
+  *(2026-11-30, v73: through the real authorize page, with the dev client on `api.vb2007.hu`; a local instance needs its own client registered)*
 - Splitting session-lookup from user-resolution (`current_session` → `require_session`) adds one
   query per request: `current_session`'s own `db.commit()` expires the `UserSession` ORM object
   (SQLAlchemy's default `expire_on_commit=True`), so `require_session`'s next attribute read
@@ -8228,14 +8248,17 @@ independently-found production bug from the same conversation)
   (`429 resendCooldown` within 60 s, `mfaEmailLimit` over 10 a day). spotdl keeps the challenge in
   Redis under a random id in `SPOTDL_MFA` (`services/upstream_auth.py`); it fails closed when Redis
   is down, unlike the rate limits.
+  *(2026-11-30, v73: no longer applies to spotdl: the password proxy is deleted and the user signs in on vb2007.hu itself (v73))*
 - **The cookie names are exact.** `__Host-VB-AUTH` replaced `VB-AUTH` in upstream v2.6, and
   `_fetch_username`'s substring match then silently fetched nothing for every login (usernames
   degrade to `None` by design, so nothing failed). Both names are now matched anchored at the
   header's start, and a `200` without the cookie is logged.
+  *(2026-11-30, v73: no longer applies to spotdl: the password proxy is deleted and the user signs in on vb2007.hu itself (v73))*
 - **One upstream session per account.** Every login replaces the account's single session, so a
   spotdl login logs the user out of vb2007.hu until v73's identity provider. spotdl now logs its
   own upstream session out right after the username fetch (`upstream_auth.finish`), so it leaves
   none behind; `GET /user` with that token answers `403` afterwards.
+  *(2026-11-30, v73: no longer applies to spotdl: the password proxy is deleted and the user signs in on vb2007.hu itself (v73))*
 - **The address upstream sees is spotdl's, for every user.** Measured locally with upstream's own
   Express and its `trust proxy` (`loopback, uniquelocal`) on a probe the slot `api` container
   called: `req.ip` was the container's own bridge address (`172.19.0.7`), no `X-Forwarded-For`.
@@ -8249,6 +8272,7 @@ independently-found production bug from the same conversation)
   already held before v71 (read as "rejected"); now it reads as the rate-limited message. spotdl
   never sends upstream's `VB-DEVICE` cookie, so its logins also share the device-less per-email
   bucket with any direct sprayer. Interim risk until v73 moves login into the user's own browser.
+  *(2026-11-30, v73: no longer applies to spotdl: the password proxy is deleted and the user signs in on vb2007.hu itself (v73))*
 - **Email MFA needs `emailVerified`.** `PUT /user/mfa/email` answers `409` unless the address is
   confirmed, and accounts made before upstream v2.2 report `false`; a password reset or an e-mail
   change confirms it. An account registered through the code (v2.2+) is confirmed.
@@ -8259,6 +8283,7 @@ independently-found production bug from the same conversation)
   upstream session out in a background task after the response is sent (owner's call over the
   plan's literal "fetch, then log out" order). `ApiError` drops whatever was set on the injected
   `Response`, so the `SPOTDL_MFA` clear on `mfa_expired` travels in the error's own headers.
+  *(2026-11-30, v73: superseded: the allowlist is read after the code exchange, and an off-list identity gets one `login_not_allowed` (v73))*
 - **Every slot identity broke upstream.** By 2026-11-25 all `v5s<slot>{admin,user}@example.com`
   accounts answered `403` on the live API and on the local dev upstream, and neither registers
   `example.com` (null MX). Slot 1 now points `UPSTREAM_AUTH_BASE_URL` (the worktree's `.env`) at a
@@ -8281,9 +8306,11 @@ independently-found production bug from the same conversation)
   spec 28 fails. Slot 1 moved to a second one (`v6s1mfb@slot1.spotdl.test`; the capped one is kept
   commented in the file). A live reviewer gets a wrong-code budget, and the page now refuses a
   misshapen code, or an email code before any was sent, without asking upstream.
+  *(2026-11-30, v73: still true, and across processes: global setup and the spec workers both sign the TOTP identity in, so the last used step is shared in `/tmp/spotdl-web-totp-step`, host-wide since the live TOTP identity is every slot's (v73))*
 - **A label that wraps its hint names the field with it.** `/login`'s code field sits in a
   `<label>` with its hint, so its accessible name was the label plus the whole hint; it takes
   `aria-labelledby` its label span, and the hint is its description.
+  *(2026-11-30, v73: the code field is gone with the second step; the rule stands for any other label)*
 - **A shared exception instance is a memory and secrets leak.** `routers/auth.py` raised one
   module-level `ApiError` (`_INVALID_CREDENTIALS`, since v03) for every refusal. Raising the same
   object again chains the new traceback onto its `__traceback__`, so every refused request's frames
@@ -8404,3 +8431,98 @@ independently-found production bug from the same conversation)
   rows (+28 MiB at 23k, +112 at 110k, against +72 and +335 as ORM rows). A live review booted
   worker-meta at 110k rows under 768m with no swap and the watchdog on, peak 660 MiB; roughly 200k
   rows is where it gets tight (the `shortcut:` comment in `dedup.py`).
+
+### v73 idp-login gotchas (learned moving sign-in onto "Sign in with vb2007.hu")
+
+- **What API-1 shipped differs from the plan's guess.** `POST /oauth/token` answers the identity as
+  plain JSON (`sub`, `email`, `email_verified`, `username`, `isSuperuser`, `nonce`), with no
+  `id_token` and no upstream session. Every refused code is `400 invalid_grant`, a suspended or
+  deleted account included: only its `error_description` (`The code's account was deleted or
+  suspended.`, pinned in `tests/fixtures/upstream_auth.json`) tells it apart, so an upstream rewording
+  turns "suspended" into "didn't confirm". Wrong client credentials are `401 invalid_client`, which
+  spotdl logs as a configuration error and answers `login_unavailable`; after 10 of those from one
+  address the upstream answers `429` instead (its `clientChecksPerIp`), logged as such (round 3). Upstream 3.6.0's first
+  deploy failed in `buildx` (`graceful_stop`, a runner blip); the OpenAPI kept saying 3.5.0 until a
+  re-run of the failed jobs.
+- **A redirect URI is one host and one port.** The upstream matches `redirect_uri` exactly, so the
+  dev client lists `localhost` and `127.0.0.1` for each of 5173–5178. The sign-in's `SPOTDL_LOGIN`
+  cookie belongs to the host the start ran on, so the callback must come back there: the start takes
+  the `FRONTEND_ORIGINS` entry its Referer names (the link on `/login` sends a same-origin one), else
+  the first. Not the request's Host: nginx and Vite's proxy rewrite it. A start on an unregistered
+  origin ends on vb2007.hu's own "this sign-in link would send you somewhere the app didn't
+  register" page, before any sign-in.
+- **The binding cookie, and what may clear it.** A state kept only in Redis would let anyone send a
+  victim's browser a callback with the attacker's own code (login CSRF), so each sign-in sets a
+  cookie of its own, `SPOTDL_LOGIN_<first 16 hex of the state's SHA-256>` (httponly, Lax,
+  `Path=/api/auth`, 10 min), whose value's hash the state stores. The first build had one
+  `SPOTDL_LOGIN` per browser: a second tab's start (or any site's top-level link to the start)
+  rebound it, and the earlier sign-in came back "expired" (both review rounds 1 caught it). The
+  callback checks the binding *before* it spends the state (GET, check, GETDEL), so a stray or forged
+  callback neither spends nor clears a sign-in under way; a refusal of this browser's own sign-in
+  clears its cookie and answers its `next`, so a share stays waiting on `/login` (round 1).
+- **The login limit counts a sign-in once.** Counting start and callback made every sign-in two
+  hits, and the full e2e suite (three sign-ins in global setup, more in seven specs, three
+  projects) ran into the per-address 50 in 15 minutes. Only the start counts, plus a callback naming
+  no started sign-in: the code exchange needs a state, and a state needs a start. A slot's
+  repeated runs can still fill it: delete its `spotdl:ratelimit:login-address:*` key in the slot's
+  Redis.
+- **SvelteKit: no `replaceState` before the router.** `/login?error=…` cleaning its address in
+  `onMount` threw `Cannot call replaceState(...) before router is initialized` on a first load
+  (the callback's `goto` arrival worked, which hid it). `afterNavigate` runs once the router exists.
+  The layout's own `afterNavigate` moves focus to the heading a tick after an in-app navigation, so
+  a page that wants focus elsewhere sets it in a `setTimeout`, after that.
+- **Playwright's routing has edges.** `page.route` sees the request a page makes, never a redirect's
+  next hop: to stop a sign-in before vb2007.hu, route the start itself (`route.fetch({ maxRedirects:
+  0 })`, keep its cookie, read its `Location`). In a route glob `?` is a one-character wildcard, so
+  `…/authorize?*` never matched a query. `test.info()` throws outside a test, so `t()` in a helper
+  that global setup calls needs its language passed.
+- **A sign-in is a new document now.** Spec 1's v22 leak observer lived in the page and asserted no
+  hard navigation between identities; a sign-in leaves for vb2007.hu and back. It's an init script
+  keeping what it saw in `sessionStorage` (same origin on the way back), armed per phase.
+- **Live slot identities need a mailbox.** Production refuses reserved domains and keeps a
+  registration code only as an HMAC, so a `.test` account can't be made there, and writing a known
+  code's hash into the upstream's database (as its own unit tests do) was refused by this session's
+  permissions. Slot 1's two accounts are the owner's Gmail aliases, their codes relayed by the
+  owner. `AGENT_ADMIN_EMAIL` takes reserved domains only and `up` rewrites `.env.agent`, so the
+  slot's admin goes back in by hand after each `up` (docs/LOCAL_DEV.md, "Logins").
+- **The callback URL carries the code.** It reaches nginx's access log and, through the Referer,
+  the page's own asset requests: `location = /login/callback` has `access_log off` and
+  `Referrer-Policy: no-referrer` (vb2007.hu's redirect to it sends only the authorize URL). The page
+  replaces its history entry when it leaves, so Back never posts a spent code. Cloudflare still sees
+  the URL; the code is single-use and dies in 60 s.
+- **A callback's failure must map to a code `/login` knows.** With the api stopped, Vite's proxy (and
+  production nginx) answers a non-JSON 5xx, which `api.ts` codes `server_error`: passed through,
+  `/login` showed nothing at all (live review round 1). The callback page passes only the sign-in's
+  own codes and maps the rest: 502/503/504 "couldn't reach", other 5xx "unavailable", anything
+  else "didn't confirm".
+- **The start is a GET anyone can fire.** Another site's link or `<img>` to `/api/auth/login/start`
+  would count against the visitor's address (a whole NAT shares it) and store a state; v71's JSON
+  POST couldn't be fired across sites that way. A start whose `Sec-Fetch-Site` is `cross-site` or
+  `same-site` (vb2007.hu itself is the same site as spotdl.vb2007.hu, and never links to the start)
+  goes to `/login` uncounted; this site's own link sends `same-origin`, a bookmark or the installed
+  app `none` (review round 2).
+- **"Suspended" is the one answer the allowlist can't gate.** An account suspended or deleted between
+  its code and the exchange gets `account_suspended` whether it is on the allowlist or not: the
+  token endpoint answers no email then, so there's nothing to read the allowlist with. It needs a
+  ≤60 s race (upstream deletes an account's codes when suspending it) and tells only the person who
+  just signed in about their own account: accepted (review round 2).
+- **The callback leaves by a full navigation.** nginx gives `/login/callback` `Referrer-Policy:
+  no-referrer`, and a document keeps its policy through client-side `goto`s: every later start from
+  that tab went out with no Referer (the start then falls back to the first `FRONTEND_ORIGINS`
+  entry, whose host may not hold the binding cookie) and every POST with `Origin: null`. The page
+  leaves with `location.replace` (review round 3). Dev's Vite sends no such header, so there the
+  code rides in that page's own same-origin Referers (none logged).
+- **A share survives a refusal the server can't tie to its sign-in.** An expired state, or Redis or
+  the api down at the callback, has no `next` to answer, so `/login` writes this tab's `next` to
+  `sessionStorage` as it starts the sign-in and the callback page falls back to it (review round 3).
+- **Accepted limits (review rounds 2–3).** A reload while the callback's POST is in flight can leave
+  a session row whose cookie the aborted fetch never stored, and the re-post then says "expired"; a
+  start with the api down shows the proxy's own 502 page (a top-level navigation the app can't
+  catch); and the mailed MFA link completes only in the browser that started the sign-in, which
+  vb2007.hu already requires (its MFA challenge cookie lives there).
+- **Log only known values from the upstream.** A test with an echoing upstream caught the token
+  error path logging the body's `error` verbatim, which an echo fills with the form (code and
+  verifier). Only the three RFC 6749 codes are logged now, anything else as `?`.
+- **vb2007.hu's pages are English in every locale**, so the e2e helpers address them in English
+  (`E-mail`, `Password`, `Code from your authenticator app`, `Continue`, `Cancel`) in the `hu`
+  project too.

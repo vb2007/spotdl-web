@@ -26,10 +26,10 @@ _EMBEDDED_CREDENTIALED_URL_RE = re.compile(
 # v53: an API key (`sdw_<8-hex prefix>_<secret>`, services/api_keys.py). The prefix is kept,
 # since it's what /account shows to tell keys apart; the secret never survives.
 _API_KEY_RE = re.compile(r"(sdw_[0-9A-Za-z]{8})_[A-Za-z0-9_-]+")
-# v71: the upstream's session and MFA challenge cookies, and spotdl's own challenge id, as a
-# `Cookie`/`Set-Cookie` header carries them. No log line is known to hold one (the login proxy
-# logs statuses and exception types only); this is the net in case one ever does.
-_COOKIE_VALUE_RE = re.compile(r"""((?:__Host-VB-AUTH|__Host-VB-MFA|SPOTDL_MFA)="?)[^;,\s"']+""")
+# v71, v73: spotdl's sign-in binding cookies (`SPOTDL_LOGIN_<state hash>`), as a `Cookie`/`Set-Cookie` header carries it (v71's
+# upstream cookies went with the login proxy). No log line is known to hold one (the sign-in logs
+# statuses and exception types only); this is the net in case one ever does.
+_COOKIE_VALUE_RE = re.compile(r"""(SPOTDL_LOGIN(?:_[0-9a-f]+)?="?)[^;,\s"']+""")
 
 
 def redact_text(text: str) -> str:
@@ -50,7 +50,7 @@ def redact_text(text: str) -> str:
 
 def redact_secrets(text: str) -> str:
     """The secrets half of `redact_text`, which app/logging_config.py's formatter adds to its own
-    credentialed-URL pattern: API keys (v53) and the login's cookie values (v71)."""
+    credentialed-URL pattern: API keys (v53) and the sign-in's cookie value (v71, v73)."""
     return _COOKIE_VALUE_RE.sub(r"\1[redacted]", redact_api_keys(text))
 
 

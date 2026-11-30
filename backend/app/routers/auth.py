@@ -1,14 +1,13 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Literal
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
-from starlette.background import BackgroundTask
 
 from app.db import get_db
 from app.errors import ApiError
@@ -21,19 +20,23 @@ from app.services.users import get_or_create_user, normalize_email
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 COOKIE_NAME = "SPOTDL_SESSION"
-# v71: the id of a login's waiting second step (services/upstream_auth.py's challenge store).
-MFA_COOKIE_NAME = "SPOTDL_MFA"
+# v73: each started sign-in's cookie binding it to the browser that started it (login CSRF),
+# `SPOTDL_LOGIN_<state hash>` (upstream_auth.binding_cookie_name): set by the start, checked and
+# cleared by the callback, only ever sent to this router's paths.
+_LOGIN_COOKIE_PATH = "/api/auth"
 
 
 # v71: a fresh error per raise, never one shared instance: raising the same exception object
-# chains every raising request's traceback onto it, so its frames (passwords, upstream tokens)
-# would stay in memory for the process's life (review round 3).
-def _invalid_credentials() -> ApiError:
-    return ApiError(401, "invalid_credentials", "Invalid credentials")
+# chains every raising request's traceback onto it, so its frames (codes, verifiers) would stay
+# in memory for the process's life (review round 3).
+def _not_allowed() -> ApiError:
+    """v73: an identity off the allowlist. One answer whatever the upstream said of it (how it
+    signed in, its superuser flag, a verified address or not): the no-oracle rule."""
+    return ApiError(403, "login_not_allowed", "This vb2007.hu account can't use spotdl")
 
 
 def _login_unavailable() -> ApiError:
-    """The second step can't go on (the upstream or the challenge store isn't answering)."""
+    """The sign-in can't go on (the upstream or the state store isn't answering)."""
     return ApiError(503, "login_unavailable", "Sign-in is unavailable; try again later")
 
 
@@ -47,11 +50,6 @@ def _no_session(db: Session, request: Request, token: str | None) -> ApiError:
     if not from_extension and allowlist.session_was_revoked(db, token):
         return ApiError(401, "access_removed", "Your access was removed")
     return ApiError(401, "not_authenticated", "Not authenticated")
-
-
-class LoginRequest(BaseModel):
-    email: str
-    password: str
 
 
 def current_session(request: Request, db: Session = Depends(get_db)) -> UserSession:
@@ -232,63 +230,23 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 
-def _set_mfa_cookie(response: Response, challenge_id: str) -> None:
-    response.set_cookie(
-        MFA_COOKIE_NAME,
-        challenge_id,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=upstream_auth.CHALLENGE_TTL_SECONDS,
-    )
-
-
-def _cleared_mfa_cookie() -> str:
-    """The `Set-Cookie` that removes `SPOTDL_MFA`, as a header an `ApiError` can carry (a raised
-    error drops whatever the route set on its injected `Response`)."""
+def _cleared_login_cookie(name: str) -> str:
+    """The `Set-Cookie` that removes a sign-in's binding cookie, as a header an `ApiError` can
+    carry (a raised error drops whatever the route set on its injected `Response`)."""
     cleared = Response()
-    cleared.delete_cookie(MFA_COOKIE_NAME, secure=True, httponly=True, samesite="lax")
+    cleared.delete_cookie(name, path=_LOGIN_COOKIE_PATH, secure=True, httponly=True, samesite="lax")
     return cleared.headers["set-cookie"]
 
 
-def _mfa_expired(reason: str) -> ApiError:
-    return ApiError(
-        401,
-        "mfa_expired",
-        "The sign-in's second step expired; sign in again",
-        {"reason": reason},
-        headers={"set-cookie": _cleared_mfa_cookie()},
-    )
-
-
-def _rejected_logging_out(session: str | None, *, clear_mfa: bool = False) -> JSONResponse:
-    """`invalid_credentials`, byte for byte what the raised error answers, for an upstream session
-    an off-list address got: it's logged out upstream once the answer is sent, so the refusal
-    takes no longer than a wrong password's (v71, owner's call over task 2's literal order)."""
-    refusal = _invalid_credentials()
-    response = JSONResponse(
-        {"detail": refusal.detail, "code": refusal.code},
-        status_code=refusal.status_code,
-        background=BackgroundTask(upstream_auth.logout, session),
-    )
-    if clear_mfa:
-        response.headers.append("set-cookie", _cleared_mfa_cookie())
-    return response
-
-
-async def _complete_login(
-    db: Session, response: Response, email: str, address: str, identity: upstream_auth.Identity
-) -> dict:
-    """The login tail both the password and the second step end in (v71). v72: `is_admin`
-    follows the identity's `isSuperuser` (`get_or_create_user`)."""
-    await run_in_threadpool(rate_limit.clear_login_failures, email, address)
-    # Read again, now locked (FOR SHARE) until this login commits its session, and only now: a
-    # removal meanwhile waits for it, then ends that session with the others. Not across the
-    # Redis call above (a stalled Redis would hold a removal for its retries). Off the event
-    # loop, since it may wait on a removal's row lock.
+async def _complete_login(db: Session, response: Response, email: str, identity: upstream_auth.Identity) -> dict:
+    """The shared login tail (v71), now after the code exchange (v73). v72: `is_admin` follows
+    the identity's `isSuperuser` (`get_or_create_user`)."""
+    # Locked (FOR SHARE) until this login commits its session: a removal meanwhile waits for it,
+    # then ends that session with the others. Off the event loop, since it may wait on a
+    # removal's row lock.
     if not await run_in_threadpool(allowlist.is_allowed, db, email, lock=True):
         db.rollback()
-        raise _invalid_credentials()
+        raise _not_allowed()
     was_admin = db.execute(select(User.is_admin).where(User.email == normalize_email(email))).scalar()
     user = get_or_create_user(db, email, identity.username, identity.is_superuser)
     if not user.is_admin and not allowlist.is_allowed(db, email):
@@ -296,7 +254,7 @@ async def _complete_login(
         # admin with no row): the demotion is kept, they're cut off as a removal would (their
         # other sessions, keys and unstarted jobs), and the login is refused like an off-list one.
         await run_in_threadpool(allowlist.cut_off, db, user.id)
-        raise _invalid_credentials()
+        raise _not_allowed()
     session = create_session(db, user.id)
     db.commit()
     if was_admin and not user.is_admin:
@@ -308,143 +266,161 @@ async def _complete_login(
     return {"email": user.email, "username": user.username, "is_admin": user.is_admin}
 
 
-@router.post("/login", response_model=None)
-async def login(
-    payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)
-) -> dict | JSONResponse:
-    # v53: failed logins are limited per email and client address, counted before the
-    # upstream is asked at all. The Redis client is sync, so it runs off the event loop.
-    # An email or password no one can have (a NUL, a lone surrogate) is rejected like any
-    # wrong one, before it reaches a hash, the upstream or Postgres (each would be a 500).
-    if not (storable(payload.email) and storable(payload.password)):
-        raise _invalid_credentials()
-    address = rate_limit.client_address(request)
-    await run_in_threadpool(rate_limit.hit_login, payload.email, address)
+# The longest `next` kept: a v65 share's URL and text ride in it (and back out in /login's URL).
+_NEXT_MAX_LENGTH = 4096
 
-    result = await upstream_auth.login(payload.email, payload.password)
-    # Upstream limits failed logins before it checks the password, so its 429 says nothing about
-    # the address either way.
-    if isinstance(result, upstream_auth.RateLimited):
-        raise rate_limit.rate_limited(result.retry_after)
-    # v69: the allowlist table, read now (never cached), so an address added in /users signs
-    # in on its next attempt. Read for every answer, so each takes the same path.
-    allowed = await run_in_threadpool(allowlist.is_allowed, db, payload.email)
-    db.commit()
 
-    # v71: no oracle. Upstream answers a session, an MFA challenge or "suspended" only after a
-    # right password; for an off-list address each is exactly a wrong password's answer: no
-    # challenge kept, no SPOTDL_MFA cookie, no upstream session left. An unreachable upstream
-    # reads as a refusal too, as before (`login_error_rejected` says the service may be down).
-    if not allowed or isinstance(result, (upstream_auth.Invalid, upstream_auth.Unavailable)):
-        if isinstance(result, upstream_auth.Ok):
-            return _rejected_logging_out(result.session)
-        raise _invalid_credentials()
-    if isinstance(result, upstream_auth.Suspended):
-        raise ApiError(403, "account_suspended", "This vb2007.hu account is suspended")
-    if isinstance(result, upstream_auth.MfaRequired):
-        methods = upstream_auth.proxied_methods(result.methods)
-        if not methods:
-            raise ApiError(403, "mfa_unsupported", "This account's second step can't be used here yet")
+def safe_next(raw: str | None) -> str | None:
+    """`frontend/src/lib/nextPath.ts`'s `safeNext`, server-side: where a sign-in may go after,
+    `/share` with its query and nothing else (v65), never a link off the site. Stricter than the
+    browser's (no dot segments at all): a path it refuses simply goes home."""
+    if not raw or len(raw) > _NEXT_MAX_LENGTH or not storable(raw):
+        return None
+    if not raw.startswith("/") or raw.startswith("//") or "\\" in raw:
+        return None
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in raw):
+        return None
+    parts = urlsplit(raw)
+    if parts.scheme or parts.netloc or parts.path != "/share":
+        return None
+    return raw
+
+
+def _to_login_page(code: str, next_path: str | None, retry_after: int | None = None) -> RedirectResponse:
+    """A start that can't send the browser on: back to /login, which says why (a JSON error would
+    be the whole page, the start being a top-level navigation)."""
+    query = {"error": code}
+    if retry_after is not None:
+        query["retry_after"] = str(retry_after)
+    if next_path:
+        query["next"] = next_path
+    return RedirectResponse(f"/login?{urlencode(query)}", status_code=302)
+
+
+@router.get("/login/start")
+async def login_start(request: Request, next: str | None = None) -> RedirectResponse:
+    """v73: "Sign in with vb2007.hu". Keeps the sign-in's state, PKCE verifier, nonce and `next`
+    (upstream_auth.begin), binds it to this browser, and sends it to the upstream's authorize page."""
+    next_path = safe_next(next)
+    # Only a navigation from this site, or one with no site (a bookmark, the installed app),
+    # starts a sign-in: another site's link or `<img>` to here would otherwise fill this address's
+    # sign-in limit and the state store (review round 2). It goes to /login, uncounted.
+    if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return RedirectResponse(f"/login?{urlencode({'next': next_path})}" if next_path else "/login", status_code=302)
+    try:
+        # Off the event loop: the Redis client is sync.
+        await run_in_threadpool(rate_limit.hit_login, rate_limit.client_address(request))
+    except ApiError as limited:
+        return _to_login_page("rate_limited", next_path, limited.params.get("retry_after"))
+    # Which of FRONTEND_ORIGINS the browser is on: its same-origin Referer (the link on /login).
+    # Anything else falls back to the first (upstream_auth.redirect_uri).
+    referer = urlsplit(request.headers.get("referer", ""))
+    origin = f"{referer.scheme}://{referer.netloc}" if referer.scheme and referer.netloc else None
+    try:
+        authorize_url, cookie_name, binding = await run_in_threadpool(upstream_auth.begin, next_path, origin)
+    except upstream_auth.StateStoreError:
+        return _to_login_page("login_unavailable", next_path)
+    response = RedirectResponse(authorize_url, status_code=302)
+    response.set_cookie(
+        cookie_name,
+        binding,
+        path=_LOGIN_COOKIE_PATH,
+        httponly=True,
+        secure=True,
+        # Lax: the callback page posts it same-origin; it never needs to cross a site.
+        samesite="lax",
+        max_age=upstream_auth.STATE_TTL_SECONDS,
+    )
+    return response
+
+
+class LoginCallbackRequest(BaseModel):
+    """What the upstream sent the browser back to /login/callback with: `code` and `state`, or
+    `error` (`access_denied` when the user said no) and `state`."""
+
+    # Upstream's own caps (OAUTH_PARAM_MAX_LENGTH; a code is 43 characters), so a huge body is a
+    # 422 before it's hashed (review round 2).
+    state: str = Field(default="", max_length=512)
+    code: str | None = Field(default=None, max_length=512)
+    error: str | None = Field(default=None, max_length=64)
+
+
+def _refused(pending: upstream_auth.PendingLogin, cookie: str, status: int, code: str, detail: str) -> ApiError:
+    """A refusal of this browser's own sign-in: it clears that sign-in's cookie (spent either
+    way) and says where it was for (`next`, a v65 share), so /login can keep it waiting."""
+    params = {"next": pending.next} if pending.next else None
+    return ApiError(status, code, detail, params, headers={"set-cookie": _cleared_login_cookie(cookie)})
+
+
+def _login_expired() -> ApiError:
+    """No sign-in of this browser's: nothing is spent or cleared (a stray or forged callback must
+    not end a sign-in still under way here)."""
+    return ApiError(400, "login_expired", "The sign-in expired or was already used; sign in again")
+
+
+_LOGIN_FAILED = (400, "login_failed", "vb2007.hu didn't confirm the sign-in; sign in again")
+
+
+@router.post("/login/callback")
+async def login_callback(
+    payload: LoginCallbackRequest, request: Request, response: Response, db: Session = Depends(get_db)
+) -> dict:
+    """v73: the upstream's answer, posted by the /login/callback page. The sign-in's state works
+    once and only in the browser that started it; then the code is exchanged server-to-server
+    (upstream_auth.exchange) and the shared login tail runs. Answers the session and `next`."""
+    pending = None
+    cookie = ""
+    if payload.state and storable(payload.state):
+        cookie = upstream_auth.binding_cookie_name(payload.state)
         try:
-            challenge_id = await run_in_threadpool(upstream_auth.store_challenge, result.challenge, payload.email)
-        except upstream_auth.ChallengeStoreError:
+            # Spent only when this browser started it, before anything else is checked.
+            pending = await run_in_threadpool(upstream_auth.take, payload.state, request.cookies.get(cookie))
+        except upstream_auth.StateStoreError:
             raise _login_unavailable() from None
-        _set_mfa_cookie(response, challenge_id)
-        return {"mfa_required": True, "methods": methods}
+    if pending is None:
+        # Counted against the address's login limit: a callback naming no sign-in of this
+        # browser's. One that does was counted at its start (a sign-in costs one), and only it can
+        # reach the upstream.
+        await run_in_threadpool(rate_limit.hit_login, rate_limit.client_address(request))
+        raise _login_expired()
+    if payload.error is not None:
+        if payload.error == "access_denied":
+            raise _refused(pending, cookie, 400, "login_denied", "The sign-in was cancelled on vb2007.hu")
+        raise _refused(pending, cookie, *_LOGIN_FAILED)
+    if not payload.code or not storable(payload.code):
+        raise _refused(pending, cookie, *_LOGIN_FAILED)
 
-    identity = await upstream_auth.finish(result.session)
-    return await _complete_login(db, response, payload.email, address, identity)
-
-
-class MfaVerifyRequest(BaseModel):
-    method: Literal["totp", "email", "recovery"]
-    code: str
-
-
-async def _stored_challenge(request: Request) -> tuple[str, str, str]:
-    """(SPOTDL_MFA id, upstream challenge, email) for an `/api/auth/mfa` request, counted by the
-    limits first. Its cookie is the only credential these routes take: never a session or a key."""
-    challenge_id = request.cookies.get(MFA_COOKIE_NAME)
-    if not challenge_id:
-        raise _mfa_expired("noChallenge")
-    await run_in_threadpool(rate_limit.hit_mfa, challenge_id, rate_limit.client_address(request))
-    try:
-        stored = await run_in_threadpool(upstream_auth.load_challenge, challenge_id)
-    except upstream_auth.ChallengeStoreError:
-        raise _login_unavailable() from None
-    if stored is None:
-        raise _mfa_expired("expired")
-    return challenge_id, *stored
-
-
-async def _ended(challenge_id: str, reason: str) -> ApiError:
-    await run_in_threadpool(upstream_auth.drop_challenge, challenge_id)
-    return _mfa_expired(reason)
-
-
-@router.post("/mfa/verify", response_model=None)
-async def mfa_verify(
-    payload: MfaVerifyRequest, request: Request, response: Response, db: Session = Depends(get_db)
-) -> dict | JSONResponse:
-    """v71: the login's second step (TOTP, an emailed code or a recovery code), forwarded to
-    upstream with the challenge `login` stored."""
-    challenge_id, upstream_challenge, email = await _stored_challenge(request)
-    if not storable(payload.code):
-        raise ApiError(400, "mfa_code_invalid", "Wrong code")
-    result = await upstream_auth.verify(upstream_challenge, payload.method, payload.code)
-    if isinstance(result, upstream_auth.CodeRejected):
-        params = {} if result.attempts_left is None else {"attempts_left": result.attempts_left}
-        headers = None
-        if result.attempts_left == 0:
-            # That was the last try: upstream has ended the challenge, so it goes here too.
-            await run_in_threadpool(upstream_auth.drop_challenge, challenge_id)
-            headers = {"set-cookie": _cleared_mfa_cookie()}
-        raise ApiError(400, "mfa_code_invalid", "Wrong code", params, headers=headers)
-    if isinstance(result, upstream_auth.ChallengeEnded):
-        raise await _ended(challenge_id, result.reason)
+    result = await upstream_auth.exchange(payload.code, pending)
+    if isinstance(result, upstream_auth.AccountUnavailable):
+        raise _refused(pending, cookie, 403, "account_suspended", "This vb2007.hu account is suspended")
     if isinstance(result, upstream_auth.RateLimited):
-        raise rate_limit.rate_limited(result.retry_after)
-    if not isinstance(result, upstream_auth.Ok):
-        raise _login_unavailable()
-
-    await run_in_threadpool(upstream_auth.drop_challenge, challenge_id)
-    # Off the allowlist since the password step (a removal in those minutes): refused like then.
-    allowed = await run_in_threadpool(allowlist.is_allowed, db, email)
-    db.commit()
-    if not allowed:
-        return _rejected_logging_out(result.session, clear_mfa=True)
-    identity = await upstream_auth.finish(result.session)
-    try:
-        answer = await _complete_login(db, response, email, rate_limit.client_address(request), identity)
-    except ApiError as refused:
-        # Removed meanwhile (the locked re-check): its challenge is gone, so is its cookie.
+        limited = rate_limit.rate_limited(result.retry_after)
+        refused = _refused(pending, cookie, limited.status_code, limited.code, limited.detail)
         raise ApiError(
             refused.status_code,
             refused.code,
             refused.detail,
-            refused.params,
-            headers={**(refused.headers or {}), "set-cookie": _cleared_mfa_cookie()},
+            {**limited.params, **(refused.params or {})},
+            headers={**(limited.headers or {}), **(refused.headers or {})},
+        )
+    if isinstance(result, upstream_auth.Unavailable):
+        raise _refused(pending, cookie, 503, "login_unavailable", "Sign-in is unavailable; try again later")
+    if not isinstance(result, upstream_auth.SignedIn) or not storable(result.email):
+        raise _refused(pending, cookie, *_LOGIN_FAILED)
+
+    try:
+        answer = await _complete_login(db, response, result.email, result.identity)
+    except ApiError as refused:
+        spent = _refused(pending, cookie, refused.status_code, refused.code, refused.detail)
+        raise ApiError(
+            refused.status_code,
+            refused.code,
+            refused.detail,
+            {**(refused.params or {}), **(spent.params or {})},
+            headers={**(refused.headers or {}), **(spent.headers or {})},
         ) from None
-    response.delete_cookie(MFA_COOKIE_NAME, secure=True, httponly=True, samesite="lax")
-    return answer
-
-
-@router.post("/mfa/email")
-async def mfa_email(request: Request) -> dict:
-    """v71: mails a fresh code for the waiting second step (upstream's 1 a minute, 10 a day)."""
-    challenge_id, upstream_challenge, _ = await _stored_challenge(request)
-    result = await upstream_auth.send_email_code(upstream_challenge)
-    if isinstance(result, upstream_auth.Sent):
-        return {"status": "sent"}
-    if isinstance(result, upstream_auth.MethodOff):
-        raise ApiError(400, "mfa_method_off", "Email codes are off for this account")
-    if isinstance(result, upstream_auth.MailUnavailable):
-        raise ApiError(503, "mail_unavailable", "The code couldn't be mailed; try again later")
-    if isinstance(result, upstream_auth.ChallengeEnded):
-        raise await _ended(challenge_id, result.reason)
-    if isinstance(result, upstream_auth.RateLimited):
-        raise rate_limit.rate_limited(result.retry_after, result.reason)
-    raise _login_unavailable()
+    response.delete_cookie(cookie, path=_LOGIN_COOKIE_PATH, secure=True, httponly=True, samesite="lax")
+    return {**answer, "next": pending.next}
 
 
 @router.post("/logout")

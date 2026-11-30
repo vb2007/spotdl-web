@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Job } from '../src/lib/api';
 import { m, t } from './support/i18n';
 import { LEDGER_TRACKS, USER_STATE, userIdentity } from './support/stack';
+import { signInLink, signInOnVb2007 } from './support/ui';
 
 // Spec 23 (v65): the installed app's share target, `/share?title&text&url` (the manifest's GET
 // `share_target`). Signed out, a share goes through /login and comes back to itself; signed in,
@@ -39,11 +40,12 @@ function pageFetch(page: Page, path: string, init?: FetchInit) {
 	);
 }
 
+/** v73: from /login (where the share sent this tab, `next` and all), through vb2007.hu and back. */
 async function signIn(page: Page): Promise<void> {
-	const { email, password } = userIdentity();
-	await page.getByLabel(t(m.login_email), { exact: true }).fill(email);
-	await page.getByLabel(t(m.login_password), { exact: true }).fill(password);
-	await page.getByRole('button', { name: t(m.login_connect), exact: true }).click();
+	// The browser's vb2007.hu session from an earlier sign-in would skip its login form.
+	await page.context().clearCookies({ domain: /(^|\.)vb2007\.hu$/ });
+	await signInLink(page).click();
+	await signInOnVb2007(page, userIdentity());
 }
 
 test.describe('signed out', () => {
@@ -96,11 +98,12 @@ test.describe('signed out', () => {
 		await expect(page.locator('#share-outcome')).toHaveText(OUTCOMES());
 		await expect(page.getByRole('button', { name: t(m.share_queue), exact: true })).toHaveCount(0);
 		// And nothing new behind it (no /login that would bring the confirm back): only the
-		// dashboard ahead of it, and Back leaves for the tab's first page. A /login entry would
-		// stop there instead (a popped redirect writes no history, so the URL stays /login).
+		// dashboard ahead of it, and Back leaves the app (v73: for vb2007.hu's sign-in page, where
+		// the callback's entry, replaced by the share, came from). A /login entry would stop there
+		// instead (a popped redirect writes no history, so the URL stays /login).
 		expect(await page.evaluate(() => history.length)).toBe(entries + 1);
 		await page.goBack();
-		await expect(page).toHaveURL('about:blank');
+		await expect(page).toHaveURL(/^https:\/\/vb2007\.hu\//);
 		await page.goForward();
 		await expect(page).toHaveURL(`${baseURL}${SHARE}`);
 		await expect(page.getByRole('button', { name: t(m.share_queue), exact: true })).toHaveCount(0);
@@ -140,8 +143,9 @@ test.describe('signed out', () => {
 		await signIn(page);
 		await expect(page).toHaveURL(`${baseURL}${SHARE}`);
 		await expect(page.getByRole('button', { name: t(m.share_queue), exact: true })).toBeFocused();
-		// The hop to /login and back replaced the share's entry each way: nothing behind it.
-		expect(await page.evaluate(() => history.length)).toBe(entries);
+		// The hop to /login and back replaced the share's entry each way: nothing behind it but
+		// (v73) this sign-in's own page on vb2007.hu, as the first one left.
+		expect(await page.evaluate(() => history.length)).toBe(entries + 1);
 	});
 
 	test('an off-site next is refused after the login', async ({ page, baseURL }) => {

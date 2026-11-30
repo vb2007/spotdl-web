@@ -1,9 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, request, test, type APIRequestContext } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Browser } from '@playwright/test';
 import { m, t } from './support/i18n';
 import { describeFocus, tabTo } from './support/keyboard';
 import { ADMIN_STATE, USER_STATE, userIdentity } from './support/stack';
-import { loginViaUi, openDashboard } from './support/ui';
+import { loginViaUi, openDashboard, signInAndSave } from './support/ui';
 
 // Spec 27 (v69): who may sign in, managed by the admin on /users. Keyboard-only add and remove;
 // the page and its nav entry are absent for a non-admin; and a removed user's open tabs are
@@ -22,7 +21,7 @@ async function adminApi(baseURL: string): Promise<APIRequestContext> {
 
 /** Puts the user identity back on the allowlist (if it isn't) and saves a new session for it,
  * as global setup does (a request context never sends a `Secure` cookie over plain HTTP). */
-async function restoreUser(baseURL: string): Promise<void> {
+async function restoreUser(browser: Browser, baseURL: string): Promise<void> {
 	const admin = await adminApi(baseURL);
 	try {
 		const answer = await admin.post('/api/admin/allowlist', {
@@ -32,19 +31,8 @@ async function restoreUser(baseURL: string): Promise<void> {
 	} finally {
 		await admin.dispose();
 	}
-	const context = await request.newContext({ baseURL });
-	try {
-		const login = await context.post('/api/auth/login', {
-			data: { email: userIdentity().email, password: userIdentity().password }
-		});
-		expect(login.ok(), `the user identity signs in again: ${login.status()}`).toBe(true);
-		await context.storageState({ path: USER_STATE });
-	} finally {
-		await context.dispose();
-	}
-	const state = JSON.parse(readFileSync(USER_STATE, 'utf8')) as { cookies: { secure: boolean }[] };
-	for (const cookie of state.cookies) cookie.secure = false;
-	writeFileSync(USER_STATE, JSON.stringify(state));
+	// v73: signed in again through vb2007.hu, the way global setup does.
+	await signInAndSave(browser, baseURL, userIdentity(), USER_STATE);
 }
 
 test.describe('as the admin', () => {
@@ -187,6 +175,6 @@ test('a removed user is sent to /login live, saying why, and their other tab fol
 		await admin.dispose();
 		await lone.close();
 		await context.close();
-		await restoreUser(baseURL!);
+		await restoreUser(browser, baseURL!);
 	}
 });

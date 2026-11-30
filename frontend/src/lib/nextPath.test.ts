@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { loginFor, safeNext } from './nextPath';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loginFor, rememberSignInNext, safeNext, takeSignInNext } from './nextPath';
 
 describe('v65 login next', () => {
 	it("keeps a share's own path and query", () => {
@@ -44,5 +44,51 @@ describe('v65 login next', () => {
 		'/share/..//evil.example'
 	])('refuses %s', (raw) => {
 		expect(safeNext(raw)).toBeNull();
+	});
+});
+
+describe('the sign-in next a tab remembers (v73)', () => {
+	const store = new Map<string, string>();
+	beforeEach(() => {
+		store.clear();
+		vi.stubGlobal('sessionStorage', {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => store.set(key, value),
+			removeItem: (key: string) => store.delete(key)
+		});
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('gives back a share once, and nothing after', () => {
+		rememberSignInNext('/share?url=x');
+		expect(takeSignInNext()).toBe('/share?url=x');
+		expect(takeSignInNext()).toBeNull();
+	});
+
+	it('forgets an earlier share when a sign-in starts without one', () => {
+		rememberSignInNext('/share?url=x');
+		rememberSignInNext(null);
+		expect(takeSignInNext()).toBeNull();
+	});
+
+	it('never gives back a path safeNext refuses', () => {
+		store.set('spotdl:sign-in-next', '//evil.example/share');
+		expect(takeSignInNext()).toBeNull();
+	});
+
+	it('survives storage that refuses', () => {
+		vi.stubGlobal('sessionStorage', {
+			getItem: () => {
+				throw new Error('denied');
+			},
+			setItem: () => {
+				throw new Error('denied');
+			},
+			removeItem: () => {
+				throw new Error('denied');
+			}
+		});
+		expect(() => rememberSignInNext('/share?url=x')).not.toThrow();
+		expect(takeSignInNext()).toBeNull();
 	});
 });

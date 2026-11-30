@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 import redis.asyncio as aioredis
 from extension_support import bearer, fake_redis  # noqa: F401 (fixture)
+from login_support import sign_in_as
 from sqlalchemy import select
 
 from app.models import AllowedEmail, ApiKey, User, UserSession
@@ -56,13 +57,6 @@ def published(monkeypatch):
     monkeypatch.setattr(events, "publish_control", lambda user_id, kind: state.control.append((user_id, kind)))
     monkeypatch.setattr(job_status, "publish_changes", lambda db, ids, **kw: state.statuses.append(list(ids)))
     return state
-
-
-def _upstream_ok(monkeypatch, ok=True):
-    async def fake_login(email, password):
-        return auth_router.upstream_auth.Ok("upstream-session") if ok else auth_router.upstream_auth.Invalid()
-
-    monkeypatch.setattr(auth_router.upstream_auth, "login", fake_login)
 
 
 # --- is_allowed -------------------------------------------------------------------------
@@ -288,20 +282,20 @@ def test_an_admins_api_key_is_refused_on_every_method(admin_client, client, db_s
     assert db_session.get(AllowedEmail, "allowed@example.com") is not None
 
 
-def test_login_rejection_stays_indistinguishable(client, monkeypatch):
-    _upstream_ok(monkeypatch, ok=True)
-    unlisted = client.post("/api/auth/login", json={"email": "stranger@example.com", "password": "right"})
-    _upstream_ok(monkeypatch, ok=False)
-    wrong_password = client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "wrong"})
-    assert unlisted.status_code == wrong_password.status_code == 401
-    assert unlisted.json() == wrong_password.json() == {"detail": "Invalid credentials", "code": "invalid_credentials"}
+def test_login_rejection_stays_indistinguishable(admin_client, client, monkeypatch):
+    """v73: an address never listed and one just removed get the same refusal."""
+    assert admin_client.delete("/api/admin/allowlist/allowed@example.com").status_code == 204
+    client.cookies.clear()
+    unlisted = sign_in_as(client, monkeypatch, "stranger@example.com")
+    removed = sign_in_as(client, monkeypatch, "allowed@example.com")
+    assert unlisted.status_code == removed.status_code == 403
+    assert unlisted.json() == removed.json() == {"detail": "This vb2007.hu account can't use spotdl", "code": "login_not_allowed"}
 
 
 def test_an_added_address_signs_in_on_its_next_attempt(admin_client, client, monkeypatch):
-    _upstream_ok(monkeypatch)
     assert admin_client.post("/api/admin/allowlist", json={"email": "fresh@example.com"}).status_code == 201
     client.cookies.clear()
-    response = client.post("/api/auth/login", json={"email": "Fresh@Example.com", "password": "x"})
+    response = sign_in_as(client, monkeypatch, "Fresh@Example.com")
     assert response.status_code == 200
     assert response.json()["email"] == "fresh@example.com"
 
@@ -340,19 +334,17 @@ def test_re_adding_restores_the_same_user(admin_client, client, db_session, make
     before = user.id
     assert admin_client.delete("/api/admin/allowlist/allowed@example.com").status_code == 204
     assert admin_client.post("/api/admin/allowlist", json={"email": "allowed@example.com"}).status_code == 201
-    _upstream_ok(monkeypatch)
     client.cookies.clear()
-    assert client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "x"}).status_code == 200
+    assert sign_in_as(client, monkeypatch, "allowed@example.com").status_code == 200
     assert db_session.query(User).filter(User.email == "allowed@example.com").one().id == before
 
 
 def test_a_removed_address_cant_sign_in(admin_client, client, monkeypatch):
     assert admin_client.delete("/api/admin/allowlist/allowed@example.com").status_code == 204
-    _upstream_ok(monkeypatch)
     client.cookies.clear()
-    response = client.post("/api/auth/login", json={"email": "allowed@example.com", "password": "x"})
-    assert response.status_code == 401
-    assert response.json()["code"] == "invalid_credentials"
+    response = sign_in_as(client, monkeypatch, "allowed@example.com")
+    assert response.status_code == 403
+    assert response.json()["code"] == "login_not_allowed"
 
 
 # --- the stream's control channel -------------------------------------------------------
