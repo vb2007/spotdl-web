@@ -8306,7 +8306,7 @@ independently-found production bug from the same conversation)
   spec 28 fails. Slot 1 moved to a second one (`v6s1mfb@slot1.spotdl.test`; the capped one is kept
   commented in the file). A live reviewer gets a wrong-code budget, and the page now refuses a
   misshapen code, or an email code before any was sent, without asking upstream.
-  *(2026-11-30, v73: still true, and across processes: global setup and the spec workers both sign the TOTP identity in, so the last used step is shared in `frontend/e2e/.auth/totp-step` (v73))*
+  *(2026-11-30, v73: still true, and across processes: global setup and the spec workers both sign the TOTP identity in, so the last used step is shared in `/tmp/spotdl-web-totp-step`, host-wide since the live TOTP identity is every slot's (v73))*
 - **A label that wraps its hint names the field with it.** `/login`'s code field sits in a
   `<label>` with its hint, so its accessible name was the label plus the whole hint; it takes
   `aria-labelledby` its label span, and the hint is its description.
@@ -8494,6 +8494,17 @@ independently-found production bug from the same conversation)
   `/login` showed nothing at all (live review round 1). The callback page passes only the sign-in's
   own codes and maps the rest: 502/503/504 "couldn't reach", other 5xx "unavailable", anything
   else "didn't confirm".
+- **The start is a GET anyone can fire.** Another site's link or `<img>` to `/api/auth/login/start`
+  would count against the visitor's address (a whole NAT shares it) and store a state; v71's JSON
+  POST couldn't be fired across sites that way. A start whose `Sec-Fetch-Site` is `cross-site` or
+  `same-site` (vb2007.hu itself is the same site as spotdl.vb2007.hu, and never links to the start)
+  goes to `/login` uncounted; this site's own link sends `same-origin`, a bookmark or the installed
+  app `none` (review round 2).
+- **"Suspended" is the one answer the allowlist can't gate.** An account suspended or deleted between
+  its code and the exchange gets `account_suspended` whether it is on the allowlist or not: the
+  token endpoint answers no email then, so there's nothing to read the allowlist with. It needs a
+  ≤60 s race (upstream deletes an account's codes when suspending it) and tells only the person who
+  just signed in about their own account: accepted (review round 2).
 - **Log only known values from the upstream.** A test with an echoing upstream caught the token
   error path logging the body's `error` verbatim, which an echo fills with the form (code and
   verifier). Only the three RFC 6749 codes are logged now, anything else as `?`.

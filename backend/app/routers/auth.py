@@ -5,7 +5,7 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -302,6 +302,11 @@ async def login_start(request: Request, next: str | None = None) -> RedirectResp
     """v73: "Sign in with vb2007.hu". Keeps the sign-in's state, PKCE verifier, nonce and `next`
     (upstream_auth.begin), binds it to this browser, and sends it to the upstream's authorize page."""
     next_path = safe_next(next)
+    # Only a navigation from this site, or one with no site (a bookmark, the installed app),
+    # starts a sign-in: another site's link or `<img>` to here would otherwise fill this address's
+    # sign-in limit and the state store (review round 2). It goes to /login, uncounted.
+    if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return RedirectResponse(f"/login?{urlencode({'next': next_path})}" if next_path else "/login", status_code=302)
     try:
         # Off the event loop: the Redis client is sync.
         await run_in_threadpool(rate_limit.hit_login, rate_limit.client_address(request))
@@ -333,9 +338,11 @@ class LoginCallbackRequest(BaseModel):
     """What the upstream sent the browser back to /login/callback with: `code` and `state`, or
     `error` (`access_denied` when the user said no) and `state`."""
 
-    state: str = ""
-    code: str | None = None
-    error: str | None = None
+    # Upstream's own caps (OAUTH_PARAM_MAX_LENGTH; a code is 43 characters), so a huge body is a
+    # 422 before it's hashed (review round 2).
+    state: str = Field(default="", max_length=512)
+    code: str | None = Field(default=None, max_length=512)
+    error: str | None = Field(default=None, max_length=64)
 
 
 def _refused(pending: upstream_auth.PendingLogin, cookie: str, status: int, code: str, detail: str) -> ApiError:

@@ -186,6 +186,9 @@
 				return;
 			}
 			if (message.email === mine) return;
+			// v73 (review round 2): a tab finishing its own sign-in follows that, not this news
+			// (a reload would post its spent state again).
+			if (page.url.pathname === resolve('/login/callback')) return;
 			// Someone else holds the session now (or this tab was signed out): start over as
 			// them, as v42 does for an identity change found on a stream reconnect.
 			setLeavingSession(true);

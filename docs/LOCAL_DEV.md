@@ -292,7 +292,7 @@ Diagnose a flake from its trace; don't re-run it into a pass.
   cancels anything they left in flight, archives the rest ("clear log"), and seeds one job each.
   The specs reuse those sessions; the ones about signing in (1, 14, 16, 20, 23, 27, 28) drive the
   authorize page themselves. vb2007.hu's pages are English in every project. A TOTP step is used
-  once across the run's processes (`.auth/totp-step`).
+  once across the run's processes and every slot (`/tmp/spotdl-web-totp-step`).
 - Every job a default run creates is a track **already in the dev ledger** (`skipped_duplicate`,
   resolved in milliseconds by `worker-dl`'s dedup gate) or a Spotify id that doesn't exist (a
   `failed` expansion). The tracks are listed in `e2e/support/stack.ts`'s `LEDGER_TRACKS`, and they

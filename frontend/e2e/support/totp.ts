@@ -1,7 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { E2E_DIR } from './env';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 // v71: RFC 6238 TOTP (HMAC-SHA1, 30 s, 6 digits) with node's own crypto, as vb2007.hu-api checks
 // it. Upstream takes each 30 s step once, and only one newer than the last it took, so a
@@ -28,9 +26,11 @@ export function totp(secret: string, step: number): string {
 	return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
-// v73: the last step any process of this run used, in a file: global setup (the main process)
-// and the specs (workers) both sign the TOTP identity in, and upstream takes each step once.
-const STEP_FILE = path.join(E2E_DIR, '.auth', 'totp-step');
+// v73: the last step used, in a file: global setup (the main process) and the specs (workers) both
+// sign the TOTP identity in, upstream takes each step once, and the live TOTP identity is shared
+// by every slot's stack, so the file is host-wide (beside the realdl lock), not this worktree's
+// (review round 2). Two runs racing for one step can still collide: rare, and it costs one try.
+const STEP_FILE = '/tmp/spotdl-web-totp-step';
 
 function lastStep(): number {
 	try {
@@ -48,7 +48,6 @@ export async function freshTotp(secret: string): Promise<string> {
 		const step = Math.floor(now / PERIOD_MS);
 		const left = (step + 1) * PERIOD_MS - now;
 		if (step > lastStep() && left > 5_000) {
-			mkdirSync(path.dirname(STEP_FILE), { recursive: true });
 			writeFileSync(STEP_FILE, String(step));
 			return totp(secret, step);
 		}

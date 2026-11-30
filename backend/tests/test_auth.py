@@ -507,3 +507,33 @@ def test_a_refused_sign_in_says_where_it_was_for(client, monkeypatch, db_session
     assert refused.json()["code"] == code
     assert refused.json()["params"]["next"] == "/share?url=https://open.spotify.com/track/x"
     assert _login_cookie_cleared(refused) and _sessions(db_session) == 0
+
+
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_another_sites_start_is_sent_to_login_uncounted(client, monkeypatch, site, _login_state_in_memory):
+    """v73 (review round 2): another site's link or `<img>` to the start neither counts against the
+    address's sign-in limit nor stores a state; it goes to /login (keeping a safe `next`)."""
+    from app.config import get_settings
+
+    store = FakeRedis()
+    monkeypatch.setattr(auth.rate_limit, "_redis", lambda: store)
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
+    answer = client.get(
+        "/api/auth/login/start",
+        params={"next": "/share?url=x"},
+        headers={"Sec-Fetch-Site": site},
+        follow_redirects=False,
+    )
+    assert answer.status_code == 302 and answer.headers["location"] == "/login?next=%2Fshare%3Furl%3Dx"
+    assert "set-cookie" not in answer.headers
+    assert store.values == {} and _login_state_in_memory.values == {}
+    # This site's own link (or none: a bookmark, the installed app) still starts one.
+    for own in ("same-origin", "none"):
+        started = client.get("/api/auth/login/start", headers={"Sec-Fetch-Site": own}, follow_redirects=False)
+        assert "/oauth/authorize?" in started.headers["location"]
+
+
+@pytest.mark.parametrize("body", [{"state": "s" * 513, "code": "c"}, {"state": "s", "code": "c" * 513}, {"state": "s", "error": "e" * 65}])
+def test_an_oversized_callback_is_refused_before_anything_is_read(client, body):
+    refused = client.post("/api/auth/login/callback", json=body)
+    assert (refused.status_code, refused.json()["code"]) == (422, "request_invalid")
