@@ -280,10 +280,12 @@ def remove(db: Session, email: str) -> Removal:
     return cut_off(db, user_id)
 
 
-def cut_off(db: Session, user_id: uuid.UUID | None) -> Removal:
+def cut_off(db: Session, user_id: uuid.UUID | None, *, hold_jobs: bool = True) -> Removal:
     """The rest of a removal, in the caller's transaction (committed here): the user's sessions
     end, their keys are revoked and their unstarted jobs are held, then their streams are told.
-    v72: also a login that demotes an admin who was allowed only as the admin (no row)."""
+    v72: also a login that demotes an admin who was allowed only as the admin (no row).
+    v74: `hold_jobs=False` for an upstream suspension or deletion: their row stays, so nothing
+    (`add`) would ever resume a hold, and their jobs keep running."""
     removal = Removal(user_id=user_id)
     ended_tokens: list[str] = []
     if user_id is not None:
@@ -301,7 +303,7 @@ def cut_off(db: Session, user_id: uuid.UUID | None) -> Removal:
         ).rowcount
         # One UPDATE for every job, never a per-job loop. A new statement, so it sees every
         # commit that the lock above waited for (a track that moved to `downloading` first).
-        removal.held_job_ids = list(
+        removal.held_job_ids = [] if not hold_jobs else list(
             db.execute(
                 update(Job)
                 .where(
