@@ -87,6 +87,15 @@ celery_app.conf.update(
     worker_max_tasks_per_child=50,
 )
 
+# v74: the upstream account-status sync (tasks/beat.py), unless UPSTREAM_STATUS_SYNC_SECONDS is 0.
+# A tick still queued when the next is due is dropped: it would only repeat the same reads.
+if settings.upstream_status_sync_seconds:
+    celery_app.conf.beat_schedule["sync-upstream-status"] = {
+        "task": "app.tasks.beat.sync_upstream_status",
+        "schedule": float(settings.upstream_status_sync_seconds),
+        "options": {"expires": settings.upstream_status_sync_seconds},
+    }
+
 # Importing task modules here (after celery_app is defined) registers their @celery_app.task
 # decorators with this app — required since the worker command doesn't pass --include.
 from app.tasks import download  # noqa: E402,F401

@@ -1,12 +1,26 @@
+import asyncio
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 
+import redis
 from sqlalchemy import and_, case, or_, select, update
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import AllowedEmail, Job, JobState, Track, TrackAttemptOutcome, TrackState, User, UserSettings
-from app.services import alerts, allowlist, archive, attempts, events, job_status, retry, watch
+from app.models import (
+    AllowedEmail,
+    ApiKey,
+    Job,
+    JobState,
+    Track,
+    TrackAttemptOutcome,
+    TrackState,
+    User,
+    UserSession,
+    UserSettings,
+)
+from app.services import alerts, allowlist, archive, attempts, events, job_status, retry, upstream_auth, watch
 from app.services.serializers import track_song_meta
 from app.tasks.celery_app import celery_app
 from app.tasks.download import download_track
@@ -345,5 +359,146 @@ def archive_due_jobs() -> None:
             for job in jobs:
                 logger.info("archive_due_jobs: archived job %s for user %s", job.id, user_id)
                 events.publish_job_event(user_id, job.id, job.state.value, archived=True)
+    finally:
+        db.close()
+
+
+# --- v74: the upstream status sync --------------------------------------------------------------
+
+# The failing streak lives in Redis: worker-meta's children are recycled (worker_max_tasks_per_child),
+# so a process-local one would neither throttle its log lines nor ever reach the hour.
+SYNC_FAILING_SINCE_KEY = "spotdl:upstream-sync:failing-since"
+SYNC_LOGGED_KEY = "spotdl:upstream-sync:logged"
+SYNC_ALERTED_KEY = "spotdl:upstream-sync:alerted"
+SYNC_ALERT_AFTER = timedelta(hours=1)
+
+
+def _sync_failed(reason: str) -> None:
+    """No verdict: nothing changes. One log line when the streak starts, then one per
+    RedisOutageLog.STILL_DOWN_EVERY (v59's throttle), and one alert once it passes the hour."""
+    now = time.time()
+    try:
+        client = alerts._redis()
+        client.set(SYNC_FAILING_SINCE_KEY, str(now), nx=True)
+        since = float(client.get(SYNC_FAILING_SINCE_KEY) or now)
+        log = client.set(SYNC_LOGGED_KEY, "1", nx=True, ex=int(alerts.RedisOutageLog.STILL_DOWN_EVERY))
+        alert = now - since >= SYNC_ALERT_AFTER.total_seconds() and client.set(SYNC_ALERTED_KEY, "1", nx=True)
+    except (redis.RedisError, ValueError):
+        logger.warning("sync_upstream_status: the upstream gave no verdict (%s); nothing changed", reason)
+        return
+    if log:
+        if since == now:
+            logger.warning("sync_upstream_status: the upstream gave no verdict (%s); nothing changed", reason)
+        else:
+            logger.warning(
+                "sync_upstream_status: still no verdict after %ss (%s); nothing changed", int(now - since), reason
+            )
+    if alert:
+        alerts.enqueue(
+            alerts.CATEGORY_UPSTREAM_SYNC,
+            f"failing-since:{int(since)}",
+            f"spotdl: the vb2007.hu account-status sync has had no answer for over an hour ({reason}). "
+            "Suspensions, deletions and admin changes upstream don't reach spotdl until it recovers.",
+        )
+
+
+def _sync_succeeded() -> None:
+    try:
+        client = alerts._redis()
+        since = client.get(SYNC_FAILING_SINCE_KEY)
+        if since is None:
+            return
+        for key in (SYNC_FAILING_SINCE_KEY, SYNC_LOGGED_KEY, SYNC_ALERTED_KEY):
+            client.delete(key)
+        logger.info("sync_upstream_status: the upstream answers again after %ss", int(time.time() - float(since)))
+    except (redis.RedisError, ValueError):
+        pass
+
+
+def _apply_statuses(db, users, statuses) -> dict[str, int]:
+    """Acts on one complete answer. Suspended or deleted: sessions, streams and keys end (v69's
+    path, jobs not held). A username or superuser flag that differs is written (the login's rules:
+    a truthy name only, a known flag only, never the dev ADMIN_EMAIL override's row)."""
+    counts = {"cut_off": 0, "renamed": 0, "admin_gained": 0, "admin_lost": 0}
+    dev_admin = allowlist.admin_address()
+    # Who has anything to end, in one read: a suspended user's later runs find nothing to do.
+    reachable = set(
+        db.execute(
+            select(UserSession.user_id).union(select(ApiKey.user_id).where(ApiKey.revoked_at.is_(None)))
+        ).scalars()
+    )
+    db.commit()
+    for user_id, email, username, is_admin in users:
+        status = statuses.get(email)
+        if status is None:
+            continue
+        if isinstance(status, upstream_auth.Missing) or status.suspended:
+            if user_id in reachable:
+                allowlist.cut_off(db, user_id, hold_jobs=False)
+                counts["cut_off"] += 1
+            if isinstance(status, upstream_auth.Missing):
+                continue
+        if status.username and status.username != username:
+            db.execute(update(User).where(User.id == user_id).values(username=status.username))
+            db.commit()
+            counts["renamed"] += 1
+            logger.info("sync_upstream_status: user %s renamed upstream", user_id)
+        if status.is_superuser is None or status.is_superuser == is_admin or email == dev_admin:
+            continue
+        # Only from the flag this run read: a login that changed it meanwhile wins.
+        changed = db.execute(
+            update(User)
+            .where(User.id == user_id, User.is_admin.is_(is_admin))
+            .values(is_admin=status.is_superuser)
+            .returning(User.id)
+        ).scalar_one_or_none()
+        db.commit()
+        if changed is None:
+            continue
+        if status.is_superuser:
+            counts["admin_gained"] += 1
+            logger.info("sync_upstream_status: user %s is the upstream's superuser: now admin", user_id)
+            continue
+        counts["admin_lost"] += 1
+        logger.info("sync_upstream_status: user %s is no longer the upstream's superuser: admin lost", user_id)
+        if allowlist.is_allowed(db, email):
+            # v72: their streams close, and each page's reconnect reloads it without the admin chrome.
+            events.publish_control(user_id, events.CONTROL_ADMIN_LOST)
+        else:
+            # Allowed only as the admin (no row): cut off as v72's login does (jobs held, `add` resumes them).
+            allowlist.cut_off(db, user_id)
+            counts["cut_off"] += 1
+    return counts
+
+
+@celery_app.task(name="app.tasks.beat.sync_upstream_status")
+def sync_upstream_status() -> dict[str, int] | None:
+    """v74: every `users` row's upstream state (API-3, one bulk call per 200), acted on. Off when
+    UPSTREAM_STATUS_SYNC_SECONDS is 0. No verdict (an outage, a 5xx, a refusal, a malformed
+    answer) changes nothing: an upstream outage never ends anything."""
+    if not get_settings().upstream_status_sync_seconds:
+        return None
+    db = SessionLocal()
+    try:
+        users = db.execute(select(User.id, User.email, User.username, User.is_admin)).all()
+        db.commit()
+        if not users:
+            return None
+        try:
+            statuses = asyncio.run(upstream_auth.account_status([email for _, email, _, _ in users]))
+        except upstream_auth.StatusUnavailable as exc:
+            _sync_failed(str(exc))
+            return None
+        _sync_succeeded()
+        counts = _apply_statuses(db, users, statuses)
+        logger.info(
+            "sync_upstream_status: %d account(s) answered; %d cut off, %d renamed, %d admin gained, %d admin lost",
+            len(statuses),
+            counts["cut_off"],
+            counts["renamed"],
+            counts["admin_gained"],
+            counts["admin_lost"],
+        )
+        return counts
     finally:
         db.close()

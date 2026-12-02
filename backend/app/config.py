@@ -198,6 +198,14 @@ class Settings(BaseSettings):
     export_max_files: int = Field(default=2000, ge=1, le=65_000, alias="EXPORT_MAX_FILES")
     export_max_gb: int = Field(default=20, ge=1, alias="EXPORT_MAX_GB")
 
+    # v74: how often beat's `sync_upstream_status` reads every user's upstream state (vb2007.hu-api's
+    # client-authenticated account status, API-3). 0 is off: no beat entry. Unset: 300 s, but off
+    # under SPOTDL_ENV=dev, where a fixture or seeded user with no upstream account would be cut off
+    # as deleted (`_status_sync_default`).
+    upstream_status_sync_seconds: int | None = Field(
+        default=None, ge=0, alias="UPSTREAM_STATUS_SYNC_SECONDS"
+    )
+
     @field_validator("allowed_emails", "frontend_origins", mode="before")
     @classmethod
     def _split_comma_separated(cls, value: object) -> object:
@@ -232,6 +240,13 @@ class Settings(BaseSettings):
     def _admin_email_dev_only(self) -> "Settings":
         if (self.spotdl_env or "").strip().lower() != DEV_ENV_MARKER:
             self.admin_email = ""
+        return self
+
+    @model_validator(mode="after")
+    def _status_sync_default(self) -> "Settings":
+        if self.upstream_status_sync_seconds is None:
+            dev = (self.spotdl_env or "").strip().lower() == DEV_ENV_MARKER
+            self.upstream_status_sync_seconds = 0 if dev else 300
         return self
 
     @model_validator(mode="after")
