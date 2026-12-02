@@ -1001,6 +1001,7 @@
 	"stats_alert_category_beat_stale": "Ütemező elnémult",
 	"stats_alert_category_worker_down": "Letöltő leállt",
 	"stats_alert_category_library": "Könyvtárrendezés",
+	"stats_alert_category_upstream_sync": "vb2007.hu-szinkron",
 	"stats_alert_category_test": "Próbariasztás",
 	"stats_alert_state_sent": "elküldve",
 	"stats_alert_state_retrying": "újrapróbálja",

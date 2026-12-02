@@ -1199,7 +1199,8 @@ export function getMyStats(window: StatsWindow, library = true): Promise<MyStats
 	);
 }
 
-export type AlertCategory = 'breaker' | 'spike' | 'beat_stale' | 'worker_down' | 'library' | 'test';
+export type AlertCategory =
+	'breaker' | 'spike' | 'beat_stale' | 'worker_down' | 'library' | 'upstream_sync' | 'test';
 export type AlertState = 'pending' | 'sent' | 'failed' | 'suppressed';
 
 /** v59: one alert outbox row. `body_preview` is stored redacted and capped server-side;
