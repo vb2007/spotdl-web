@@ -1,7 +1,7 @@
 import { expect, request, test, type APIRequestContext, type Browser } from '@playwright/test';
 import { m, t } from './support/i18n';
 import { describeFocus, tabTo } from './support/keyboard';
-import { ADMIN_STATE, USER_STATE, userIdentity } from './support/stack';
+import { ADMIN_STATE, USER_STATE, stackPython, userIdentity } from './support/stack';
 import { loginViaUi, openDashboard, signInAndSave } from './support/ui';
 
 // Spec 27 (v69): who may sign in, managed by the admin on /users. Keyboard-only add and remove;
@@ -174,6 +174,51 @@ test('a removed user is sent to /login live, saying why, and their other tab fol
 	} finally {
 		await admin.dispose();
 		await lone.close();
+		await context.close();
+		await restoreUser(browser, baseURL!);
+	}
+});
+
+// v74: what the status sync does to an account vb2007.hu suspended (beat's `sync_upstream_status`;
+// the upstream can't be told to suspend a test identity, so the sync's own cut-off runs here): the
+// sessions end, the stream says why, and every tab of it lands on /login saying the account is
+// suspended. The address stays on the allowlist.
+const SUSPEND = `
+import sys
+from sqlalchemy import select
+from app.db import SessionLocal
+from app.models import User
+from app.services import allowlist, events
+db = SessionLocal()
+user_id = db.execute(select(User.id).where(User.email == sys.argv[1])).scalar_one()
+allowlist.cut_off(db, user_id, hold_jobs=False, control=events.CONTROL_ACCOUNT_UNAVAILABLE)
+db.close()
+`;
+
+test('a suspended account is sent to /login live, saying so, and its other tab follows', async ({
+	browser,
+	baseURL
+}) => {
+	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+	try {
+		const dashboard = await context.newPage();
+		await loginViaUi(dashboard, userIdentity());
+		await openDashboard(dashboard);
+		const other = await context.newPage();
+		await other.goto('/account');
+		await expect(other.getByRole('heading', { level: 1 })).toBeVisible();
+
+		stackPython(SUSPEND, [userIdentity().email.trim().toLowerCase()]);
+
+		await dashboard.waitForURL('**/login', { timeout: 4_000 });
+		await expect(
+			dashboard.getByRole('status').filter({ hasText: t(m.login_error_suspended) })
+		).toBeVisible();
+		await other.waitForURL('**/login', { timeout: 4_000 });
+		await expect(
+			other.getByRole('status').filter({ hasText: t(m.login_error_suspended) })
+		).toBeVisible();
+	} finally {
 		await context.close();
 		await restoreUser(browser, baseURL!);
 	}
