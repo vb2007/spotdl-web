@@ -159,12 +159,16 @@ def _entry(**fields):
         httpx.Response(200, json={"accounts": [{"email": "a@example.com", "exists": True, "username": "a"}]}),
         httpx.Response(200, json={"accounts": [_entry(suspendedAt="")]}),
         httpx.Response(200, json={"accounts": [_entry(suspendedAt=12)]}),
+        httpx.Response(200, json={"accounts": [_entry(suspendedAt="false")]}),
+        httpx.Response(200, json={"accounts": [_entry(suspendedAt="0")]}),
+        httpx.Response(200, json={"accounts": [_entry(suspendedAt="2026-13-45T99:00:00Z")]}),
         httpx.Response(200, json={"accounts": ["a@example.com"]}),
     ],
     ids=[
         "unreachable", "timeout", "500", "502-html", "401", "403", "429", "not-json", "a-list", "no-accounts",
         "too-few", "too-many", "another-address", "no-exists", "exists-not-bool", "no-suspendedAt",
-        "blank-suspendedAt", "suspendedAt-not-a-date", "entry-not-an-object",
+        "blank-suspendedAt", "suspendedAt-not-a-string", "suspendedAt-false", "suspendedAt-zero",
+        "suspendedAt-impossible-date", "entry-not-an-object",
     ],
 )
 def test_anything_but_the_documented_answer_is_no_verdict(monkeypatch, response):
@@ -278,7 +282,8 @@ def test_a_deleted_or_suspended_account_loses_its_sessions_streams_and_keys_only
 
     assert counts["cut_off"] == 1
     assert _sessions(db_session, user) == 0 and _live_keys(db_session, user) == 0
-    assert sync == [(user.id, events.CONTROL_REVOKED)]
+    # Not `revoked`: the page says the vb2007.hu account is suspended, not that the admin removed it.
+    assert sync == [(user.id, events.CONTROL_ACCOUNT_UNAVAILABLE)]
     # Their row, account and jobs stay; nothing is held (no `add` would ever resume it).
     db_session.refresh(job)
     assert job.held_at is None
@@ -467,3 +472,159 @@ def test_the_interval_default(monkeypatch, env, value, expected):
         monkeypatch.setenv("UPSTREAM_STATUS_SYNC_SECONDS", value)
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db:5432/spotdlwebtest")
     assert Settings(_env_file=None).upstream_status_sync_seconds == expected
+
+
+def test_a_bad_base_url_is_no_verdict(monkeypatch):
+    """Not an httpx.HTTPError (review round 1): still no verdict, never an escaped exception."""
+    import asyncio
+
+    _answer(monkeypatch, httpx.InvalidURL("bad"))
+    with pytest.raises(upstream_auth.StatusUnavailable):
+        asyncio.run(_status(["a@example.com"]))
+
+
+def test_an_off_list_superuser_is_never_made_admin(db_session, monkeypatch, sync):
+    """The login never reads an off-list identity's `isSuperuser`; the sync mustn't either, or an
+    address the admin removed would sign in again as an unremovable admin (review round 1)."""
+    removed = _user(db_session, "removed@example.com", listed=False)
+    listed = _user(db_session, "listed@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"removed@example.com": {"isSuperuser": True}, "listed@example.com": {"isSuperuser": True}})
+    assert beat_task.sync_upstream_status()["admin_gained"] == 1
+    db_session.refresh(removed)
+    db_session.refresh(listed)
+    assert removed.is_admin is False and listed.is_admin is True
+    assert not allowlist.is_allowed(db_session, "removed@example.com")
+
+
+def test_a_deleted_admin_is_demoted(db_session, monkeypatch, sync):
+    """A deleted account is no superuser (owner's decision): kept, it would stay always allowed
+    and unremovable (review round 1). With a row: demoted and cut off as a deletion (no hold)."""
+    user = _user(db_session, "a@example.com", is_admin=True)
+    other = _user(db_session, "b@example.com")
+    create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"b@example.com": {}})
+    counts = beat_task.sync_upstream_status()
+    assert (counts["cut_off"], counts["admin_lost"]) == (1, 1)
+    db_session.refresh(user)
+    assert user.is_admin is False and _sessions(db_session, user) == 0
+    # One cut-off, one publish: the deletion's, which `admin_lost` would only duplicate.
+    assert sync == [(user.id, events.CONTROL_ACCOUNT_UNAVAILABLE)]
+    assert other.is_admin is False
+
+
+def test_a_deleted_admin_without_a_row_is_cut_off_once_with_the_hold(db_session, monkeypatch, sync):
+    user = _user(db_session, "a@example.com", is_admin=True, listed=False)
+    _user(db_session, "b@example.com")
+    _user(db_session, "c@example.com")
+    create_session(db_session, user.id)
+    job = _pending_job(db_session, user)
+    _upstream(monkeypatch, {"b@example.com": {}, "c@example.com": {}})
+    assert beat_task.sync_upstream_status()["cut_off"] == 1
+    db_session.refresh(job)
+    assert job.held_at is not None
+    assert sync == [(user.id, events.CONTROL_REVOKED)]
+
+
+def test_the_mass_cut_off_guard(db_session, monkeypatch, sync, configured, sessions, caplog):  # noqa: F811
+    """Owner's guard: more than half the users (and more than one) suspended or gone in one answer
+    cuts off nobody, demotes nobody on a deletion, and alerts."""
+    admin = _user(db_session, "boss@example.com", is_admin=True)
+    a = _user(db_session, "a@example.com", username="old")
+    b = _user(db_session, "b@example.com")
+    for user in (admin, a, b):
+        create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"username": "new", "suspendedAt": "2026-12-01T10:00:00.000Z"}})
+    with caplog.at_level(logging.WARNING, logger="app.tasks.beat"):
+        counts = beat_task.sync_upstream_status()
+    assert counts == {"cut_off": 0, "renamed": 1, "admin_gained": 0, "admin_lost": 0}
+    for user in (admin, a, b):
+        db_session.refresh(user)
+        assert _sessions(db_session, user) == 1
+    assert admin.is_admin is True and a.username == "new"
+    assert sync == []
+    assert any("mass cut-off guard" in r.message for r in caplog.records)
+    (alert,) = db_session.scalars(select(AlertOutbox)).all()
+    assert alert.category == "upstream_sync" and "3 of 3" in alert.body
+
+
+def test_one_of_two_is_not_a_mass_cut_off(db_session, monkeypatch, sync):
+    a = _user(db_session, "a@example.com")
+    b = _user(db_session, "b@example.com")
+    create_session(db_session, a.id)
+    create_session(db_session, b.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"b@example.com": {}})
+    assert beat_task.sync_upstream_status()["cut_off"] == 1
+
+
+def test_a_failure_long_after_the_last_starts_a_new_streak(db_session, monkeypatch, sync, configured, sessions, fake_redis):  # noqa: F811
+    """A streak's keys outlive a pause (the sync off, no users): a failure that long after the last
+    one is a new streak, never an hour-old one (review round 1)."""
+    _user(db_session, "a@example.com")
+    db_session.commit()
+    clock = [1_000_000.0]
+    monkeypatch.setattr(beat_task.time, "time", lambda: clock[0])
+    _answer(monkeypatch, httpx.Response(503))
+    beat_task.sync_upstream_status()
+    clock[0] += 5 * 86400
+    beat_task.sync_upstream_status()
+    assert db_session.scalars(select(AlertOutbox)).all() == []
+    assert fake_redis.get(beat_task.SYNC_FAILING_SINCE_KEY) == str(clock[0])
+
+
+def test_a_rename_never_reverts_a_newer_name(db_session, monkeypatch, sync):
+    """The write is conditional on the name this run read, like the admin flag (review round 1)."""
+    user = _user(db_session, "a@example.com", username="read")
+    db_session.commit()
+
+    def handler(request):
+        # A login stores a newer name while the sync waits on the upstream.
+        db_session.execute(User.__table__.update().where(User.id == user.id).values(username="newer"))
+        db_session.commit()
+        return httpx.Response(200, json={"accounts": [{"email": "a@example.com", "exists": True, "username": "upstream",
+                                                       "isSuperuser": False, "suspendedAt": None}]})
+
+    _install(monkeypatch, handler)
+    assert beat_task.sync_upstream_status()["renamed"] == 0
+    db_session.refresh(user)
+    assert user.username == "newer"
+
+
+def test_an_error_acting_on_the_answer_is_logged_by_type(db_session, monkeypatch, sync, caplog):
+    _user(db_session, "a@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": True}})
+
+    def boom(*a, **k):
+        raise RuntimeError("SELECT ... a@example.com")
+
+    monkeypatch.setattr(beat_task, "_is_listed", boom)
+    with caplog.at_level(logging.ERROR, logger="app.tasks.beat"):
+        assert beat_task.sync_upstream_status() is None
+    assert any("(RuntimeError)" in r.message for r in caplog.records)
+    assert not any("a@example.com" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("value", ["1", "59"])
+def test_the_interval_floor(monkeypatch, value):
+    monkeypatch.setenv("UPSTREAM_STATUS_SYNC_SECONDS", value)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db:5432/spotdlwebtest")
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)
+
+
+def test_an_account_unavailable_message_ends_the_stream_with_its_reason(monkeypatch):
+    from test_allowlist import _run_stream
+
+    from app.routers import stream as stream_router
+    from app.services.events import channel_for, control_channel_for
+
+    user = User(id=uuid.uuid4(), email="a@example.com", is_admin=False)
+    messages = [(control_channel_for(user.id), '{"type": "account_unavailable"}'), (channel_for(user.id), '{"n": 1}')]
+    _, sent = _run_stream(monkeypatch, user, "mine", messages)
+    assert sent == [stream_router.ACCOUNT_UNAVAILABLE]
+    assert json.loads(sent[0].removeprefix("data: ")) == {"type": "session.revoked", "reason": "account_suspended"}
+
