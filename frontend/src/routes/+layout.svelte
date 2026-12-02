@@ -100,9 +100,15 @@
 	let ending = false;
 	// v65: a share open when the session ends comes back to itself after the next sign-in, as a
 	// share opened signed out does (`+layout.ts`). Its query from `location` (v54).
-	// v69: `accessRemoved` -- the admin took this address off the allowlist; /login says so.
-	async function toLoginAfterEnd(accessRemoved = false): Promise<void> {
-		const state = accessRemoved ? { sessionEnded: true, accessRemoved } : { sessionEnded: true };
+	// v69: `access_removed` -- the admin took this address off the allowlist; /login says so.
+	// v74: `account_suspended` -- vb2007.hu suspended or deleted the account; /login says that.
+	async function toLoginAfterEnd(reason?: api.EndReason): Promise<void> {
+		const state =
+			reason === 'access_removed'
+				? { sessionEnded: true, accessRemoved: true }
+				: reason === 'account_suspended'
+					? { sessionEnded: true, accountSuspended: true }
+					: { sessionEnded: true };
 		if (page.url.pathname === resolve('/share')) {
 			// Replacing, as the signed-out redirect does: the share comes back in this same entry,
 			// so nothing behind it is a second, still-armed copy of it (review round 7).
@@ -151,7 +157,7 @@
 				// v62 (F6): a page's unsaved-edits guard lets this through: nothing can be saved now.
 				setLeavingSession(true);
 				try {
-					await toLoginAfterEnd(reason === 'access_removed');
+					await toLoginAfterEnd(reason ?? undefined);
 				} finally {
 					setLeavingSession(false);
 				}
@@ -177,7 +183,7 @@
 				if (mine === null || page.url.pathname === resolve('/login')) return;
 				setLeavingSession(true);
 				try {
-					await toLoginAfterEnd(message.reason === 'access_removed');
+					await toLoginAfterEnd(message.reason);
 				} finally {
 					setLeavingSession(false);
 				}

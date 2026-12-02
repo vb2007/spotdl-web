@@ -49,6 +49,9 @@ CONTROL_REVOKED = "revoked"
 # v72: the owner lost `is_admin`: their streams close, the page's reconnect is scoped `mine` and its
 # `me` check reloads it without the admin chrome. Not `revoked`, which logs the page out.
 CONTROL_ADMIN_LOST = "admin_lost"
+# v74: the owner's vb2007.hu account was suspended or deleted (the status sync): ends the stream
+# like `revoked`, but the page says the account is unavailable, not that the admin removed it.
+CONTROL_ACCOUNT_UNAVAILABLE = "account_unavailable"
 # A dev-only test hook (SPOTDL_ENV=dev): while this Redis key exists, control publishes are
 # dropped, so the stream's heartbeat re-check can be shown to end a removed user's stream alone.
 SUPPRESS_CONTROL_KEY = "spotdl:test:suppress-control"

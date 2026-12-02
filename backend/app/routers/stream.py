@@ -16,6 +16,7 @@ from app.routers.auth import COOKIE_NAME, require_session_for_streaming
 from app.services import allowlist
 from app.services.events import (
     ADMIN_CHANNEL_PATTERN,
+    CONTROL_ACCOUNT_UNAVAILABLE,
     CONTROL_ADMIN_LOST,
     CONTROL_REVOKED,
     channel_for,
@@ -40,6 +41,8 @@ HEARTBEAT = "event: heartbeat\ndata: {}\n\n"
 # v69: the last thing a removed user's stream sends before it ends. A data event (the page's
 # `onmessage` hands it to the queue store, whose revoke block runs the logout path).
 REVOKED = 'data: {"type": "session.revoked"}\n\n'
+# v74: the same, for an account vb2007.hu suspended or deleted (the status sync): the page says so.
+ACCOUNT_UNAVAILABLE = 'data: {"type": "session.revoked", "reason": "account_suspended"}\n\n'
 # v69: how often an open stream re-checks its session and its owner's allowlist entry: the
 # safety net for a lost control publish (pub/sub is fire-and-forget). The heartbeat's cadence.
 SESSION_RECHECK_SEC = HEARTBEAT_INTERVAL_SEC
@@ -168,6 +171,9 @@ async def _event_stream(request: Request, user: User, view: View):
                     kind = None
                 if kind == CONTROL_REVOKED:
                     yield REVOKED
+                    break
+                if kind == CONTROL_ACCOUNT_UNAVAILABLE:
+                    yield ACCOUNT_UNAVAILABLE
                     break
                 if kind == CONTROL_ADMIN_LOST:
                     break
