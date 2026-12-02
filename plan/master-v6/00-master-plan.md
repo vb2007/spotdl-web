@@ -390,6 +390,12 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   `app.d.ts`, `+layout.svelte`, `login/+page.svelte`, with `session.test.ts` and an e2e case in spec
   27), outside Files owned. Page state only: a reload says "your session ended". Also (not a policy change): admin is granted only to an address with an allowlist row,
   as the login never reads an off-list identity's flag.
+- **Review round 4 (owner's calls):** the sync **never demotes the last admin** (their own next
+  sign-in applies the upstream's answer), and a suspended or deleted account's **watches pause**
+  through a new nullable column, `users.upstream_unavailable_at` (migration `c7e2a9d4f1b8`, additive,
+  against the plan's "No migration"): beat's watched-job selection skips the owner while it's set,
+  the sync clears it when the upstream says active again, and a sign-in clears it
+  (`services/users.py`, `models/user.py`, outside Files owned).
 - **The alert history names the new category** (`stats_alert_category_upstream_sync`, en + hu, in
   `AlertHistory.svelte` and `api.ts`'s `AlertCategory`): outside Files owned, a few lines, so an admin
   never sees the raw `upstream_sync`.

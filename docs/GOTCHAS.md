@@ -300,6 +300,8 @@ needed" claim — rather than silently deleted.
   deleted when it's on → *v74*
 - An address changed upstream answers `exists: false` for the old one: the sync cuts that user off
   as deleted, like a deleted account (spotdl keys users by e-mail) → *v74*
+- The sync never demotes the last admin, and pauses a gone account's watches through
+  `users.upstream_unavailable_at` (set by the sync, cleared by it or a sign-in) → *v74*
 - Admin routes: 404 (`require_admin_hidden`) where the path names an id, 403 elsewhere → *v56*
 - A `failed` job's cancel is the incoming overlay's "dismiss": a cancel rule must keep it → *v56*
 - A Firefox MV3 extension's background fetch carries the session cookie (loopback HTTP and HTTPS
@@ -8638,4 +8640,18 @@ independently-found production bug from the same conversation)
 - **The streak expires by gap, not TTL.** A failure more than three intervals after the last one
   starts a new streak, so a sync switched off for days doesn't alert "over an hour" on its first
   failed tick back (review round 1).
+- **The sync never demotes the last admin** (owner, review round 4). The mass guard needs more than
+  one affected user, so one answer could demote the only admin (a sole superuser whose address changed
+  upstream, or a single wrong answer), and with no row cut them off with no admin left to list them.
+  Their own next sign-in applies the upstream's answer instead, as before v74. A suspended account is
+  never granted admin either: the login never could be (vb2007.hu refuses it before consent).
+- **A gone account's watches pause** (owner, review round 4; a migration the plan had ruled out:
+  `users.upstream_unavailable_at`, additive). Its existing jobs keep running, but a watched playlist's
+  re-expansion would keep queueing downloads for an account that no longer exists. Beat's watched-job
+  selection skips an owner with the mark; the sync sets it on every suspended or missing answer (an
+  idle user's too: nothing to end, but watches to pause), never on a guarded one, and clears it when
+  the upstream says active again; a sign-in clears it too.
+- **The streak's alert flag is cleared when the alert wasn't recorded** (review round 4): `enqueue`
+  now says whether it committed a row, so an outbox hiccup at the hour mark doesn't lose the streak's
+  only alert.
 

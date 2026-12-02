@@ -770,7 +770,8 @@ lost, the cause is upstream: every login whose `GET /user` says `isSuperuser: fa
 again, so **the durable fix is vb2007.hu-api's `SUPERUSER_EMAIL`** (config on the upstream host),
 after which that account's next login grants it, provided its address is on the allowlist (the
 login reads it before the upstream's answer). `UPDATE users SET is_admin = true WHERE email =
-'<address>';` only bridges until that account's next login. Give the address a row on `/users` too,
+'<address>';` only bridges until that account's next login, or (v74) the status sync's next run (at most
+`UPSTREAM_STATUS_SYNC_SECONDS`) unless they're the last admin. Give the address a row on `/users` first,
 or a later `isSuperuser: false` cuts it off. **Every admin is unremovable on
 `/users`** (v72 keys "the admin" on `is_admin`), so an admin the upstream no longer calls a
 superuser keeps admin until their next login or v74's next sync. To end it at once: add their address on `/users`
@@ -791,9 +792,14 @@ key). What it does:
   keep running. Their open tab goes to `/login`, which says the vb2007.hu account is suspended (a
   deleted account's: that their access was removed, so they can ask you to list a new address).
   Unsuspended upstream, they simply sign in again.
+- **Their watched playlists and artists pause** while the account is suspended or gone (`users.upstream_unavailable_at`),
+  so a gone account queues nothing new; they resume by themselves once the upstream says it's active
+  again, or at the user's next sign-in. Their existing jobs keep running.
 - **A new username** is written (a blank one never is).
 - **`isSuperuser` changed**: admin is granted or revoked as a login would (v72), but **granted only to an
-  address on `/users`** (the login never reads an off-list identity's flag). A deleted account loses
+  address on `/users`** (the login never reads an off-list identity's flag), and never to a suspended one.
+  **The sync never demotes the last admin** (it logs `is the last admin … left to their next sign-in`):
+  their own next sign-in applies the upstream's answer, as before v74. A deleted account loses
   admin too. A demoted admin with no row on `/users` is cut off as on `/users` (jobs held, adding the
   address resumes them).
 - **The mass cut-off guard:** an answer that would cut off or demote more than half the users with
