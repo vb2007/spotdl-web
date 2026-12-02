@@ -294,6 +294,12 @@ needed" claim — rather than silently deleted.
   `test.info()` doesn't exist in global setup → *v73*
 - Live slot identities need a real mailbox (production stores codes only as HMACs and refuses
   reserved domains); `AGENT_ADMIN_EMAIL` refuses them, and `up` rewrites `.env.agent` → *v73*
+- The status sync needs `accountStatus: true` on the client (else `403`, which is "no verdict" and
+  alerts after an hour); it's off under `SPOTDL_ENV=dev` unless `UPSTREAM_STATUS_SYNC_SECONDS` is set,
+  and a `users` row with no upstream account (a fixture, a seeded or `.test` user) is cut off as
+  deleted when it's on → *v74*
+- An address changed upstream answers `exists: false` for the old one: the sync cuts that user off
+  as deleted, like a deleted account (spotdl keys users by e-mail) → *v74*
 - Admin routes: 404 (`require_admin_hidden`) where the path names an id, 403 elsewhere → *v56*
 - A `failed` job's cancel is the incoming overlay's "dismiss": a cancel rule must keep it → *v56*
 - A Firefox MV3 extension's background fetch carries the session cookie (loopback HTTP and HTTPS
@@ -8552,3 +8558,37 @@ independently-found production bug from the same conversation)
   second message too; then they ride the existing `queued` reclaim churn (5423 `held` rows that
   night). Whichever of the two messages arrives second is dropped by download_track's gates once
   the track has moved on, as for `queued`.
+
+### v74 upstream-status-sync gotchas (learned syncing suspensions, deletions and admin from API-3)
+
+- **`accountStatus` is per client, and off by default.** API-3's `POST /oauth/accounts/status`
+  answers `403 "This client isn't allowed to check account status."` unless the client's entry in
+  the upstream's `OAUTH_CLIENTS` has `"accountStatus": true`. Its docs say to give it only to a
+  production client; the owner chose to give the dev client `spotdl-dev` too (2026-12-02), so every
+  dev and slot stack can run the sync. Both were set over SSH that day (the upstream `.env` backed up
+  beside it as `.env.bak-v74-2026-12-02`), then `docker compose up -d --no-deps api`: a restart
+  doesn't re-read `env_file`.
+- **Off in dev by default, on purpose.** Turned on, the sync cuts off every `users` row the upstream
+  has no account for: pytest's and e2e's fixture users, `agent_seed`'s, a `.test` identity on a local
+  upstream. `UPSTREAM_STATUS_SYNC_SECONDS` is unset → 300 s in production, 0 (off) under
+  `SPOTDL_ENV=dev`; a slot turns it on by appending it to `.env.agent` after `up` (which rewrites
+  that file) and recreating with `agent_stack.sh <slot> run docker compose up -d --no-build`.
+- **A partial answer is no answer.** API-3 answers one entry per address sent, in order, so the
+  client reads by position and checks each entry's `email`: a short list, an entry for another
+  address, an `exists` that isn't a boolean or a `suspendedAt` that's neither `null` nor a date makes
+  the whole run "no verdict", and nothing changes. Only an explicit `exists: false` is "deleted".
+- **A suspension holds no jobs.** v69's `cut_off` holds a removed user's unstarted jobs, and only
+  `allowlist.add` (which `409`s while the row exists) ever clears a hold. A suspended user keeps
+  their row, so a hold would never lift after an unsuspend: `cut_off(..., hold_jobs=False)` for a
+  suspension or deletion (owner's decision). Their jobs keep running. A demoted admin with no row is
+  still cut off with the hold, as v72's login does, and `add` resumes it.
+- **The failing streak lives in Redis**, not in the process: worker-meta's children are recycled
+  every 50 tasks (`worker_max_tasks_per_child`), so a module-level `RedisOutageLog` would neither
+  throttle the log nor ever see an hour. Three keys under `spotdl:upstream-sync:` (since, logged
+  with a 10 min TTL, alerted); one alert per streak, fingerprinted by its start.
+- **vb2007.hu's own login refuses a suspended account** before consent, so a suspended identity
+  never reaches spotdl's callback (the `account_unavailable` path is only for a code issued before
+  the suspension).
+- **The dev `ADMIN_EMAIL` override is never synced.** The slot's admin identity isn't the upstream's
+  superuser, so without the exception the first run would demote it (v72's rule: the override wins).
+
