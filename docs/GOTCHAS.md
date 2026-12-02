@@ -8591,7 +8591,8 @@ independently-found production bug from the same conversation)
 - **vb2007.hu's own login refuses a suspended account** before consent, so a suspended identity
   never reaches spotdl's callback (the `account_unavailable` path is only for a code issued before
   the suspension).
-- **The dev `ADMIN_EMAIL` override is never synced.** The slot's admin identity isn't the upstream's
+- **The dev `ADMIN_EMAIL` override's `is_admin` is never synced** (its username and access are, like
+  anyone's). The slot's admin identity isn't the upstream's
   superuser, so without the exception the first run would demote it (v72's rule: the override wins).
 - **Never make an off-list address admin** (review round 1). The login refuses an off-list identity
   before it reads `isSuperuser`; a sync that granted admin anyway would let back in an address the
@@ -8602,8 +8603,9 @@ independently-found production bug from the same conversation)
   `admin_lost` (one publish per user).
 - **The mass cut-off guard** (owner, review round 1): an answer that would end the access of more
   than half the users, and more than one, at once (an upstream restored from an old backup answers a
-  well-formed `exists: false`) ends nobody's and demotes no deleted admin; renames and superuser
-  changes still apply. One throttled log line, and an `upstream_sync` alert again each time the alert
+  well-formed `exists: false`) ends nobody's and changes no admin flag either way (review round 3:
+  the old backup's `isSuperuser: false` for today's admin demoted, and cut off, a no-row admin in a
+  guarded run); renames still apply. One throttled log line, and an `upstream_sync` alert again each time the alert
   cooldown (`alert_cooldown_minutes`, default 60) has passed. Revoked `sdw_` keys can't be restored,
   hence the guard. *(2026-12-02, review round 2: it first weighed users with access to end against
   every `users` row, so idle and removed rows diluted it, and an admin with no session wasn't counted:
@@ -8626,6 +8628,10 @@ independently-found production bug from the same conversation)
   signs in again; the next run leaves it). And demoting a no-row admin re-reads the allowlist without
   a lock before cutting them off, as v72's login does: an admin `add` of that address committing in
   between leaves their jobs held under a listed address (remove and add the address to lift it).
+- **A no-row admin's demotion and cut-off are one transaction** (review round 3): the demotion stays
+  uncommitted while the allowlist is read and `cut_off` commits both, so a failure between them rolls
+  the demotion back and the next run tries again, never leaving a demoted user with live sessions
+  and keys that adding the address would bring back.
 - **One user's error never stops the run** (review round 2): each user's changes are applied in their
   own try, logged by user id and error type only, and a run with any error counts as a failure for
   the streak (and its alert), never as a success.

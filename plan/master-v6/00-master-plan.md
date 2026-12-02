@@ -386,9 +386,9 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   alerts; and a suspended account's open tab says it's suspended (a new `account_unavailable` control
   kind and a `reason` on `session.revoked`, threaded through the frontend's session-end reason to
   `/login`'s existing `login_error_suspended` sentence). These touch `services/events.py`,
-  `routers/stream.py` and the frontend's session-end chain (`api.ts`, `stores/queue.ts`,
-  `stores/sessionEnded.ts`, `session.ts`, `app.d.ts`, `+layout.svelte`, `login/+page.svelte`), outside
-  Files owned. Also (not a policy change): admin is granted only to an address with an allowlist row,
+  `routers/stream.py` and the frontend's session-end chain (`api.ts`, `stores/queue.ts`, `session.ts`,
+  `app.d.ts`, `+layout.svelte`, `login/+page.svelte`, with `session.test.ts` and an e2e case in spec
+  27), outside Files owned. Page state only: a reload says "your session ended". Also (not a policy change): admin is granted only to an address with an allowlist row,
   as the login never reads an off-list identity's flag.
 - **The alert history names the new category** (`stats_alert_category_upstream_sync`, en + hu, in
   `AlertHistory.svelte` and `api.ts`'s `AlertCategory`): outside Files owned, a few lines, so an admin
