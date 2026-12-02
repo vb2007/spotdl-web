@@ -396,6 +396,10 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   against the plan's "No migration"): beat's watched-job selection skips the owner while it's set,
   the sync clears it when the upstream says active again, and a sign-in clears it
   (`services/users.py`, `models/user.py`, outside Files owned).
+- **Also outside Files owned** (small, each explained in the PR): `.env.example` and
+  `.env.dev.example` (the optional variable, commented), `backend/tests/test_key_boundary.py`
+  (KEY_INVENTORY: `tasks/beat.py` reads unrevoked keys' owners), `backend/tests/test_watch_jobs.py`
+  (the watch pause), `backend/tests/fixtures/upstream_auth.json` (API-3's documented answers).
 - **The alert history names the new category** (`stats_alert_category_upstream_sync`, en + hu, in
   `AlertHistory.svelte` and `api.ts`'s `AlertCategory`): outside Files owned, a few lines, so an admin
   never sees the raw `upstream_sync`.

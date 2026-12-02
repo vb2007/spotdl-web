@@ -8586,10 +8586,11 @@ independently-found production bug from the same conversation)
   still cut off with the hold, as v72's login does, and `add` resumes it.
 - **The failing streak lives in Redis**, not in the process: worker-meta's children are recycled
   every 50 tasks (`worker_max_tasks_per_child`), so a module-level `RedisOutageLog` would neither
-  throttle the log nor ever see an hour. Five keys under `spotdl:upstream-sync:` (`failing-since`,
-  `last-failure`, `logged` with a 10 min TTL, `alerted`, and the guard's `guard-logged`); one alert
-  per streak, fingerprinted by its start. *(2026-12-02, review round 2: "three keys" when first
-  written; the streak gap and the guard added two.)*
+  throttle the log nor ever see an hour. Six keys under `spotdl:upstream-sync:` (`failing-since`,
+  `last-failure`, `logged` with a 10 min TTL, `alerted`, the guard's `guard-logged` and the
+  last-admin line's `last-admin-logged`); one alert per streak, fingerprinted by its start.
+  *(2026-12-02, review rounds 2 and 5: "three keys" when first written; the streak gap, the guard
+  and the last-admin rule added three.)*
 - **vb2007.hu's own login refuses a suspended account** before consent, so a suspended identity
   never reaches spotdl's callback (the `account_unavailable` path is only for a code issued before
   the suspension).
@@ -8605,7 +8606,8 @@ independently-found production bug from the same conversation)
   `admin_lost` (one publish per user).
 - **The mass cut-off guard** (owner, review round 1): an answer that would end the access of more
   than half the users, and more than one, at once (an upstream restored from an old backup answers a
-  well-formed `exists: false`) ends nobody's and changes no admin flag either way (review round 3:
+  well-formed `exists: false`) ends nobody's, changes no admin flag either way and sets or clears no
+  watch mark (review round 3:
   the old backup's `isSuperuser: false` for today's admin demoted, and cut off, a no-row admin in a
   guarded run); renames still apply. One throttled log line, and an `upstream_sync` alert again each time the alert
   cooldown (`alert_cooldown_minutes`, default 60) has passed. Revoked `sdw_` keys can't be restored,
@@ -8650,6 +8652,14 @@ independently-found production bug from the same conversation)
   demote the live one. The admin kept is now chosen before any write: one still there upstream
   first, then by id. The dev override is an admin the sync never demotes, so in dev it is the one
   that stays and nobody else is protected. The warning is logged at most once an hour.)*
+  *(Review round 5: the kept admin is decided before the guard and never counted by it, or a sole
+  admin the upstream calls no superuser turned every single suspension into a "mass" one; a
+  suspended superuser is no admin who stays (they can't sign in); and an answer that grants admin
+  to someone else (the superuser moved upstream) protects nobody, so the old one is demoted.)*
+- **A missing `suspendedAt` is no verdict, on purpose.** The OpenAPI lists only `email` and
+  `exists` as required, but `suspendedAt` is documented "only when it exists", and treating its
+  absence as "not suspended" would be a guess: if the upstream ever drops it, every run says no
+  verdict and the hour's alert says so.
 - **A gone account's watches pause** (owner, review round 4; a migration the plan had ruled out:
   `users.upstream_unavailable_at`, additive). Its existing jobs keep running, but a watched playlist's
   re-expansion would keep queueing downloads for an account that no longer exists. Beat's watched-job
