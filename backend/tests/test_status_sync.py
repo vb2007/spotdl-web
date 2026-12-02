@@ -282,8 +282,9 @@ def test_a_deleted_or_suspended_account_loses_its_sessions_streams_and_keys_only
 
     assert counts["cut_off"] == 1
     assert _sessions(db_session, user) == 0 and _live_keys(db_session, user) == 0
-    # Not `revoked`: the page says the vb2007.hu account is suspended, not that the admin removed it.
-    assert sync == [(user.id, events.CONTROL_ACCOUNT_UNAVAILABLE)]
+    # A suspension's page says the vb2007.hu account is suspended; a deletion's that access was removed.
+    expected = events.CONTROL_ACCOUNT_UNAVAILABLE if state == "suspended" else events.CONTROL_REVOKED
+    assert sync == [(user.id, expected)]
     # Their row, account and jobs stay; nothing is held (no `add` would ever resume it).
     db_session.refresh(job)
     assert job.held_at is None
@@ -510,7 +511,7 @@ def test_a_deleted_admin_is_demoted(db_session, monkeypatch, sync):
     db_session.refresh(user)
     assert user.is_admin is False and _sessions(db_session, user) == 0
     # One cut-off, one publish: the deletion's, which `admin_lost` would only duplicate.
-    assert sync == [(user.id, events.CONTROL_ACCOUNT_UNAVAILABLE)]
+    assert sync == [(user.id, events.CONTROL_REVOKED)]
     assert other.is_admin is False
 
 
@@ -593,19 +594,43 @@ def test_a_rename_never_reverts_a_newer_name(db_session, monkeypatch, sync):
     assert user.username == "newer"
 
 
-def test_an_error_acting_on_the_answer_is_logged_by_type(db_session, monkeypatch, sync, caplog):
+def test_one_users_error_never_stops_the_others_and_feeds_the_streak(db_session, monkeypatch, sync, caplog, fake_redis):  # noqa: F811
+    """Review round 2: an error on one user (logged by type, never the address) leaves the next
+    users' verdicts applied, and the run counts as a failure, so it alerts if it lasts."""
     _user(db_session, "a@example.com")
+    b = _user(db_session, "b@example.com")
+    create_session(db_session, b.id)
     db_session.commit()
-    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": True}})
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": True}, "b@example.com": {"suspendedAt": "2026-12-01T10:00:00.000Z"}})
 
     def boom(*a, **k):
         raise RuntimeError("SELECT ... a@example.com")
 
     monkeypatch.setattr(beat_task, "_is_listed", boom)
-    with caplog.at_level(logging.ERROR, logger="app.tasks.beat"):
-        assert beat_task.sync_upstream_status() is None
+    with caplog.at_level(logging.WARNING, logger="app.tasks.beat"):
+        assert beat_task.sync_upstream_status()["cut_off"] == 1
+    assert _sessions(db_session, b) == 0
     assert any("(RuntimeError)" in r.message for r in caplog.records)
     assert not any("a@example.com" in r.getMessage() for r in caplog.records)
+    assert fake_redis.get(beat_task.SYNC_FAILING_SINCE_KEY) is not None
+
+
+def test_the_guard_counts_the_users_it_could_hurt(db_session, monkeypatch, sync):
+    """Review round 2: an admin with no session (allowed only as the admin) and one keyed user,
+    both answered "no account", beside idle rows that dilute nothing: the guard holds, so the
+    keyed user's key survives and the admin is neither demoted nor cut off."""
+    admin = _user(db_session, "boss@example.com", is_admin=True, listed=False)
+    keyed = _user(db_session, "a@example.com")
+    api_keys.create_key(db_session, keyed.id, "ext")
+    for n in range(5):
+        _user(db_session, f"idle{n}@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {f"idle{n}@example.com": {} for n in range(5)})
+    counts = beat_task.sync_upstream_status()
+    assert (counts["cut_off"], counts["admin_lost"]) == (0, 0)
+    db_session.refresh(admin)
+    assert admin.is_admin is True and _live_keys(db_session, keyed) == 1
+    assert sync == []
 
 
 @pytest.mark.parametrize("value", ["1", "59"])

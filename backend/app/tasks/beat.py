@@ -429,15 +429,16 @@ def _sync_succeeded() -> None:
 
 
 def _mass_cut_off_held(count: int, users: int) -> None:
-    """Owner's guard: an answer that would cut off more than half the users at once (an upstream
-    restore from an old backup, say) cuts off nobody. Logged throttled, one alert an hour."""
+    """Owner's guard: an answer that would cut off (or, for an admin, demote) more than half the
+    users with access at once (an upstream restore from an old backup, say) cuts off nobody. Logged
+    throttled; alerted again once the alert cooldown (`alert_cooldown_minutes`) has passed."""
     try:
         log = alerts._redis().set(SYNC_GUARD_LOGGED_KEY, "1", nx=True, ex=int(alerts.RedisOutageLog.STILL_DOWN_EVERY))
     except redis.RedisError:
         log = True
     if log:
         logger.warning(
-            "sync_upstream_status: the upstream says %d of %d user(s) are suspended or gone; "
+            "sync_upstream_status: the upstream says %d of %d user(s) with access are suspended or gone; "
             "cutting off none of them (the mass cut-off guard)",
             count,
             users,
@@ -445,7 +446,7 @@ def _mass_cut_off_held(count: int, users: int) -> None:
     alerts.enqueue(
         alerts.CATEGORY_UPSTREAM_SYNC,
         "mass-cut-off",
-        f"spotdl: vb2007.hu says {count} of {users} spotdl users are suspended or deleted at once. "
+        f"spotdl: vb2007.hu says {count} of {users} spotdl users with access are suspended or deleted at once. "
         "None of them was cut off: check the upstream, then end their access by hand on /users if it's real.",
     )
 
@@ -459,12 +460,12 @@ def _is_listed(db, email: str) -> bool:
     )
 
 
-def _apply_statuses(db, users, statuses) -> dict[str, int]:
-    """Acts on one complete answer. Suspended or deleted: sessions, streams and keys end (v69's
-    path, jobs not held). A username or superuser flag that differs is written by the login's
-    rules: a truthy name only, a known flag only (a deleted account is no superuser), never the
-    dev ADMIN_EMAIL override's row, and admin granted only to an address on the allowlist (the
-    login never reads an off-list identity's `isSuperuser`)."""
+def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
+    """Acts on one complete answer, user by user: (the counts, how many users failed). Suspended or
+    deleted: sessions, streams and keys end (v69's path, jobs not held). A username or superuser
+    flag that differs is written by the login's rules: a truthy name only, a known flag only (a
+    deleted account is no superuser), never the dev ADMIN_EMAIL override's row, and admin granted
+    only to an address on the allowlist (the login never reads an off-list identity's `isSuperuser`)."""
     counts = {"cut_off": 0, "renamed": 0, "admin_gained": 0, "admin_lost": 0}
     dev_admin = allowlist.admin_address()
     # Who has anything to end, in one read: a suspended user's later runs find nothing to do.
@@ -479,59 +480,79 @@ def _apply_statuses(db, users, statuses) -> dict[str, int]:
         for user_id, email, _, _ in users
         if isinstance(statuses.get(email), upstream_auth.Missing) or getattr(statuses.get(email), "suspended", False)
     }
-    to_end = gone & reachable
-    guarded = len(to_end) > 1 and 2 * len(to_end) > len(users)
+    # The guard weighs the users this answer could hurt (anyone with access to end, and every admin,
+    # whom a deletion demotes) against the users who have any: idle and removed rows never dilute it
+    # (review round 2: an admin with no session and one keyed user, both "gone", slipped under it).
+    active = reachable | {user_id for user_id, _, _, is_admin in users if is_admin}
+    affected = gone & active
+    guarded = len(affected) > 1 and 2 * len(affected) > len(active)
     if guarded:
-        _mass_cut_off_held(len(to_end), len(users))
+        _mass_cut_off_held(len(affected), len(active))
+    errors = 0
     for user_id, email, username, is_admin in users:
         status = statuses.get(email)
         if status is None:
             continue
-        missing = isinstance(status, upstream_auth.Missing)
-        if not missing and status.username and status.username != username:
-            renamed = db.execute(
+        try:
+            _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded)
+        except Exception as exc:
+            # One user's failure never stops the others'. By type only: a database error's text
+            # carries its statement's parameters (addresses).
+            db.rollback()
+            errors += 1
+            logger.error("sync_upstream_status: acting on user %s failed (%s)", user_id, type(exc).__name__)
+    return counts, errors
+
+
+def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded) -> None:
+    missing = isinstance(status, upstream_auth.Missing)
+    end = (missing or status.suspended) and user_id in reachable and not guarded
+    if not missing and status.username and status.username != username:
+        renamed = db.execute(
+            update(User)
+            .where(User.id == user_id, User.username.is_not_distinct_from(username))
+            .values(username=status.username)
+            .returning(User.id)
+        ).scalar_one_or_none()
+        db.commit()
+        if renamed is not None:
+            counts["renamed"] += 1
+            logger.info("sync_upstream_status: user %s renamed upstream", user_id)
+    # A deleted account is no superuser, unless the guard says this answer can't be trusted.
+    superuser = (None if guarded else False) if missing else status.is_superuser
+    demoted_unlisted = False
+    if superuser is not None and superuser != is_admin and email != dev_admin:
+        if superuser and not _is_listed(db, email):
+            db.rollback()
+        else:
+            # Only from the flag this run read: a login that changed it meanwhile wins.
+            changed = db.execute(
                 update(User)
-                .where(User.id == user_id, User.username.is_not_distinct_from(username))
-                .values(username=status.username)
+                .where(User.id == user_id, User.is_admin.is_(is_admin))
+                .values(is_admin=superuser)
                 .returning(User.id)
             ).scalar_one_or_none()
             db.commit()
-            if renamed is not None:
-                counts["renamed"] += 1
-                logger.info("sync_upstream_status: user %s renamed upstream", user_id)
-        # A deleted account is no superuser, unless the guard says this answer can't be trusted.
-        superuser = (None if guarded else False) if missing else status.is_superuser
-        demoted_unlisted = False
-        if superuser is not None and superuser != is_admin and email != dev_admin:
-            if superuser and not _is_listed(db, email):
-                db.rollback()
-            else:
-                # Only from the flag this run read: a login that changed it meanwhile wins.
-                changed = db.execute(
-                    update(User)
-                    .where(User.id == user_id, User.is_admin.is_(is_admin))
-                    .values(is_admin=superuser)
-                    .returning(User.id)
-                ).scalar_one_or_none()
-                db.commit()
-                if changed is not None and superuser:
-                    counts["admin_gained"] += 1
-                    logger.info("sync_upstream_status: user %s is the upstream's superuser: now admin", user_id)
-                elif changed is not None:
-                    counts["admin_lost"] += 1
-                    logger.info("sync_upstream_status: user %s is no longer the upstream's superuser: admin lost", user_id)
-                    demoted_unlisted = not allowlist.is_allowed(db, email)
-                    if not demoted_unlisted and not (user_id in to_end and not guarded):
-                        # v72: their streams close, and each page's reconnect reloads it without the admin chrome.
-                        events.publish_control(user_id, events.CONTROL_ADMIN_LOST)
-        if demoted_unlisted:
-            # Allowed only as the admin (no row): cut off as v72's login does (jobs held, `add` resumes them).
-            allowlist.cut_off(db, user_id)
-            counts["cut_off"] += 1
-        elif user_id in to_end and not guarded:
-            allowlist.cut_off(db, user_id, account_unavailable=True)
-            counts["cut_off"] += 1
-    return counts
+            if changed is not None and superuser:
+                counts["admin_gained"] += 1
+                logger.info("sync_upstream_status: user %s is the upstream's superuser: now admin", user_id)
+            elif changed is not None:
+                counts["admin_lost"] += 1
+                logger.info("sync_upstream_status: user %s is no longer the upstream's superuser: admin lost", user_id)
+                demoted_unlisted = not allowlist.is_allowed(db, email)
+                if not demoted_unlisted and not end:
+                    # v72: their streams close, and each page's reconnect reloads it without the admin chrome.
+                    events.publish_control(user_id, events.CONTROL_ADMIN_LOST)
+    if demoted_unlisted:
+        # Allowed only as the admin (no row): cut off as v72's login does (jobs held, `add` resumes them).
+        allowlist.cut_off(db, user_id)
+        counts["cut_off"] += 1
+    elif end:
+        # A suspension's page says the account is suspended; a deletion's (or a changed address's)
+        # says access was removed, which is what it is (review round 2). No hold either way.
+        control = events.CONTROL_REVOKED if missing else events.CONTROL_ACCOUNT_UNAVAILABLE
+        allowlist.cut_off(db, user_id, hold_jobs=False, control=control)
+        counts["cut_off"] += 1
 
 
 @celery_app.task(name="app.tasks.beat.sync_upstream_status")
@@ -552,14 +573,18 @@ def sync_upstream_status() -> dict[str, int] | None:
         except upstream_auth.StatusUnavailable as exc:
             _sync_failed(str(exc))
             return None
-        _sync_succeeded()
         try:
-            counts = _apply_statuses(db, users, statuses)
+            counts, errors = _apply_statuses(db, users, statuses)
         except Exception as exc:
             # By type only: a database error's text carries its statement's parameters (addresses).
             db.rollback()
-            logger.error("sync_upstream_status: acting on the answer failed (%s); the next run retries", type(exc).__name__)
+            _sync_failed(f"acting on the answer failed ({type(exc).__name__})")
             return None
+        if errors:
+            # Part of the answer never landed: a streak like no answer at all, so it alerts if it lasts.
+            _sync_failed(f"acting on the answer failed for {errors} user(s)")
+        else:
+            _sync_succeeded()
         logger.info(
             "sync_upstream_status: %d account(s) answered; %d cut off, %d renamed, %d admin gained, %d admin lost",
             len(statuses),

@@ -7,12 +7,11 @@ const KEY = 'spotdl:session-ended';
 
 /** v69: `access_removed` -- the server said the session was ended by a removal from the
  * allowlist, so /login says that rather than "your session ended". */
-// v74: `account_suspended` -- the status sync ended it: vb2007.hu suspended or deleted the account.
-export type SessionEndReason = 'ended' | 'access_removed' | 'account_suspended';
+export type SessionEndReason = 'ended' | 'access_removed';
 
 export function markSessionEnded(reason: SessionEndReason = 'ended'): void {
 	try {
-		sessionStorage.setItem(KEY, reason === 'ended' ? '1' : reason);
+		sessionStorage.setItem(KEY, reason === 'access_removed' ? reason : '1');
 	} catch {
 		// No storage: /login only loses the reason.
 	}
@@ -22,8 +21,7 @@ export function consumeSessionEnded(): SessionEndReason | null {
 	try {
 		const was = sessionStorage.getItem(KEY);
 		sessionStorage.removeItem(KEY);
-		if (was === 'access_removed' || was === 'account_suspended') return was;
-		return was === '1' ? 'ended' : null;
+		return was === 'access_removed' ? 'access_removed' : was === '1' ? 'ended' : null;
 	} catch {
 		return null;
 	}
