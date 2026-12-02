@@ -1,0 +1,469 @@
+"""v74: the upstream status sync. `upstream_auth.account_status` against API-3's documented answer
+(tests/fixtures/upstream_auth.json) through `httpx.MockTransport`, and beat's
+`sync_upstream_status` acting on it: deleted (missing), suspended, renamed, superuser gained and
+lost, and no verdict (outage, 5xx, refusal, malformed) changing nothing. The failing streak's alert
+goes through the v59 outbox (tests/alert_support.py)."""
+
+import base64
+import json
+import logging
+import uuid
+from pathlib import Path
+
+import httpx
+import pytest
+from alert_support import configured, fake_redis, sessions  # noqa: F401
+from sqlalchemy import select
+
+from app.config import Settings, get_settings
+from app.models import AlertOutbox, AllowedEmail, ApiKey, Job, JobSourceType, JobState, Track, TrackState, User, UserSession
+from app.services import allowlist, api_keys, events, upstream_auth
+from app.services.sessions import create_session
+from app.tasks import beat as beat_task
+
+UPSTREAM = json.loads((Path(__file__).parent / "fixtures" / "upstream_auth.json").read_text())
+
+
+def _install(monkeypatch, handler) -> list[httpx.Request]:
+    seen: list[httpx.Request] = []
+    # A second install in one test replaces the first rather than wrapping it.
+    real = getattr(httpx.AsyncClient, "real", httpx.AsyncClient)
+
+    def record(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    def client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(record)
+        return real(*args, **kwargs)
+
+    client.real = real
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+    return seen
+
+
+def _upstream(monkeypatch, accounts: dict[str, dict | None]) -> list[httpx.Request]:
+    """An upstream that knows `accounts` (address -> its fields; None or absent: no account) and
+    answers every address asked, in order, as API-3 documents."""
+
+    def handler(request):
+        asked = json.loads(request.content)["emails"]
+        answer = []
+        for email in asked:
+            fields = accounts.get(email)
+            if fields is None:
+                answer.append({"email": email, "exists": False})
+            else:
+                answer.append(
+                    {"email": email, "exists": True, "id": "6745a1f2c3d4e5f601234567", "username": "someone",
+                     "isSuperuser": False, "suspendedAt": None, **fields}
+                )
+        return httpx.Response(200, json={"accounts": answer})
+
+    return _install(monkeypatch, handler)
+
+
+def _answer(monkeypatch, response) -> list[httpx.Request]:
+    def handler(request):
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    return _install(monkeypatch, handler)
+
+
+async def _status(emails):
+    return await upstream_auth.account_status(emails)
+
+
+# --- the client --------------------------------------------------------------------------------
+
+
+def test_the_documented_answer_is_read_by_address(monkeypatch):
+    seen = _answer(monkeypatch, httpx.Response(200, json=UPSTREAM["status_ok"]))
+    import asyncio
+
+    result = asyncio.run(_status(["user@example.com", "gone@example.com"]))
+    assert result == {
+        "user@example.com": upstream_auth.AccountStatus(username="someone", is_superuser=False, suspended=False),
+        "gone@example.com": upstream_auth.Missing(),
+    }
+    (request,) = seen
+    settings = get_settings()
+    assert request.method == "POST"
+    assert str(request.url) == f"{settings.upstream_auth_base_url}/oauth/accounts/status"
+    assert json.loads(request.content) == {"emails": ["user@example.com", "gone@example.com"]}
+    # The client's own credentials, Basic: never a session, never an API key (no `admin:read`).
+    expected = base64.b64encode(
+        f"{settings.upstream_oauth_client_id}:{settings.upstream_oauth_client_secret.get_secret_value()}".encode()
+    ).decode()
+    assert request.headers["authorization"] == f"Basic {expected}"
+
+
+def test_a_suspended_account_and_odd_fields(monkeypatch):
+    import asyncio
+
+    _upstream(
+        monkeypatch,
+        {
+            "s@example.com": {"suspendedAt": "2026-12-01T10:00:00.000Z", "isSuperuser": True},
+            "odd@example.com": {"username": "", "isSuperuser": "yes"},
+        },
+    )
+    result = asyncio.run(_status(["s@example.com", "odd@example.com"]))
+    assert result["s@example.com"] == upstream_auth.AccountStatus(username="someone", is_superuser=True, suspended=True)
+    # A blank name or a flag that isn't a boolean is no value, never a change.
+    assert result["odd@example.com"] == upstream_auth.AccountStatus(username=None, is_superuser=None, suspended=False)
+
+
+def test_over_200_addresses_go_in_batches(monkeypatch):
+    import asyncio
+
+    seen = _upstream(monkeypatch, {})
+    emails = [f"u{i}@example.com" for i in range(450)]
+    result = asyncio.run(_status(emails))
+    assert [len(json.loads(r.content)["emails"]) for r in seen] == [200, 200, 50]
+    assert len(result) == 450 and all(isinstance(v, upstream_auth.Missing) for v in result.values())
+
+
+def test_no_addresses_no_request(monkeypatch):
+    import asyncio
+
+    seen = _upstream(monkeypatch, {})
+    assert asyncio.run(_status([])) == {}
+    assert seen == []
+
+
+def _entry(**fields):
+    return {"email": "a@example.com", "exists": True, "username": "a", "isSuperuser": False, "suspendedAt": None, **fields}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.ConnectError("refused"),
+        httpx.ReadTimeout("slow"),
+        httpx.Response(500, json={"error": "boom"}),
+        httpx.Response(502, text="<html>bad gateway</html>"),
+        httpx.Response(401, json=UPSTREAM["invalid_client"]),
+        httpx.Response(403, json=UPSTREAM["status_forbidden"]),
+        httpx.Response(429, json={"error": "Too many requests from this client: try again later.", "retryAfter": 60}),
+        httpx.Response(200, text="not json"),
+        httpx.Response(200, json=[]),
+        httpx.Response(200, json={}),
+        httpx.Response(200, json={"accounts": []}),
+        httpx.Response(200, json={"accounts": [_entry(), _entry()]}),
+        httpx.Response(200, json={"accounts": [_entry(email="b@example.com")]}),
+        httpx.Response(200, json={"accounts": [{"email": "a@example.com"}]}),
+        httpx.Response(200, json={"accounts": [_entry(exists="false")]}),
+        httpx.Response(200, json={"accounts": [{"email": "a@example.com", "exists": True, "username": "a"}]}),
+        httpx.Response(200, json={"accounts": [_entry(suspendedAt="")]}),
+        httpx.Response(200, json={"accounts": [_entry(suspendedAt=12)]}),
+        httpx.Response(200, json={"accounts": ["a@example.com"]}),
+    ],
+    ids=[
+        "unreachable", "timeout", "500", "502-html", "401", "403", "429", "not-json", "a-list", "no-accounts",
+        "too-few", "too-many", "another-address", "no-exists", "exists-not-bool", "no-suspendedAt",
+        "blank-suspendedAt", "suspendedAt-not-a-date", "entry-not-an-object",
+    ],
+)
+def test_anything_but_the_documented_answer_is_no_verdict(monkeypatch, response):
+    import asyncio
+
+    _answer(monkeypatch, response)
+    with pytest.raises(upstream_auth.StatusUnavailable) as raised:
+        asyncio.run(_status(["a@example.com"]))
+    # A fixed reason, never the answer's text.
+    assert "boom" not in str(raised.value) and "html" not in str(raised.value)
+
+
+def test_a_failed_later_batch_is_no_verdict_for_any(monkeypatch):
+    import asyncio
+
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 2:
+            return httpx.Response(503)
+        asked = json.loads(request.content)["emails"]
+        return httpx.Response(200, json={"accounts": [{"email": e, "exists": False} for e in asked]})
+
+    _install(monkeypatch, handler)
+    with pytest.raises(upstream_auth.StatusUnavailable):
+        asyncio.run(_status([f"u{i}@example.com" for i in range(201)]))
+
+
+# --- the beat task -----------------------------------------------------------------------------
+
+
+class _NonClosing:
+    def __init__(self, session):
+        self._session = session
+
+    def __getattr__(self, name):
+        return getattr(self._session, name)
+
+    def close(self):
+        pass
+
+
+@pytest.fixture()
+def sync(db_session, monkeypatch, fake_redis):  # noqa: F811
+    """The task on the test's session, switched on, its control publishes recorded."""
+    monkeypatch.setattr(beat_task, "SessionLocal", lambda: _NonClosing(db_session))
+    monkeypatch.setattr(get_settings(), "upstream_status_sync_seconds", 300)
+    control: list[tuple[uuid.UUID, str]] = []
+    monkeypatch.setattr(events, "publish_control", lambda user_id, kind: control.append((user_id, kind)))
+    monkeypatch.setattr(allowlist, "_announce_jobs", lambda *a: None)
+    monkeypatch.setattr(allowlist, "_remember_revoked", lambda *a: None)
+    return control
+
+
+def _user(db_session, email, *, is_admin=False, username=None, listed=True) -> User:
+    user = User(email=email, is_admin=is_admin, username=username)
+    db_session.add(user)
+    if listed:
+        db_session.add(AllowedEmail(email=email))
+    db_session.flush()
+    return user
+
+
+def _pending_job(db_session, user) -> Job:
+    job = Job(source_url="https://open.spotify.com/album/x", source_type=JobSourceType.ALBUM,
+              state=JobState.EXPANDED, user_id=user.id)
+    db_session.add(job)
+    db_session.flush()
+    db_session.add(Track(job_id=job.id, spotify_track_id=f"t-{job.id}", song_json={"name": "Song"}, state=TrackState.PENDING))
+    db_session.commit()
+    return job
+
+
+def _sessions(db_session, user) -> int:
+    return db_session.query(UserSession).filter(UserSession.user_id == user.id).count()
+
+
+def _live_keys(db_session, user) -> int:
+    return db_session.query(ApiKey).filter(ApiKey.user_id == user.id, ApiKey.revoked_at.is_(None)).count()
+
+
+def test_a_run_where_nothing_changed_changes_nothing(db_session, monkeypatch, sync):
+    a = _user(db_session, "a@example.com", username="alice")
+    b = _user(db_session, "b@example.com", is_admin=True, username="bob")
+    create_session(db_session, a.id)
+    db_session.commit()
+    seen = _upstream(monkeypatch, {"a@example.com": {"username": "alice"}, "b@example.com": {"username": "bob", "isSuperuser": True}})
+    counts = beat_task.sync_upstream_status()
+    assert counts == {"cut_off": 0, "renamed": 0, "admin_gained": 0, "admin_lost": 0}
+    assert len(seen) == 1
+    assert _sessions(db_session, a) == 1 and b.is_admin is True
+    assert sync == []
+
+
+@pytest.mark.parametrize("state", ["missing", "suspended"])
+def test_a_deleted_or_suspended_account_loses_its_sessions_streams_and_keys_only(db_session, monkeypatch, sync, state):
+    user = _user(db_session, "gone@example.com", username="gone")
+    other = _user(db_session, "stays@example.com")
+    create_session(db_session, user.id)
+    create_session(db_session, user.id)
+    create_session(db_session, other.id)
+    api_keys.create_key(db_session, user.id, "ext")
+    job = _pending_job(db_session, user)
+    accounts = {"stays@example.com": {}}
+    if state == "suspended":
+        accounts["gone@example.com"] = {"username": "gone", "suspendedAt": "2026-12-01T10:00:00.000Z"}
+    _upstream(monkeypatch, accounts)
+
+    counts = beat_task.sync_upstream_status()
+
+    assert counts["cut_off"] == 1
+    assert _sessions(db_session, user) == 0 and _live_keys(db_session, user) == 0
+    assert sync == [(user.id, events.CONTROL_REVOKED)]
+    # Their row, account and jobs stay; nothing is held (no `add` would ever resume it).
+    db_session.refresh(job)
+    assert job.held_at is None
+    assert db_session.get(AllowedEmail, "gone@example.com") is not None
+    assert db_session.get(User, user.id) is not None
+    assert _sessions(db_session, other) == 1
+
+    # The next run finds nothing left to end: no second cut-off, no second publish.
+    sync.clear()
+    assert beat_task.sync_upstream_status()["cut_off"] == 0
+    assert sync == []
+
+
+def test_unsuspending_needs_no_spotdl_action(db_session, monkeypatch, sync):
+    user = _user(db_session, "s@example.com")
+    create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"s@example.com": {"suspendedAt": "2026-12-01T10:00:00.000Z"}})
+    beat_task.sync_upstream_status()
+    assert _sessions(db_session, user) == 0
+    # Still allowed: once the upstream unsuspends them, their next sign-in works.
+    assert allowlist.is_allowed(db_session, "s@example.com")
+
+
+def test_a_rename_is_written_and_a_blank_one_ignored(db_session, monkeypatch, sync):
+    a = _user(db_session, "a@example.com", username="old")
+    b = _user(db_session, "b@example.com", username="keep")
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"username": "new"}, "b@example.com": {"username": ""}})
+    assert beat_task.sync_upstream_status()["renamed"] == 1
+    db_session.refresh(a)
+    db_session.refresh(b)
+    assert a.username == "new" and b.username == "keep"
+
+
+def test_superuser_gained(db_session, monkeypatch, sync):
+    user = _user(db_session, "a@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": True}})
+    assert beat_task.sync_upstream_status()["admin_gained"] == 1
+    db_session.refresh(user)
+    assert user.is_admin is True
+    assert sync == []
+
+
+def test_superuser_lost_with_a_row_closes_the_admin_streams_only(db_session, monkeypatch, sync):
+    user = _user(db_session, "a@example.com", is_admin=True)
+    create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": False}})
+    assert beat_task.sync_upstream_status()["admin_lost"] == 1
+    db_session.refresh(user)
+    assert user.is_admin is False
+    assert sync == [(user.id, events.CONTROL_ADMIN_LOST)]
+    assert _sessions(db_session, user) == 1
+
+
+def test_superuser_lost_without_a_row_is_cut_off_like_the_login(db_session, monkeypatch, sync):
+    user = _user(db_session, "a@example.com", is_admin=True, listed=False)
+    create_session(db_session, user.id)
+    job = _pending_job(db_session, user)
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": False}})
+    counts = beat_task.sync_upstream_status()
+    assert counts["admin_lost"] == 1 and counts["cut_off"] == 1
+    db_session.refresh(user)
+    db_session.refresh(job)
+    assert user.is_admin is False
+    assert _sessions(db_session, user) == 0
+    # v72's login path: held, and giving them a row (`add`) resumes it.
+    assert job.held_at is not None
+    assert sync == [(user.id, events.CONTROL_REVOKED)]
+
+
+def test_an_unknown_flag_never_changes_is_admin(db_session, monkeypatch, sync):
+    user = _user(db_session, "a@example.com", is_admin=True)
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": "no"}})
+    beat_task.sync_upstream_status()
+    db_session.refresh(user)
+    assert user.is_admin is True
+
+
+def test_the_dev_admin_override_is_never_demoted(db_session, monkeypatch, sync):
+    monkeypatch.setattr(get_settings(), "admin_email", "dev@example.com")
+    user = _user(db_session, "dev@example.com", is_admin=True)
+    db_session.commit()
+    _upstream(monkeypatch, {"dev@example.com": {"isSuperuser": False}})
+    assert beat_task.sync_upstream_status()["admin_lost"] == 0
+    db_session.refresh(user)
+    assert user.is_admin is True
+
+
+@pytest.mark.parametrize(
+    "response",
+    [httpx.ConnectError("refused"), httpx.Response(500), httpx.Response(503, text="down"), httpx.Response(200, json={"accounts": "x"}),
+     httpx.Response(200, json={"accounts": [{"email": "a@example.com", "exists": False}]})],
+    ids=["outage", "500", "503", "malformed", "an-entry-short"],
+)
+def test_no_verdict_changes_nothing(db_session, monkeypatch, sync, caplog, response):
+    """`an-entry-short`: two addresses asked, one answered. A missing entry isn't "deleted"
+    (API-3 answers one entry per address sent), so neither account is touched."""
+    a = _user(db_session, "a@example.com", is_admin=True, username="alice")
+    b = _user(db_session, "b@example.com", username="bob")
+    create_session(db_session, a.id)
+    create_session(db_session, b.id)
+    api_keys.create_key(db_session, b.id, "ext")
+    db_session.commit()
+    _answer(monkeypatch, response)
+    with caplog.at_level(logging.WARNING, logger="app.tasks.beat"):
+        assert beat_task.sync_upstream_status() is None
+    db_session.refresh(a)
+    db_session.refresh(b)
+    assert (a.is_admin, a.username, b.username) == (True, "alice", "bob")
+    assert _sessions(db_session, a) == 1 and _sessions(db_session, b) == 1 and _live_keys(db_session, b) == 1
+    assert sync == []
+    assert [r.message for r in caplog.records if "no verdict" in r.message]
+
+
+def test_the_failure_is_logged_once_then_throttled(db_session, monkeypatch, sync, caplog, fake_redis):  # noqa: F811
+    _user(db_session, "a@example.com")
+    db_session.commit()
+    _answer(monkeypatch, httpx.Response(500))
+    clock = [1_000_000.0]
+    monkeypatch.setattr(beat_task.time, "time", lambda: clock[0])
+    with caplog.at_level(logging.WARNING, logger="app.tasks.beat"):
+        beat_task.sync_upstream_status()
+        clock[0] += 300
+        beat_task.sync_upstream_status()
+        # The log key's TTL (10 min) running out, which the fake doesn't model: drop it.
+        clock[0] += 600
+        fake_redis.delete(beat_task.SYNC_LOGGED_KEY)
+        beat_task.sync_upstream_status()
+    lines = [r.message for r in caplog.records if "sync_upstream_status" in r.message]
+    assert len(lines) == 2
+    assert "no verdict (answered 500)" in lines[0] and "still no verdict after 900s" in lines[1]
+
+
+def test_a_failing_streak_over_an_hour_raises_one_alert(
+    db_session, monkeypatch, sync, configured, sessions, fake_redis  # noqa: F811
+):
+    _user(db_session, "a@example.com")
+    db_session.commit()
+    clock = [1_000_000.0]
+    monkeypatch.setattr(beat_task.time, "time", lambda: clock[0])
+    _answer(monkeypatch, httpx.Response(503))
+    for _ in range(12):  # an hour of 5-minute ticks: not yet over it
+        beat_task.sync_upstream_status()
+        clock[0] += 300
+    assert db_session.scalars(select(AlertOutbox)).all() == []
+    for _ in range(6):  # past the hour, and on
+        beat_task.sync_upstream_status()
+        clock[0] += 300
+    (alert,) = db_session.scalars(select(AlertOutbox)).all()
+    assert alert.category == "upstream_sync" and "answered 503" in alert.body
+
+    # A success ends the streak; a new one that lasts an hour alerts again, once.
+    _upstream(monkeypatch, {"a@example.com": {}})
+    beat_task.sync_upstream_status()
+    assert fake_redis.get(beat_task.SYNC_FAILING_SINCE_KEY) is None
+    _answer(monkeypatch, httpx.ConnectError("refused"))
+    for _ in range(14):
+        beat_task.sync_upstream_status()
+        clock[0] += 300
+    assert len(db_session.scalars(select(AlertOutbox)).all()) == 2
+
+
+def test_off_means_no_request(db_session, monkeypatch, sync):
+    _user(db_session, "a@example.com")
+    db_session.commit()
+    monkeypatch.setattr(get_settings(), "upstream_status_sync_seconds", 0)
+    seen = _upstream(monkeypatch, {})
+    assert beat_task.sync_upstream_status() is None
+    assert seen == []
+
+
+@pytest.mark.parametrize(
+    ("env", "value", "expected"),
+    [(None, None, 300), ("dev", None, 0), ("dev", "60", 60), (None, "0", 0), (None, "900", 900)],
+)
+def test_the_interval_default(monkeypatch, env, value, expected):
+    for name in ("SPOTDL_ENV", "UPSTREAM_STATUS_SYNC_SECONDS"):
+        monkeypatch.delenv(name, raising=False)
+    if env:
+        monkeypatch.setenv("SPOTDL_ENV", env)
+    if value is not None:
+        monkeypatch.setenv("UPSTREAM_STATUS_SYNC_SECONDS", value)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db:5432/spotdlwebtest")
+    assert Settings(_env_file=None).upstream_status_sync_seconds == expected
