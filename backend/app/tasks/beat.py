@@ -430,9 +430,9 @@ def _sync_succeeded() -> None:
 
 
 def _mass_cut_off_held(count: int, users: int) -> None:
-    """Owner's guard: an answer that would cut off (or, for an admin, demote) more than half the
-    users with access at once (an upstream restore from an old backup, say) cuts off nobody. Logged
-    throttled; alerted again once the alert cooldown (`alert_cooldown_minutes`) has passed."""
+    """Owner's guard: an answer that would cut off or demote more than half the users with access or
+    admin at once (an upstream restore from an old backup, say) cuts off nobody and changes no admin
+    flag. Logged throttled; alerted again once the alert cooldown (`alert_cooldown_minutes`) has passed."""
     try:
         log = alerts._redis().set(SYNC_GUARD_LOGGED_KEY, "1", nx=True, ex=int(alerts.RedisOutageLog.STILL_DOWN_EVERY))
     except redis.RedisError:
@@ -486,11 +486,19 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
         for user_id, email, _, _ in users
         if isinstance(statuses.get(email), upstream_auth.Missing) or getattr(statuses.get(email), "suspended", False)
     }
-    # The guard weighs the users this answer could hurt (anyone with access to end, and every admin,
-    # whom a deletion demotes) against the users who have any: idle and removed rows never dilute it
-    # (review round 2: an admin with no session and one keyed user, both "gone", slipped under it).
-    active = reachable | {user_id for user_id, _, _, is_admin in users if is_admin}
-    affected = gone & active
+    # The guard weighs the users this answer could hurt (anyone with access to end, and any admin it
+    # would demote) against the users who have access or are admin: idle and removed rows never
+    # dilute it (review round 2: an admin with no session and one keyed user, both "gone", slipped
+    # under it). An admin it couldn't touch isn't counted (review round 3).
+    admins = {user_id for user_id, email, _, is_admin in users if is_admin and email != dev_admin}
+    would_demote = {
+        user_id
+        for user_id, email, _, _ in users
+        if user_id in admins
+        and (isinstance(statuses.get(email), upstream_auth.Missing) or getattr(statuses.get(email), "is_superuser", None) is False)
+    }
+    active = reachable | admins
+    affected = (gone & reachable) | would_demote
     guarded = len(affected) > 1 and 2 * len(affected) > len(active)
     if guarded:
         _mass_cut_off_held(len(affected), len(active))
@@ -524,8 +532,10 @@ def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin
         if renamed is not None:
             counts["renamed"] += 1
             logger.info("sync_upstream_status: user %s renamed upstream", user_id)
-    # A deleted account is no superuser, unless the guard says this answer can't be trusted.
-    superuser = (None if guarded else False) if missing else status.is_superuser
+    # A deleted account is no superuser. A guarded answer can't be trusted, so it changes no admin
+    # flag either way (review round 3: an old backup's `isSuperuser: false` demoted, and cut off, a
+    # no-row admin in a guarded run).
+    superuser = None if guarded else (False if missing else status.is_superuser)
     demoted_unlisted = False
     if superuser is not None and superuser != is_admin and email != dev_admin:
         if superuser and not _is_listed(db, email):
@@ -538,22 +548,26 @@ def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin
                 .values(is_admin=superuser)
                 .returning(User.id)
             ).scalar_one_or_none()
-            db.commit()
+            # Still uncommitted when demoting: the allowlist is read in the same transaction, and a
+            # no-row admin's cut-off commits it, so a failed cut-off rolls the demotion back and the
+            # next run tries both again (review round 3).
+            demoted_unlisted = changed is not None and not superuser and not allowlist.is_allowed(db, email)
+            if demoted_unlisted:
+                # Allowed only as the admin (no row): cut off as v72's login does (jobs held, `add` resumes them).
+                allowlist.cut_off(db, user_id)
+                counts["cut_off"] += 1
+            else:
+                db.commit()
             if changed is not None and superuser:
                 counts["admin_gained"] += 1
                 logger.info("sync_upstream_status: user %s is the upstream's superuser: now admin", user_id)
             elif changed is not None:
                 counts["admin_lost"] += 1
                 logger.info("sync_upstream_status: user %s is no longer the upstream's superuser: admin lost", user_id)
-                demoted_unlisted = not allowlist.is_allowed(db, email)
                 if not demoted_unlisted and not end:
                     # v72: their streams close, and each page's reconnect reloads it without the admin chrome.
                     events.publish_control(user_id, events.CONTROL_ADMIN_LOST)
-    if demoted_unlisted:
-        # Allowed only as the admin (no row): cut off as v72's login does (jobs held, `add` resumes them).
-        allowlist.cut_off(db, user_id)
-        counts["cut_off"] += 1
-    elif end:
+    if end and not demoted_unlisted:
         # A suspension's page says the account is suspended; a deletion's (or a changed address's)
         # says access was removed, which is what it is (review round 2). No hold either way.
         control = events.CONTROL_REVOKED if missing else events.CONTROL_ACCOUNT_UNAVAILABLE

@@ -674,3 +674,65 @@ def test_an_expired_session_is_no_access_to_the_guard(db_session, monkeypatch, s
     assert beat_task.sync_upstream_status()["cut_off"] == 0
     assert all(_sessions(db_session, user) == 1 for user in gone)
 
+
+
+def test_a_guarded_run_changes_no_admin_flag(db_session, monkeypatch, sync):
+    """Review round 3: an old backup's answer (most users gone, the current admin not yet superuser)
+    trips the guard, and must not demote, or cut off, a no-row admin who then couldn't sign in."""
+    admin = _user(db_session, "boss@example.com", is_admin=True, listed=False)
+    create_session(db_session, admin.id)
+    others = [_user(db_session, f"g{n}@example.com") for n in range(2)]
+    for user in others:
+        create_session(db_session, user.id)
+    old_superuser = _user(db_session, "old@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"boss@example.com": {"isSuperuser": False}, "old@example.com": {"isSuperuser": True}})
+    counts = beat_task.sync_upstream_status()
+    assert (counts["cut_off"], counts["admin_lost"], counts["admin_gained"]) == (0, 0, 0)
+    db_session.refresh(admin)
+    db_session.refresh(old_superuser)
+    assert admin.is_admin is True and old_superuser.is_admin is False
+    assert _sessions(db_session, admin) == 1 and sync == []
+
+
+def test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run(db_session, monkeypatch, sync):
+    """Review round 3: demotion and cut-off are one transaction, so a failure between them leaves
+    an admin the next run demotes and cuts off, never a demoted one whose sessions and keys stay."""
+    admin = _user(db_session, "boss@example.com", is_admin=True, listed=False)
+    _user(db_session, "a@example.com")
+    _user(db_session, "b@example.com")
+    create_session(db_session, admin.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"boss@example.com": {"isSuperuser": False}, "a@example.com": {}, "b@example.com": {}})
+    real_cut_off = allowlist.cut_off
+
+    def fails(*a, **k):
+        raise RuntimeError("lock timeout")
+
+    monkeypatch.setattr(allowlist, "cut_off", fails)
+    beat_task.sync_upstream_status()
+    db_session.refresh(admin)
+    assert admin.is_admin is True and _sessions(db_session, admin) == 1
+
+    monkeypatch.setattr(allowlist, "cut_off", real_cut_off)
+    counts = beat_task.sync_upstream_status()
+    assert (counts["admin_lost"], counts["cut_off"]) == (1, 1)
+    db_session.refresh(admin)
+    assert admin.is_admin is False and _sessions(db_session, admin) == 0
+
+
+def test_the_guard_never_counts_an_admin_it_cannot_touch(db_session, monkeypatch, sync):
+    """Review round 3: a suspended admin with nothing to end and no demotion coming is no one the
+    answer could hurt, so one real deletion beside them isn't a mass cut-off."""
+    admin = _user(db_session, "boss@example.com", is_admin=True)
+    deleted = _user(db_session, "a@example.com")
+    kept = _user(db_session, "b@example.com")
+    create_session(db_session, deleted.id)
+    create_session(db_session, kept.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"boss@example.com": {"isSuperuser": True, "suspendedAt": "2026-12-01T10:00:00.000Z"},
+                            "b@example.com": {}})
+    assert beat_task.sync_upstream_status()["cut_off"] == 1
+    assert _sessions(db_session, deleted) == 0 and _sessions(db_session, kept) == 1
+    db_session.refresh(admin)
+    assert admin.is_admin is True
