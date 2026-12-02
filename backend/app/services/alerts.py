@@ -405,20 +405,23 @@ def record(db: Session, category: str, fingerprint: str, text: str):
     return state
 
 
-def enqueue(category: str, fingerprint: str, text: str) -> None:
+def enqueue(category: str, fingerprint: str, text: str) -> bool:
     """`record` in a session of its own, committed at once: for callers with no transaction
-    of their own to tie the alert to. A no-op when alerts are off; never raises."""
+    of their own to tie the alert to. A no-op when alerts are off; never raises. v74: whether a
+    row was committed (pending or suppressed), so a caller can try again when it wasn't."""
     if not is_configured():
-        return
+        return False
     from app.db import SessionLocal
 
     db = SessionLocal()
     try:
-        record(db, category, fingerprint, text)
+        state = record(db, category, fingerprint, text)
         db.commit()
+        return state is not None
     except Exception as exc:
         db.rollback()
         logger.warning("alerts: could not record %s alert (%s)", category, type(exc).__name__)
+        return False
     finally:
         db.close()
 

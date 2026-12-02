@@ -4,7 +4,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import redis
-from sqlalchemy import and_, case, or_, select, update
+from sqlalchemy import and_, case, func, or_, select, update
 
 from app.config import get_settings
 from app.db import SessionLocal
@@ -216,6 +216,8 @@ def _dispatch_due_watched_jobs(db) -> None:
                 Job.state == JobState.EXPANDED,
                 Job.source_type.in_(watch.WATCHABLE_SOURCE_TYPES),
                 allowlist.owner_allowed(User.email, User.is_admin, AllowedEmail.email),
+                # v74: nor an owner whose vb2007.hu account the status sync found suspended or gone.
+                User.upstream_unavailable_at.is_(None),
             )
             .order_by(Job.next_expand_at.asc())
             # Room for jobs whose marker is held (skipped below) without locking every due row.
@@ -407,13 +409,18 @@ def _sync_failed(reason: str) -> None:
             logger.warning(
                 "sync_upstream_status: still no verdict after %ss (%s); nothing changed", int(now - since), reason
             )
-    if alert:
-        alerts.enqueue(
-            alerts.CATEGORY_UPSTREAM_SYNC,
-            f"failing-since:{int(since)}",
-            f"spotdl: the vb2007.hu account-status sync has had no answer for over an hour ({reason}). "
-            "Suspensions, deletions and admin changes upstream don't reach spotdl until it recovers.",
-        )
+    if alert and not alerts.enqueue(
+        alerts.CATEGORY_UPSTREAM_SYNC,
+        f"failing-since:{int(since)}",
+        f"spotdl: the vb2007.hu account-status sync has had no answer for over an hour ({reason}). "
+        "Suspensions, deletions and admin changes upstream don't reach spotdl until it recovers.",
+    ):
+        # Not recorded (alerts off, or the outbox insert failed): the next failed run tries again
+        # (review round 4), and the alert's own fingerprint keeps a recorded one from repeating.
+        try:
+            alerts._redis().delete(SYNC_ALERTED_KEY)
+        except redis.RedisError:
+            pass
 
 
 def _sync_succeeded() -> None:
@@ -502,13 +509,16 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     guarded = len(affected) > 1 and 2 * len(affected) > len(active)
     if guarded:
         _mass_cut_off_held(len(affected), len(active))
+    # Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
+    # applies the upstream's answer, as v72's login does. Counted down as this run demotes.
+    run = {"admins": len({user_id for user_id, _, _, is_admin in users if is_admin})}
     errors = 0
     for user_id, email, username, is_admin in users:
         status = statuses.get(email)
         if status is None:
             continue
         try:
-            _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded)
+            _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, run)
         except Exception as exc:
             # One user's failure never stops the others'. By type only: a database error's text
             # carries its statement's parameters (addresses).
@@ -518,9 +528,26 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     return counts, errors
 
 
-def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded) -> None:
+def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, run) -> None:
     missing = isinstance(status, upstream_auth.Missing)
-    end = (missing or status.suspended) and user_id in reachable and not guarded
+    unavailable = missing or status.suspended
+    end = unavailable and user_id in reachable and not guarded
+    # Their watches pause while the account is gone, and resume when it's back (never on a guarded
+    # answer, which can't be trusted to pause anyone).
+    if unavailable and not guarded:
+        db.execute(
+            update(User)
+            .where(User.id == user_id, User.upstream_unavailable_at.is_(None))
+            .values(upstream_unavailable_at=func.now())
+        )
+        db.commit()
+    elif not unavailable:
+        db.execute(
+            update(User)
+            .where(User.id == user_id, User.upstream_unavailable_at.is_not(None))
+            .values(upstream_unavailable_at=None)
+        )
+        db.commit()
     if not missing and status.username and status.username != username:
         renamed = db.execute(
             update(User)
@@ -537,8 +564,17 @@ def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin
     # no-row admin in a guarded run).
     superuser = None if guarded else (False if missing else status.is_superuser)
     demoted_unlisted = False
+    if superuser is False and is_admin and run["admins"] <= 1:
+        logger.warning(
+            "sync_upstream_status: user %s is the last admin; the upstream says they're no superuser, "
+            "left to their next sign-in",
+            user_id,
+        )
+        superuser = None
     if superuser is not None and superuser != is_admin and email != dev_admin:
-        if superuser and not _is_listed(db, email):
+        # Never granted to a suspended account (the login never could be: vb2007.hu refuses it),
+        # nor to an address off the allowlist (review rounds 1, 4).
+        if superuser and (status.suspended or not _is_listed(db, email)):
             db.rollback()
         else:
             # Only from the flag this run read: a login that changed it meanwhile wins.
@@ -558,6 +594,8 @@ def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin
                 counts["cut_off"] += 1
             else:
                 db.commit()
+            if changed is not None and not superuser:
+                run["admins"] -= 1
             if changed is not None and superuser:
                 counts["admin_gained"] += 1
                 logger.info("sync_upstream_status: user %s is the upstream's superuser: now admin", user_id)

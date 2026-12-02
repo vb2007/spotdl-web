@@ -42,9 +42,15 @@ def _install(monkeypatch, handler) -> list[httpx.Request]:
     return seen
 
 
+# A second admin the upstream calls its superuser: the sync never demotes the last admin (owner,
+# review round 4), so a test of a demotion keeps one beside it (`_keeper`).
+KEEPER = "keeper@example.com"
+
+
 def _upstream(monkeypatch, accounts: dict[str, dict | None]) -> list[httpx.Request]:
-    """An upstream that knows `accounts` (address -> its fields; None or absent: no account) and
-    answers every address asked, in order, as API-3 documents."""
+    """An upstream that knows `accounts` (address -> its fields; None or absent: no account), plus
+    KEEPER as its superuser, and answers every address asked, in order, as API-3 documents."""
+    accounts = {KEEPER: {"isSuperuser": True}, **accounts}
 
     def handler(request):
         asked = json.loads(request.content)["emails"]
@@ -233,6 +239,10 @@ def _user(db_session, email, *, is_admin=False, username=None, listed=True) -> U
     return user
 
 
+def _keeper(db_session) -> User:
+    return _user(db_session, KEEPER, is_admin=True)
+
+
 def _pending_job(db_session, user) -> Job:
     job = Job(source_url="https://open.spotify.com/album/x", source_type=JobSourceType.ALBUM,
               state=JobState.EXPANDED, user_id=user.id)
@@ -332,6 +342,7 @@ def test_superuser_gained(db_session, monkeypatch, sync):
 
 def test_superuser_lost_with_a_row_closes_the_admin_streams_only(db_session, monkeypatch, sync):
     user = _user(db_session, "a@example.com", is_admin=True)
+    _keeper(db_session)
     create_session(db_session, user.id)
     db_session.commit()
     _upstream(monkeypatch, {"a@example.com": {"isSuperuser": False}})
@@ -344,6 +355,7 @@ def test_superuser_lost_with_a_row_closes_the_admin_streams_only(db_session, mon
 
 def test_superuser_lost_without_a_row_is_cut_off_like_the_login(db_session, monkeypatch, sync):
     user = _user(db_session, "a@example.com", is_admin=True, listed=False)
+    _keeper(db_session)
     create_session(db_session, user.id)
     job = _pending_job(db_session, user)
     _upstream(monkeypatch, {"a@example.com": {"isSuperuser": False}})
@@ -502,6 +514,7 @@ def test_a_deleted_admin_is_demoted(db_session, monkeypatch, sync):
     """A deleted account is no superuser (owner's decision): kept, it would stay always allowed
     and unremovable (review round 1). With a row: demoted and cut off as a deletion (no hold)."""
     user = _user(db_session, "a@example.com", is_admin=True)
+    _keeper(db_session)
     other = _user(db_session, "b@example.com")
     create_session(db_session, user.id)
     db_session.commit()
@@ -517,6 +530,7 @@ def test_a_deleted_admin_is_demoted(db_session, monkeypatch, sync):
 
 def test_a_deleted_admin_without_a_row_is_cut_off_once_with_the_hold(db_session, monkeypatch, sync):
     user = _user(db_session, "a@example.com", is_admin=True, listed=False)
+    _keeper(db_session)
     _user(db_session, "b@example.com")
     _user(db_session, "c@example.com")
     create_session(db_session, user.id)
@@ -699,6 +713,7 @@ def test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run(db_session, m
     """Review round 3: demotion and cut-off are one transaction, so a failure between them leaves
     an admin the next run demotes and cuts off, never a demoted one whose sessions and keys stay."""
     admin = _user(db_session, "boss@example.com", is_admin=True, listed=False)
+    _keeper(db_session)
     _user(db_session, "a@example.com")
     _user(db_session, "b@example.com")
     create_session(db_session, admin.id)
@@ -736,3 +751,98 @@ def test_the_guard_never_counts_an_admin_it_cannot_touch(db_session, monkeypatch
     assert _sessions(db_session, deleted) == 0 and _sessions(db_session, kept) == 1
     db_session.refresh(admin)
     assert admin.is_admin is True
+
+
+def test_the_upstream_mark_is_set_while_gone_and_cleared_when_back(db_session, monkeypatch, sync):
+    """v74 (owner, review round 4): the mark that pauses a user's watches follows the answer, an
+    idle user's included (nothing to end, watches still to pause), and a sign-in clears it."""
+    from app.services.users import get_or_create_user
+
+    idle = _user(db_session, "idle@example.com")
+    _user(db_session, "a@example.com")
+    _user(db_session, "b@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {}, "b@example.com": {}})
+    beat_task.sync_upstream_status()
+    db_session.refresh(idle)
+    assert idle.upstream_unavailable_at is not None
+
+    _upstream(monkeypatch, {"idle@example.com": {}, "a@example.com": {}, "b@example.com": {}})
+    beat_task.sync_upstream_status()
+    db_session.refresh(idle)
+    assert idle.upstream_unavailable_at is None
+
+    _upstream(monkeypatch, {"a@example.com": {}, "b@example.com": {}})
+    beat_task.sync_upstream_status()
+    get_or_create_user(db_session, "idle@example.com")
+    db_session.commit()
+    db_session.refresh(idle)
+    assert idle.upstream_unavailable_at is None
+
+
+def test_a_guarded_answer_pauses_no_watch(db_session, monkeypatch, sync):
+    users = [_user(db_session, f"g{n}@example.com") for n in range(3)]
+    for user in users:
+        create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {})
+    assert beat_task.sync_upstream_status()["cut_off"] == 0
+    for user in users:
+        db_session.refresh(user)
+        assert user.upstream_unavailable_at is None
+
+
+def test_the_last_admin_is_never_demoted_by_the_sync(db_session, monkeypatch, sync, caplog):
+    """Owner (review round 4): the sole admin, answered no superuser or deleted, keeps admin (their
+    own next sign-in applies the answer); with two admins, one demotion still happens, not both."""
+    boss = _user(db_session, "boss@example.com", is_admin=True, listed=False)
+    _user(db_session, "a@example.com")
+    _user(db_session, "b@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"boss@example.com": {"isSuperuser": False}, "a@example.com": {}, "b@example.com": {}})
+    with caplog.at_level(logging.WARNING, logger="app.tasks.beat"):
+        assert beat_task.sync_upstream_status()["admin_lost"] == 0
+    db_session.refresh(boss)
+    assert boss.is_admin is True
+    assert any("last admin" in r.message for r in caplog.records)
+
+    second = _user(db_session, "second@example.com", is_admin=True)
+    # Two of four with access or admin facing a demotion: under the mass guard's half.
+    for email in ("a@example.com", "b@example.com"):
+        create_session(db_session, db_session.query(User).filter(User.email == email).one().id)
+    db_session.commit()
+    _upstream(monkeypatch, {"boss@example.com": {"isSuperuser": False}, "second@example.com": {"isSuperuser": False},
+                            "a@example.com": {}, "b@example.com": {}})
+    assert beat_task.sync_upstream_status()["admin_lost"] == 1
+    db_session.refresh(boss)
+    db_session.refresh(second)
+    assert [boss.is_admin, second.is_admin].count(True) == 1
+
+
+def test_a_suspended_account_is_never_made_admin(db_session, monkeypatch, sync):
+    user = _user(db_session, "a@example.com")
+    _user(db_session, "b@example.com")
+    _user(db_session, "c@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": True, "suspendedAt": "2026-12-01T10:00:00.000Z"},
+                            "b@example.com": {}, "c@example.com": {}})
+    assert beat_task.sync_upstream_status()["admin_gained"] == 0
+    db_session.refresh(user)
+    assert user.is_admin is False
+
+
+def test_an_unrecorded_streak_alert_is_tried_again(db_session, monkeypatch, sync, fake_redis):  # noqa: F811
+    """Review round 4: the alerted flag never outlives an alert that wasn't recorded."""
+    from app.services import alerts
+
+    _user(db_session, "a@example.com")
+    db_session.commit()
+    clock = [1_000_000.0]
+    monkeypatch.setattr(beat_task.time, "time", lambda: clock[0])
+    tries = []
+    monkeypatch.setattr(alerts, "enqueue", lambda *a: tries.append(a) or len(tries) > 1)
+    _answer(monkeypatch, httpx.Response(503))
+    for _ in range(15):
+        beat_task.sync_upstream_status()
+        clock[0] += 300
+    assert len(tries) == 2

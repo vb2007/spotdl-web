@@ -317,6 +317,22 @@ def test_beat_skips_a_watched_job_it_mustnt_reexpand(db_session, monkeypatch, se
     assert sent_expansions == []
 
 
+def test_beat_skips_the_watches_of_an_owner_the_upstream_says_is_gone(db_session, monkeypatch, sent_expansions):
+    """v74: an owner the status sync found suspended or deleted queues no new downloads; their
+    watch comes back on its own once the sync (or a sign-in) clears the mark."""
+    user = _user(db_session)
+    job = _watched(db_session, user, due_at=datetime.now(timezone.utc) - timedelta(minutes=1))
+    user.upstream_unavailable_at = datetime.now(timezone.utc)
+    db_session.commit()
+    _tick(db_session, monkeypatch)
+    assert sent_expansions == []
+
+    user.upstream_unavailable_at = None
+    db_session.commit()
+    _tick(db_session, monkeypatch)
+    assert sent_expansions == [(str(job.id), True)]
+
+
 def test_beat_reexpands_while_the_breaker_is_tripped(db_session, monkeypatch, sent_expansions):
     job = _watched(db_session, _user(db_session), due_at=datetime.now(timezone.utc) - timedelta(minutes=1))
     state = retry.get_worker_state(db_session)
