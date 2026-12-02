@@ -300,8 +300,8 @@
     "semantic_hash": ""
   },
   "backend/app/tasks/beat.py": {
-    "mtime": 1796253535.702376,
-    "ast_hash": "dc592885fdb7f27365118fcf86611f6c",
+    "mtime": 1796255047.8100533,
+    "ast_hash": "7344c9afdff6f7ebe6cb7be356a872a0",
     "semantic_hash": ""
   },
   "backend/tests/test_beat_task.py": {
@@ -625,8 +625,8 @@
     "semantic_hash": ""
   },
   "docs/GOTCHAS.md": {
-    "mtime": 1796253804.381306,
-    "ast_hash": "5fd97ffbd2b040ad32d7e499bc99d1f4",
+    "mtime": 1796255129.1555543,
+    "ast_hash": "eb60debb044272e6f31a9e6c9b954128",
     "semantic_hash": ""
   },
   "plan/master-v2/v14-audit-report.md": {
@@ -2550,8 +2550,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_status_sync.py": {
-    "mtime": 1796253707.2130423,
-    "ast_hash": "ee429acd0e8133f7caacb1cfffbef1e3",
+    "mtime": 1796255060.3158786,
+    "ast_hash": "8b0579b86e0390e00db371b2f9b4382a",
     "semantic_hash": ""
   },
   "frontend/project.inlang/cache/paraglide-js/ea7d26374915fee1.json": {
