@@ -362,3 +362,25 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
 - The fix is in beat's stale sweep (re-arm the marker past `STALE_TRACK_AFTER_SECONDS`, held and
   cancelled jobs excluded). Its trade-off: a backlog deeper than the threshold gets duplicate
   messages on the existing `queued` reclaim cycle. That is for the owner to accept.
+
+### 2026-12-02 (v74, owner-directed during the slice)
+
+- **`accountStatus: true` on both clients, `spotdl-dev` included**, against vb2007.hu-api's
+  `docs/oauth.md` advice (production clients only): the owner's call, so every dev and slot stack can
+  run the sync. Set over SSH with the owner's go-ahead on 2026-12-02 (the upstream `.env` backed up
+  beside it), production's `spotdl` in the same step. Config only, no upstream issue.
+- **A suspension or deletion holds no job.** v69's `cut_off` holds unstarted jobs, and only
+  `allowlist.add` (which `409`s while the row exists) clears a hold, so a held job would never resume
+  after an unsuspend. `cut_off` gains `hold_jobs=False` for the sync (a few lines in
+  `services/allowlist.py`, outside Files owned). The demoted-admin-without-a-row path keeps the hold,
+  as v72's login does.
+- **The sync is off under `SPOTDL_ENV=dev` unless set** (`UPSTREAM_STATUS_SYNC_SECONDS`, 300 s in
+  production): turned on, it cuts off every fixture or seeded user the upstream has no account for.
+- **Slot 2 reuses slot 1's live identities** (no new registrations); the owner suspended and
+  unsuspended the e2e user identity for the evidence.
+- **The demotion of an admin without a row mirrors v72's login**: it is cut off (its streams get
+  `revoked`) instead of also being sent `admin_lost`, which the cut-off supersedes.
+- **The alert history names the new category** (`stats_alert_category_upstream_sync`, en + hu, in
+  `AlertHistory.svelte` and `api.ts`'s `AlertCategory`): outside Files owned, a few lines, so an admin
+  never sees the raw `upstream_sync`.
+
