@@ -630,9 +630,10 @@ def test_one_users_error_never_stops_the_others_and_feeds_the_streak(db_session,
 
 
 def test_the_guard_counts_the_users_it_could_hurt(db_session, monkeypatch, sync):
-    """Review round 2: an admin with no session (allowed only as the admin) and one keyed user,
-    both answered "no account", beside idle rows that dilute nothing: the guard holds, so the
-    keyed user's key survives and the admin is neither demoted nor cut off."""
+    """Review round 2: an admin with no session (allowed only as the admin) and one keyed user, both
+    answered "no account", beside idle rows that dilute nothing. Round 2 guarded it; since round 5
+    the sole admin is the one kept (never counted, never demoted), so only the keyed user is
+    affected, under the owner's "more than one": their key goes, the admin keeps admin."""
     admin = _user(db_session, "boss@example.com", is_admin=True, listed=False)
     keyed = _user(db_session, "a@example.com")
     api_keys.create_key(db_session, keyed.id, "ext")
@@ -641,10 +642,9 @@ def test_the_guard_counts_the_users_it_could_hurt(db_session, monkeypatch, sync)
     db_session.commit()
     _upstream(monkeypatch, {f"idle{n}@example.com": {} for n in range(5)})
     counts = beat_task.sync_upstream_status()
-    assert (counts["cut_off"], counts["admin_lost"]) == (0, 0)
+    assert (counts["cut_off"], counts["admin_lost"]) == (1, 0)
     db_session.refresh(admin)
-    assert admin.is_admin is True and _live_keys(db_session, keyed) == 1
-    assert sync == []
+    assert admin.is_admin is True and _live_keys(db_session, keyed) == 0
 
 
 @pytest.mark.parametrize("value", ["1", "59"])
@@ -890,3 +890,67 @@ def test_the_dev_override_is_an_admin_that_stays(db_session, monkeypatch, sync, 
     db_session.refresh(other)
     assert other.is_admin is False
     assert not any("last admin" in r.message for r in caplog.records)
+
+
+def test_the_kept_admin_never_counts_toward_the_guard(db_session, monkeypatch, sync):
+    """Review round 5: the sole admin, answered no superuser, is kept, so a real suspension beside
+    them is one of three, not two, and goes ahead."""
+    boss = _user(db_session, "boss@example.com", is_admin=True)
+    u1 = _user(db_session, "u1@example.com")
+    u2 = _user(db_session, "u2@example.com")
+    for user in (boss, u1, u2):
+        create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"boss@example.com": {"isSuperuser": False},
+                            "u1@example.com": {"suspendedAt": "2026-12-01T10:00:00.000Z"}, "u2@example.com": {}})
+    assert beat_task.sync_upstream_status()["cut_off"] == 1
+    db_session.refresh(boss)
+    assert boss.is_admin is True and _sessions(db_session, u1) == 0 and _sessions(db_session, u2) == 1
+
+
+def test_a_superuser_moved_upstream_moves_admin(db_session, monkeypatch, sync):
+    """Review round 5: the upstream's superuser moved from A to B: B is granted, so A is not the
+    last admin and is demoted."""
+    a = _user(db_session, "a@example.com", is_admin=True)
+    b = _user(db_session, "b@example.com")
+    _user(db_session, "c@example.com")
+    _user(db_session, "d@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"a@example.com": {"isSuperuser": False}, "b@example.com": {"isSuperuser": True},
+                            "c@example.com": {}, "d@example.com": {}})
+    counts = beat_task.sync_upstream_status()
+    assert (counts["admin_gained"], counts["admin_lost"]) == (1, 1)
+    db_session.refresh(a)
+    db_session.refresh(b)
+    assert (a.is_admin, b.is_admin) == (False, True)
+
+
+def test_a_suspended_superuser_is_not_an_admin_who_stays(db_session, monkeypatch, sync):
+    """Review round 5: a suspended admin can't sign in, so the other admin, answered no superuser,
+    is the one kept rather than demoted and cut off."""
+    suspended = _user(db_session, "s@example.com", is_admin=True)
+    other = _user(db_session, "o@example.com", is_admin=True, listed=False)
+    plain = [_user(db_session, f"p{n}@example.com") for n in range(3)]
+    for user in (other, *plain):
+        create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"s@example.com": {"isSuperuser": True, "suspendedAt": "2026-12-01T10:00:00.000Z"},
+                            "o@example.com": {"isSuperuser": False}, **{u.email: {} for u in plain}})
+    assert beat_task.sync_upstream_status()["admin_lost"] == 0
+    db_session.refresh(other)
+    assert other.is_admin is True and _sessions(db_session, other) == 1
+
+
+def test_a_guarded_answer_resumes_no_watch(db_session, monkeypatch, sync):
+    from datetime import datetime, timezone
+
+    users = [_user(db_session, f"g{n}@example.com") for n in range(3)]
+    for user in users:
+        create_session(db_session, user.id)
+    marked = _user(db_session, "m@example.com")
+    marked.upstream_unavailable_at = datetime.now(timezone.utc)
+    db_session.commit()
+    _upstream(monkeypatch, {"m@example.com": {}})
+    assert beat_task.sync_upstream_status()["cut_off"] == 0
+    db_session.refresh(marked)
+    assert marked.upstream_unavailable_at is not None

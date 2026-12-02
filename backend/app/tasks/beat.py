@@ -447,7 +447,7 @@ def _mass_cut_off_held(count: int, users: int) -> None:
         log = True
     if log:
         logger.warning(
-            "sync_upstream_status: the upstream says %d of %d user(s) with access are suspended or gone; "
+            "sync_upstream_status: the upstream says %d of %d user(s) with access or admin are to be cut off or demoted; "
             "cutting off none of them (the mass cut-off guard)",
             count,
             users,
@@ -455,7 +455,7 @@ def _mass_cut_off_held(count: int, users: int) -> None:
     alerts.enqueue(
         alerts.CATEGORY_UPSTREAM_SYNC,
         "mass-cut-off",
-        f"spotdl: vb2007.hu says {count} of {users} spotdl users with access are suspended or deleted at once. "
+        f"spotdl: vb2007.hu's answer would cut off or demote {count} of {users} spotdl users with access or admin at once. "
         "None of them was cut off: check the upstream, then end their access by hand on /users if it's real.",
     )
 
@@ -498,11 +498,30 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     # would demote) against the users who have access or are admin: idle and removed rows never
     # dilute it (review round 2: an admin with no session and one keyed user, both "gone", slipped
     # under it). An admin it couldn't touch isn't counted (review round 3).
+    # Who this answer would make admin (one read of the allowlist rows it needs): a superuser moved
+    # upstream from one account to another is a grant beside a demotion (review round 5).
+    candidates = [
+        email
+        for _, email, _, is_admin in users
+        if not is_admin
+        and email != dev_admin
+        and getattr(statuses.get(email), "is_superuser", None) is True
+        and not getattr(statuses.get(email), "suspended", True)
+    ]
+    granted = (
+        set(db.execute(select(AllowedEmail.email).where(AllowedEmail.email.in_(candidates))).scalars())
+        if candidates
+        else set()
+    )
+    db.commit()
+    # The admin kept as the last one is decided first, so the guard never counts them (round 5).
+    protected = _last_admin_kept(users, statuses, dev_admin, gone, granted)
     admins = {user_id for user_id, email, _, is_admin in users if is_admin and email != dev_admin}
     would_demote = {
         user_id
         for user_id, email, _, _ in users
         if user_id in admins
+        and user_id != protected
         and (isinstance(statuses.get(email), upstream_auth.Missing) or getattr(statuses.get(email), "is_superuser", None) is False)
     }
     active = reachable | admins
@@ -510,7 +529,9 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     guarded = len(affected) > 1 and 2 * len(affected) > len(active)
     if guarded:
         _mass_cut_off_held(len(affected), len(active))
-    protected = None if guarded else _last_admin_kept(users, statuses, dev_admin, gone)
+        protected = None
+    elif protected is not None:
+        _log_last_admin(protected)
     errors = 0
     for user_id, email, username, is_admin in users:
         status = statuses.get(email)
@@ -527,41 +548,46 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     return counts, errors
 
 
-def _last_admin_kept(users, statuses, dev_admin, gone):
+def _last_admin_kept(users, statuses, dev_admin, gone, granted):
     """Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
     applies the upstream's answer, as v72's login does. When this answer would leave no admin, the
     one kept is decided here, before any write, never by row order (live review round 3): an admin
-    still there upstream before a deleted or suspended one, then by id. None: someone stays admin."""
+    still there upstream before a deleted or suspended one, then by id. None: someone stays admin
+    who can sign in (a suspended one can't: round 5), or this run grants one (`granted`)."""
     admins = [(user_id, email) for user_id, email, _, is_admin in users if is_admin]
 
     def keeps(email) -> bool:
         status = statuses.get(email)
         if email == dev_admin or status is None:
             return True
-        return not isinstance(status, upstream_auth.Missing) and status.is_superuser is not False
+        if isinstance(status, upstream_auth.Missing) or status.suspended:
+            return False
+        return status.is_superuser is not False
 
-    if not admins or any(keeps(email) for _, email in admins):
+    if granted or not admins or any(keeps(email) for _, email in admins):
         return None
-    user_id = min(admins, key=lambda admin: (admin[0] in gone, str(admin[0])))[0]
+    return min(admins, key=lambda admin: (admin[0] in gone, str(admin[0])))[0]
+
+
+def _log_last_admin(user_id) -> None:
     try:
         log = alerts._redis().set(SYNC_LAST_ADMIN_LOGGED_KEY, "1", nx=True, ex=3600)
     except redis.RedisError:
         log = True
     if log:
         logger.warning(
-            "sync_upstream_status: the upstream calls no admin its superuser; user %s stays admin "
-            "(the last admin), left to their next sign-in",
+            "sync_upstream_status: user %s is the last admin (the upstream calls no admin who can sign "
+            "in its superuser); left to their next sign-in",
             user_id,
         )
-    return user_id
 
 
 def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, protected) -> None:
     missing = isinstance(status, upstream_auth.Missing)
     unavailable = missing or status.suspended
     end = unavailable and user_id in reachable and not guarded
-    # Their watches pause while the account is gone, and resume when it's back (never on a guarded
-    # answer, which can't be trusted to pause anyone).
+    # Their watches pause while the account is gone, and resume when it's back (neither on a guarded
+    # answer, which can't be trusted either way: review round 5).
     if unavailable and not guarded:
         db.execute(
             update(User)
@@ -569,7 +595,7 @@ def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin
             .values(upstream_unavailable_at=func.now())
         )
         db.commit()
-    elif not unavailable:
+    elif not unavailable and not guarded:
         db.execute(
             update(User)
             .where(User.id == user_id, User.upstream_unavailable_at.is_not(None))

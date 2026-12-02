@@ -13,7 +13,8 @@ Categories (plan/master-v4/v36-alerting.md, plus v59's worker_down):
   nothing for longer than the threshold.
 - `library`: a library sweep finished or crashed (tasks/library.py).
 - `upstream_sync` (v74): beat's upstream account-status sync has had no verdict for over an
-  hour (tasks/beat.py), one alert per failing streak. No toggle (that would be a column).
+  hour (tasks/beat.py), one alert per failing streak; or its mass cut-off guard held an answer
+  back (again after each cooldown while it lasts). No toggle (that would be a column).
 - `test`: the admin settings page's "send test alert" button.
 
 v59: delivery is durable. Raising an alert inserts a row into the `alert_outbox` table
