@@ -8591,4 +8591,24 @@ independently-found production bug from the same conversation)
   the suspension).
 - **The dev `ADMIN_EMAIL` override is never synced.** The slot's admin identity isn't the upstream's
   superuser, so without the exception the first run would demote it (v72's rule: the override wins).
+- **Never make an off-list address admin** (review round 1). The login refuses an off-list identity
+  before it reads `isSuperuser`; a sync that granted admin anyway would let back in an address the
+  admin removed, as an admin `/users` can't remove (409). Admin is granted only to an address with an
+  allowlist row, read `FOR SHARE` in the grant's transaction.
+- **A deleted account is no superuser** (owner, review round 1): `exists: false` demotes too, or a
+  deleted superuser stays "always allowed" and unremovable. A deletion's cut-off supersedes
+  `admin_lost` (one publish per user).
+- **The mass cut-off guard** (owner, review round 1): an answer that would end the access of more
+  than half the users, and more than one, at once (an upstream restored from an old backup answers a
+  well-formed `exists: false`) ends nobody's and demotes no deleted admin; renames and superuser
+  changes still apply. One throttled log line and an hourly `upstream_sync` alert while it lasts.
+  Revoked `sdw_` keys can't be restored, hence the guard.
+- **A suspended account's tabs say "suspended"** (owner, review round 1): the sync publishes the
+  `account_unavailable` control kind, the stream sends `session.revoked` with
+  `reason: "account_suspended"`, and `/login` shows the callback's existing `login_error_suspended`
+  sentence (no new string). Other tabs learn it from the stream tab's broadcast; one with no stream
+  open falls back to "your session ended" (the session is gone, and the address is still listed).
+- **The streak expires by gap, not TTL.** A failure more than three intervals after the last one
+  starts a new streak, so a sync switched off for days doesn't alert "over an hour" on its first
+  failed tick back (review round 1).
 

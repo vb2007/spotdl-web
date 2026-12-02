@@ -788,10 +788,17 @@ key). What it does:
 - **Suspended or deleted upstream** (including an address changed upstream, which answers "no account"
   for the old one): their sessions end, their open live streams close and their extension keys are
   revoked, like a removal on `/users`, but their allowlist row stays and **no job is held**: their jobs
-  keep running. Unsuspended upstream, they simply sign in again.
+  keep running. Their open tab goes to `/login`, which says the vb2007.hu account is suspended.
+  Unsuspended upstream, they simply sign in again.
 - **A new username** is written (a blank one never is).
-- **`isSuperuser` changed**: admin is granted or revoked as a login would (v72). A demoted admin with no
-  row on `/users` is cut off as on `/users` (jobs held, adding the address resumes them).
+- **`isSuperuser` changed**: admin is granted or revoked as a login would (v72), but **granted only to an
+  address on `/users`** (the login never reads an off-list identity's flag). A deleted account loses
+  admin too. A demoted admin with no row on `/users` is cut off as on `/users` (jobs held, adding the
+  address resumes them).
+- **The mass cut-off guard:** an answer that would cut off more than half the users (and more than one)
+  in one run cuts off nobody. worker-meta logs `cutting off none of them (the mass cut-off guard)` and the
+  Matrix room gets an `upstream_sync` alert, hourly while it lasts. Check the upstream; if it's real, end
+  their access by hand on `/users`.
 - **No answer** (unreachable, `5xx`, `429`, a refused or unregistered client, a malformed body) changes
   nothing. worker-meta logs it once, then once every 10 minutes while it lasts, and after an hour of it
   the Matrix room gets one `upstream_sync` alert (when alerts are configured).

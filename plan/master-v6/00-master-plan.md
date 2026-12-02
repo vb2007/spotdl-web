@@ -380,6 +380,15 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   unsuspended the e2e user identity for the evidence.
 - **The demotion of an admin without a row mirrors v72's login**: it is cut off (its streams get
   `revoked`) instead of also being sent `admin_lost`, which the cut-off supersedes.
+- **Review round 1 (owner's calls):** a deleted (`exists: false`) admin is demoted; a **mass cut-off
+  guard** (more than half the users, and more than one, cut off by one answer) cuts off nobody and
+  alerts; and a suspended account's open tab says it's suspended (a new `account_unavailable` control
+  kind and a `reason` on `session.revoked`, threaded through the frontend's session-end reason to
+  `/login`'s existing `login_error_suspended` sentence). These touch `services/events.py`,
+  `routers/stream.py` and the frontend's session-end chain (`api.ts`, `stores/queue.ts`,
+  `stores/sessionEnded.ts`, `session.ts`, `app.d.ts`, `+layout.svelte`, `login/+page.svelte`), outside
+  Files owned. Also (not a policy change): admin is granted only to an address with an allowlist row,
+  as the login never reads an off-list identity's flag.
 - **The alert history names the new category** (`stats_alert_category_upstream_sync`, en + hu, in
   `AlertHistory.svelte` and `api.ts`'s `AlertCategory`): outside Files owned, a few lines, so an admin
   never sees the raw `upstream_sync`.
