@@ -2038,7 +2038,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_db",
-      "community": 558,
+      "community": 308,
       "norm_label": "db.py"
     },
     {
@@ -2068,7 +2068,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "backend_app_db_begin_snapshot",
-      "community": 558,
+      "community": 308,
       "norm_label": "begin_snapshot()"
     },
     {
@@ -2078,7 +2078,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_db_py_session",
-      "community": 558,
+      "community": 308,
       "norm_label": "session"
     },
     {
@@ -2088,7 +2088,7 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "backend_app_db_get_db",
-      "community": 558,
+      "community": 308,
       "norm_label": "get_db()"
     },
     {
@@ -2098,7 +2098,7 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "backend_app_db_rationale_23",
-      "community": 558,
+      "community": 308,
       "norm_label": "ends `db`'s current transaction and starts a repeatable read one, so every state"
     },
     {
@@ -2118,7 +2118,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "backend_app_errors_apierror",
-      "community": 58,
+      "community": 32,
       "norm_label": "apierror"
     },
     {
@@ -2378,7 +2378,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_models_alert_outbox",
-      "community": 558,
+      "community": 308,
       "norm_label": "alert_outbox.py"
     },
     {
@@ -2488,7 +2488,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_models_app_settings",
-      "community": 558,
+      "community": 308,
       "norm_label": "app_settings.py"
     },
     {
@@ -2558,7 +2558,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_models_downloaded_track",
-      "community": 558,
+      "community": 308,
       "norm_label": "downloaded_track.py"
     },
     {
@@ -2708,7 +2708,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_models_session",
-      "community": 558,
+      "community": 308,
       "norm_label": "session.py"
     },
     {
@@ -2848,7 +2848,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_models_user",
-      "community": 558,
+      "community": 308,
       "norm_label": "user.py"
     },
     {
@@ -2878,7 +2878,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_models_user_settings",
-      "community": 558,
+      "community": 308,
       "norm_label": "user_settings.py"
     },
     {
@@ -2908,7 +2908,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_models_worker_state",
-      "community": 558,
+      "community": 308,
       "norm_label": "worker_state.py"
     },
     {
@@ -2918,7 +2918,7 @@
       "source_location": "L9",
       "_origin": "ast",
       "id": "backend_app_models_worker_state_workerstate",
-      "community": 59,
+      "community": 2,
       "norm_label": "workerstate"
     },
     {
@@ -2928,7 +2928,7 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "backend_app_models_worker_state_rationale_10",
-      "community": 59,
+      "community": 2,
       "norm_label": "single-row table backing the global circuit breaker."
     },
     {
@@ -2958,7 +2958,7 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "backend_app_routers_account_keys_createapikeyrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "createapikeyrequest"
     },
     {
@@ -2968,7 +2968,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "basemodel",
-      "community": 58,
+      "community": 32,
       "norm_label": "basemodel"
     },
     {
@@ -2998,7 +2998,7 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "backend_app_routers_account_keys_create_api_key",
-      "community": 558,
+      "community": 32,
       "norm_label": "create_api_key()"
     },
     {
@@ -3308,7 +3308,7 @@
       "source_location": "L130",
       "_origin": "ast",
       "id": "backend_app_routers_auth_principal",
-      "community": 58,
+      "community": 32,
       "norm_label": "principal"
     },
     {
@@ -3568,7 +3568,7 @@
       "source_location": "L131",
       "_origin": "ast",
       "id": "backend_app_routers_auth_rationale_131",
-      "community": 58,
+      "community": 32,
       "norm_label": "who a `require_session_or_api_key` route is acting for, and how they got in."
     },
     {
@@ -3908,7 +3908,7 @@
       "source_location": "L28",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_createjobrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "createjobrequest"
     },
     {
@@ -3938,7 +3938,7 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_archivejobsrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "archivejobsrequest"
     },
     {
@@ -3978,7 +3978,7 @@
       "source_location": "L72",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_resolve_cascade",
-      "community": 58,
+      "community": 32,
       "norm_label": "_resolve_cascade()"
     },
     {
@@ -4028,7 +4028,7 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_create_job",
-      "community": 58,
+      "community": 32,
       "norm_label": "create_job()"
     },
     {
@@ -4038,7 +4038,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_py_response",
-      "community": 58,
+      "community": 32,
       "norm_label": "response"
     },
     {
@@ -4058,7 +4058,7 @@
       "source_location": "L326",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_archive_jobs",
-      "community": 58,
+      "community": 32,
       "norm_label": "archive_jobs()"
     },
     {
@@ -4188,7 +4188,7 @@
       "source_location": "L146",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_rationale_146",
-      "community": 58,
+      "community": 32,
       "norm_label": "v53: the session cookie or an api key. a key-authenticated or extension-origin"
     },
     {
@@ -4208,7 +4208,7 @@
       "source_location": "L331",
       "_origin": "ast",
       "id": "backend_app_routers_jobs_rationale_331",
-      "community": 58,
+      "community": 32,
       "norm_label": "clear log\": archives the caller's own settled/failed/cancelled jobs, never an"
     },
     {
@@ -4448,7 +4448,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "backend_app_routers_links_resolvelinkrequest",
-      "community": 58,
+      "community": 558,
       "norm_label": "resolvelinkrequest"
     },
     {
@@ -4688,7 +4688,7 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updateoutputsettingsrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updateoutputsettingsrequest"
     },
     {
@@ -4698,7 +4698,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updateretentionrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updateretentionrequest"
     },
     {
@@ -4708,7 +4708,7 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updatekeyboardrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updatekeyboardrequest"
     },
     {
@@ -4718,7 +4718,7 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updatelanguagerequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updatelanguagerequest"
     },
     {
@@ -4728,7 +4728,7 @@
       "source_location": "L44",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updateclockrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updateclockrequest"
     },
     {
@@ -4738,7 +4738,7 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updatejobnotificationsrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updatejobnotificationsrequest"
     },
     {
@@ -4748,7 +4748,7 @@
       "source_location": "L55",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updatelibrarysettingsrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updatelibrarysettingsrequest"
     },
     {
@@ -4788,7 +4788,7 @@
       "source_location": "L85",
       "_origin": "ast",
       "id": "backend_app_routers_settings_get_output_options",
-      "community": 203,
+      "community": 58,
       "norm_label": "get_output_options()"
     },
     {
@@ -4878,7 +4878,7 @@
       "source_location": "L240",
       "_origin": "ast",
       "id": "backend_app_routers_settings_updateexportsettingsrequest",
-      "community": 58,
+      "community": 32,
       "norm_label": "updateexportsettingsrequest"
     },
     {
@@ -5078,7 +5078,7 @@
       "source_location": "L88",
       "_origin": "ast",
       "id": "backend_app_routers_settings_rationale_88",
-      "community": 203,
+      "community": 58,
       "norm_label": "the real, live set of format/bitrate values the installed spotdl accepts --"
     },
     {
@@ -5158,7 +5158,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_routers_stats",
-      "community": 558,
+      "community": 308,
       "norm_label": "stats.py"
     },
     {
@@ -5168,7 +5168,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "backend_app_routers_stats_my_stats",
-      "community": 558,
+      "community": 308,
       "norm_label": "my_stats()"
     },
     {
@@ -5178,7 +5178,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_routers_stats_py_session",
-      "community": 558,
+      "community": 308,
       "norm_label": "session"
     },
     {
@@ -5188,7 +5188,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "backend_app_routers_stats_rationale_25",
-      "community": 558,
+      "community": 308,
       "norm_label": "v66: the session user's own downloads, open to every user, aggregated in sql in"
     },
     {
@@ -5348,7 +5348,7 @@
       "source_location": "L98",
       "_origin": "ast",
       "id": "backend_app_routers_tracks_content_disposition",
-      "community": 317,
+      "community": 67,
       "norm_label": "_content_disposition()"
     },
     {
@@ -5478,7 +5478,7 @@
       "source_location": "L99",
       "_origin": "ast",
       "id": "backend_app_routers_tracks_rationale_99",
-      "community": 317,
+      "community": 67,
       "norm_label": "rfc 5987 `filename*` alongside a plain ascii-sanitized `filename` fallback -- th"
     },
     {
@@ -5728,7 +5728,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "namedtuple",
-      "community": 17,
+      "community": 49,
       "norm_label": "namedtuple"
     },
     {
@@ -7798,7 +7798,7 @@
       "source_location": "L123",
       "_origin": "ast",
       "id": "backend_app_services_attempts_recordedattempt",
-      "community": 17,
+      "community": 49,
       "norm_label": "recordedattempt"
     },
     {
@@ -8248,7 +8248,7 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "backend_app_services_downloads_get_downloader",
-      "community": 201,
+      "community": 17,
       "norm_label": "get_downloader()"
     },
     {
@@ -8258,7 +8258,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_downloads_py_networkpath",
-      "community": 201,
+      "community": 17,
       "norm_label": "networkpath"
     },
     {
@@ -8268,7 +8268,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "downloader",
-      "community": 201,
+      "community": 17,
       "norm_label": "downloader"
     },
     {
@@ -8278,7 +8278,7 @@
       "source_location": "L122",
       "_origin": "ast",
       "id": "backend_app_services_downloads_get_supported_output_options",
-      "community": 201,
+      "community": 17,
       "norm_label": "get_supported_output_options()"
     },
     {
@@ -8298,7 +8298,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "lookuperror",
-      "community": 17,
+      "community": 411,
       "norm_label": "lookuperror"
     },
     {
@@ -8368,7 +8368,7 @@
       "source_location": "L226",
       "_origin": "ast",
       "id": "backend_app_services_downloads_downloadresult",
-      "community": 17,
+      "community": 49,
       "norm_label": "downloadresult"
     },
     {
@@ -8408,7 +8408,7 @@
       "source_location": "L123",
       "_origin": "ast",
       "id": "backend_app_services_downloads_rationale_123",
-      "community": 201,
+      "community": 17,
       "norm_label": "the format/bitrate values the settings ui offers and the api accepts (v54.2): on"
     },
     {
@@ -9458,7 +9458,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_services_job_status",
-      "community": 28,
+      "community": 374,
       "norm_label": "job_status.py"
     },
     {
@@ -9468,7 +9468,7 @@
       "source_location": "L61",
       "_origin": "ast",
       "id": "backend_app_services_job_status_get_client",
-      "community": 28,
+      "community": 374,
       "norm_label": "_get_client()"
     },
     {
@@ -9478,7 +9478,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_job_status_py_redis",
-      "community": 28,
+      "community": 374,
       "norm_label": "redis"
     },
     {
@@ -9488,7 +9488,7 @@
       "source_location": "L75",
       "_origin": "ast",
       "id": "backend_app_services_job_status_key",
-      "community": 28,
+      "community": 374,
       "norm_label": "_key()"
     },
     {
@@ -9498,7 +9498,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_job_status_py_any",
-      "community": 28,
+      "community": 374,
       "norm_label": "any"
     },
     {
@@ -9508,7 +9508,7 @@
       "source_location": "L79",
       "_origin": "ast",
       "id": "backend_app_services_job_status_publish_change",
-      "community": 28,
+      "community": 374,
       "norm_label": "publish_change()"
     },
     {
@@ -9518,7 +9518,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_job_status_py_session",
-      "community": 28,
+      "community": 374,
       "norm_label": "session"
     },
     {
@@ -9528,7 +9528,7 @@
       "source_location": "L86",
       "_origin": "ast",
       "id": "backend_app_services_job_status_publish_changes",
-      "community": 28,
+      "community": 374,
       "norm_label": "publish_changes()"
     },
     {
@@ -9538,7 +9538,7 @@
       "source_location": "L125",
       "_origin": "ast",
       "id": "backend_app_services_job_status_swap_statuses",
-      "community": 28,
+      "community": 374,
       "norm_label": "_swap_statuses()"
     },
     {
@@ -9548,7 +9548,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_job_status_py_uuid",
-      "community": 28,
+      "community": 374,
       "norm_label": "uuid"
     },
     {
@@ -9558,7 +9558,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_services_job_status_rationale_1",
-      "community": 28,
+      "community": 374,
       "norm_label": "v62 (f1): a job's rollup status, published when it moves.  the dashboard's state"
     },
     {
@@ -9568,7 +9568,7 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "backend_app_services_job_status_rationale_80",
-      "community": 28,
+      "community": 374,
       "norm_label": "publishes `job.status` to the job's owner if the job's rollup status differs fro"
     },
     {
@@ -9578,7 +9578,7 @@
       "source_location": "L87",
       "_origin": "ast",
       "id": "backend_app_services_job_status_rationale_87",
-      "community": 28,
+      "community": 374,
       "norm_label": "`publish_change` for many jobs at once: one locking read of the jobs, one groupe"
     },
     {
@@ -9588,7 +9588,7 @@
       "source_location": "L126",
       "_origin": "ast",
       "id": "backend_app_services_job_status_rationale_126",
-      "community": 28,
+      "community": 374,
       "norm_label": "under the jobs' row locks: reads each status and swaps it into redis. returns th"
     },
     {
@@ -9968,7 +9968,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_services_output_options",
-      "community": 201,
+      "community": 17,
       "norm_label": "output_options.py"
     },
     {
@@ -9978,7 +9978,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "backend_app_services_output_options_spotdl_bitrate",
-      "community": 201,
+      "community": 17,
       "norm_label": "spotdl_bitrate()"
     },
     {
@@ -9988,7 +9988,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_services_output_options_rationale_1",
-      "community": 201,
+      "community": 17,
       "norm_label": "the output formats and qualities this app offers (v54.2).  youtube (and youtube"
     },
     {
@@ -9998,7 +9998,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "backend_app_services_output_options_rationale_27",
-      "community": 201,
+      "community": 17,
       "norm_label": "what to hand spotdl for `bitrate`. \"best\" is ours, not spotdl's: \"disable\" makes"
     },
     {
@@ -10218,7 +10218,7 @@
       "source_location": "L71",
       "_origin": "ast",
       "id": "backend_app_services_proxies_connection_target",
-      "community": 68,
+      "community": 399,
       "norm_label": "connection_target()"
     },
     {
@@ -10228,7 +10228,7 @@
       "source_location": "L93",
       "_origin": "ast",
       "id": "backend_app_services_proxies_force_proxy",
-      "community": 330,
+      "community": 68,
       "norm_label": "force_proxy()"
     },
     {
@@ -10238,7 +10238,7 @@
       "source_location": "L176",
       "_origin": "ast",
       "id": "backend_app_services_proxies_probe_reachable",
-      "community": 68,
+      "community": 399,
       "norm_label": "_probe_reachable()"
     },
     {
@@ -10268,7 +10268,7 @@
       "source_location": "L196",
       "_origin": "ast",
       "id": "backend_app_services_proxies_sync_from_file",
-      "community": 68,
+      "community": 399,
       "norm_label": "sync_from_file()"
     },
     {
@@ -10388,7 +10388,7 @@
       "source_location": "L72",
       "_origin": "ast",
       "id": "backend_app_services_proxies_rationale_72",
-      "community": 68,
+      "community": 399,
       "norm_label": "the host:port a proxy url dials, whatever its scheme or credentials (v44, the"
     },
     {
@@ -10398,7 +10398,7 @@
       "source_location": "L94",
       "_origin": "ast",
       "id": "backend_app_services_proxies_rationale_94",
-      "community": 330,
+      "community": 68,
       "norm_label": "makes ytmusicapi's search calls actually route through the configured proxy (v30"
     },
     {
@@ -10408,7 +10408,7 @@
       "source_location": "L177",
       "_origin": "ast",
       "id": "backend_app_services_proxies_rationale_177",
-      "community": 68,
+      "community": 399,
       "norm_label": "best-effort tcp connect so an obviously dead entry isn't picked: at sync time fo"
     },
     {
@@ -10418,7 +10418,7 @@
       "source_location": "L197",
       "_origin": "ast",
       "id": "backend_app_services_proxies_rationale_197",
-      "community": 68,
+      "community": 399,
       "norm_label": "run once on worker-meta boot (see celery_app.py). upserts proxies.txt's urls as"
     },
     {
@@ -10528,7 +10528,7 @@
       "source_location": "L85",
       "_origin": "ast",
       "id": "backend_app_services_rate_limit_client_address",
-      "community": 374,
+      "community": 56,
       "norm_label": "client_address()"
     },
     {
@@ -10628,7 +10628,7 @@
       "source_location": "L86",
       "_origin": "ast",
       "id": "backend_app_services_rate_limit_rationale_86",
-      "community": 374,
+      "community": 56,
       "norm_label": "the caller's address. production reaches the api through cloudflare's tunnel and"
     },
     {
@@ -10758,7 +10758,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "backend_app_services_retry_nooutputfileerror",
-      "community": 17,
+      "community": 138,
       "norm_label": "nooutputfileerror"
     },
     {
@@ -10778,7 +10778,7 @@
       "source_location": "L79",
       "_origin": "ast",
       "id": "backend_app_services_retry_exception_chain",
-      "community": 75,
+      "community": 410,
       "norm_label": "_exception_chain()"
     },
     {
@@ -10788,7 +10788,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_retry_py_baseexception",
-      "community": 75,
+      "community": 410,
       "norm_label": "baseexception"
     },
     {
@@ -10798,7 +10798,7 @@
       "source_location": "L95",
       "_origin": "ast",
       "id": "backend_app_services_retry_is_proxy_transport_error",
-      "community": 75,
+      "community": 410,
       "norm_label": "is_proxy_transport_error()"
     },
     {
@@ -10808,7 +10808,7 @@
       "source_location": "L110",
       "_origin": "ast",
       "id": "backend_app_services_retry_classify_error",
-      "community": 75,
+      "community": 138,
       "norm_label": "classify_error()"
     },
     {
@@ -10968,7 +10968,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "backend_app_services_retry_rationale_27",
-      "community": 17,
+      "community": 138,
       "norm_label": "spotdl's search_and_download completed without raising but returned no output"
     },
     {
@@ -10988,7 +10988,7 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "backend_app_services_retry_rationale_80",
-      "community": 75,
+      "community": 410,
       "norm_label": "`exc` and everything it was raised from. also follows yt-dlp's downloaderror, wh"
     },
     {
@@ -10998,7 +10998,7 @@
       "source_location": "L96",
       "_origin": "ast",
       "id": "backend_app_services_retry_rationale_96",
-      "community": 75,
+      "community": 410,
       "norm_label": "true if `exc` (or anything it was raised from) shows the request never got throu"
     },
     {
@@ -11038,7 +11038,7 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "backend_app_services_rollup_status_key",
-      "community": 28,
+      "community": 235,
       "norm_label": "status_key()"
     },
     {
@@ -11058,7 +11058,7 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "backend_app_services_rollup_rollup",
-      "community": 28,
+      "community": 235,
       "norm_label": "rollup"
     },
     {
@@ -11068,7 +11068,7 @@
       "source_location": "L79",
       "_origin": "ast",
       "id": "backend_app_services_rollup_rollup_key",
-      "community": 195,
+      "community": 235,
       "norm_label": ".key()"
     },
     {
@@ -11078,7 +11078,7 @@
       "source_location": "L83",
       "_origin": "ast",
       "id": "backend_app_services_rollup_rollup_rank",
-      "community": 28,
+      "community": 235,
       "norm_label": ".rank()"
     },
     {
@@ -11088,7 +11088,7 @@
       "source_location": "L87",
       "_origin": "ast",
       "id": "backend_app_services_rollup_derive_rollup",
-      "community": 28,
+      "community": 235,
       "norm_label": "derive_rollup()"
     },
     {
@@ -11098,7 +11098,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_rollup_py_jobstate",
-      "community": 28,
+      "community": 235,
       "norm_label": "jobstate"
     },
     {
@@ -11108,7 +11108,7 @@
       "source_location": "L115",
       "_origin": "ast",
       "id": "backend_app_services_rollup_matches_status_filter",
-      "community": 28,
+      "community": 235,
       "norm_label": "matches_status_filter()"
     },
     {
@@ -11298,7 +11298,7 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "backend_app_services_rollup_rationale_59",
-      "community": 28,
+      "community": 235,
       "norm_label": "the wire/filter form: `settled:partial`, or the bare lifecycle name otherwise."
     },
     {
@@ -11308,7 +11308,7 @@
       "source_location": "L88",
       "_origin": "ast",
       "id": "backend_app_services_rollup_rationale_88",
-      "community": 28,
+      "community": 235,
       "norm_label": "`held` (v69): the job's `held_at` is set and the hold still stops something (it'"
     },
     {
@@ -11318,7 +11318,7 @@
       "source_location": "L116",
       "_origin": "ast",
       "id": "backend_app_services_rollup_rationale_116",
-      "community": 28,
+      "community": 235,
       "norm_label": "a bare `settled` filter token matches either outcome; `settled:partial` matches"
     },
     {
@@ -11548,7 +11548,7 @@
       "source_location": "L94",
       "_origin": "ast",
       "id": "backend_app_services_serializers_track_song_meta",
-      "community": 78,
+      "community": 67,
       "norm_label": "track_song_meta()"
     },
     {
@@ -11648,7 +11648,7 @@
       "source_location": "L95",
       "_origin": "ast",
       "id": "backend_app_services_serializers_rationale_95",
-      "community": 78,
+      "community": 67,
       "norm_label": "title/artists/album straight from a track's `song_json` -- the single field"
     },
     {
@@ -11718,7 +11718,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "backend_app_services_sessions_get_valid_session",
-      "community": 145,
+      "community": 56,
       "norm_label": "get_valid_session()"
     },
     {
@@ -11738,7 +11738,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "backend_app_services_sessions_rationale_21",
-      "community": 145,
+      "community": 56,
       "norm_label": "`touch=false` (v69): don't write `last_seen_at` here; the caller does once it de"
     },
     {
@@ -12088,7 +12088,7 @@
       "source_location": "L64",
       "_origin": "ast",
       "id": "backend_app_services_stats_epoch_bucket",
-      "community": 169,
+      "community": 333,
       "norm_label": "epoch_bucket"
     },
     {
@@ -12098,7 +12098,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "functionelement",
-      "community": 169,
+      "community": 333,
       "norm_label": "functionelement"
     },
     {
@@ -12108,7 +12108,7 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "backend_app_services_stats_epoch_bucket_init",
-      "community": 169,
+      "community": 333,
       "norm_label": ".__init__()"
     },
     {
@@ -12228,7 +12228,7 @@
       "source_location": "L170",
       "_origin": "ast",
       "id": "backend_app_services_stats_bucket_starts",
-      "community": 169,
+      "community": 333,
       "norm_label": "_bucket_starts()"
     },
     {
@@ -12238,7 +12238,7 @@
       "source_location": "L176",
       "_origin": "ast",
       "id": "backend_app_services_stats_failure_series",
-      "community": 169,
+      "community": 333,
       "norm_label": "_failure_series()"
     },
     {
@@ -12248,7 +12248,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_services_stats_py_session",
-      "community": 169,
+      "community": 333,
       "norm_label": "session"
     },
     {
@@ -12268,7 +12268,7 @@
       "source_location": "L358",
       "_origin": "ast",
       "id": "backend_app_services_stats_owned_attempts",
-      "community": 169,
+      "community": 333,
       "norm_label": "_owned_attempts()"
     },
     {
@@ -12278,7 +12278,7 @@
       "source_location": "L366",
       "_origin": "ast",
       "id": "backend_app_services_stats_contributed_files",
-      "community": 169,
+      "community": 333,
       "norm_label": "contributed_files()"
     },
     {
@@ -12288,7 +12288,7 @@
       "source_location": "L380",
       "_origin": "ast",
       "id": "backend_app_services_stats_measure_files",
-      "community": 169,
+      "community": 333,
       "norm_label": "measure_files()"
     },
     {
@@ -12298,7 +12298,7 @@
       "source_location": "L397",
       "_origin": "ast",
       "id": "backend_app_services_stats_my_stats",
-      "community": 169,
+      "community": 333,
       "norm_label": "my_stats()"
     },
     {
@@ -12318,7 +12318,7 @@
       "source_location": "L65",
       "_origin": "ast",
       "id": "backend_app_services_stats_rationale_65",
-      "community": 169,
+      "community": 333,
       "norm_label": "`floor((epoch seconds of <timestamp> + <offset>) / <seconds>)`: the index of the"
     },
     {
@@ -12378,7 +12378,7 @@
       "source_location": "L179",
       "_origin": "ast",
       "id": "backend_app_services_stats_rationale_179",
-      "community": 169,
+      "community": 333,
       "norm_label": "failed attempts per bucket, one series per error_type that occurred, in one grou"
     },
     {
@@ -12388,7 +12388,7 @@
       "source_location": "L359",
       "_origin": "ast",
       "id": "backend_app_services_stats_rationale_359",
-      "community": 169,
+      "community": 333,
       "norm_label": "`trackattempt` rows of the user's own tracks: the one predicate that narrows the"
     },
     {
@@ -12398,7 +12398,7 @@
       "source_location": "L367",
       "_origin": "ast",
       "id": "backend_app_services_stats_rationale_367",
-      "community": 169,
+      "community": 333,
       "norm_label": "the files the user's own jobs downloaded, all time: the ledger rows behind their"
     },
     {
@@ -12408,7 +12408,7 @@
       "source_location": "L381",
       "_origin": "ast",
       "id": "backend_app_services_stats_rationale_381",
-      "community": 169,
+      "community": 333,
       "norm_label": "the contribution's count and size. the size isn't recorded anywhere, so it's rea"
     },
     {
@@ -12418,7 +12418,7 @@
       "source_location": "L406",
       "_origin": "ast",
       "id": "backend_app_services_stats_rationale_406",
-      "community": 169,
+      "community": 333,
       "norm_label": "v66: one user's own downloads over a window (the admin page's windows and bucket"
     },
     {
@@ -12788,7 +12788,7 @@
       "source_location": "L124",
       "_origin": "ast",
       "id": "backend_app_services_upstream_auth_statestoreerror",
-      "community": 50,
+      "community": 138,
       "norm_label": "statestoreerror"
     },
     {
@@ -13048,7 +13048,7 @@
       "source_location": "L125",
       "_origin": "ast",
       "id": "backend_app_services_upstream_auth_rationale_125",
-      "community": 50,
+      "community": 138,
       "norm_label": "redis refused. unlike the rate limits this fails closed: no stored state, no sig"
     },
     {
@@ -13718,7 +13718,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_tasks_alerts",
-      "community": 47,
+      "community": 308,
       "norm_label": "alerts.py"
     },
     {
@@ -13728,7 +13728,7 @@
       "source_location": "L11",
       "_origin": "ast",
       "id": "backend_app_tasks_alerts_deliver_alerts",
-      "community": 47,
+      "community": 308,
       "norm_label": "deliver_alerts()"
     },
     {
@@ -13738,7 +13738,7 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "backend_app_tasks_alerts_prune_alert_outbox",
-      "community": 47,
+      "community": 308,
       "norm_label": "prune_alert_outbox()"
     },
     {
@@ -13748,7 +13748,7 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "backend_app_tasks_alerts_send_alert",
-      "community": 47,
+      "community": 308,
       "norm_label": "send_alert()"
     },
     {
@@ -13758,7 +13758,7 @@
       "source_location": "L12",
       "_origin": "ast",
       "id": "backend_app_tasks_alerts_rationale_12",
-      "community": 47,
+      "community": 308,
       "norm_label": "v59: beat's delivery pass over the alert outbox (worker-meta, every tick). the a"
     },
     {
@@ -13768,7 +13768,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "backend_app_tasks_alerts_rationale_20",
-      "community": 47,
+      "community": 308,
       "norm_label": "v59: hourly, keeps alert_retention (30 days) of outbox rows."
     },
     {
@@ -13778,7 +13778,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_tasks_beat",
-      "community": 78,
+      "community": 311,
       "norm_label": "beat.py"
     },
     {
@@ -13788,7 +13788,7 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_stale_track_after",
-      "community": 78,
+      "community": 311,
       "norm_label": "stale_track_after()"
     },
     {
@@ -13798,7 +13798,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_py_timedelta",
-      "community": 78,
+      "community": 311,
       "norm_label": "timedelta"
     },
     {
@@ -13808,7 +13808,7 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_reclaim_stale_tracks",
-      "community": 78,
+      "community": 67,
       "norm_label": "_reclaim_stale_tracks()"
     },
     {
@@ -13818,7 +13818,7 @@
       "source_location": "L188",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_dispatch_due_watched_jobs",
-      "community": 78,
+      "community": 67,
       "norm_label": "_dispatch_due_watched_jobs()"
     },
     {
@@ -13828,7 +13828,7 @@
       "source_location": "L277",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_dispatch_due_tracks",
-      "community": 78,
+      "community": 67,
       "norm_label": "dispatch_due_tracks()"
     },
     {
@@ -13838,7 +13838,7 @@
       "source_location": "L346",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_archive_due_jobs",
-      "community": 78,
+      "community": 311,
       "norm_label": "archive_due_jobs()"
     },
     {
@@ -13848,7 +13848,7 @@
       "source_location": "L382",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_sync_failed",
-      "community": 78,
+      "community": 311,
       "norm_label": "_sync_failed()"
     },
     {
@@ -13858,7 +13858,7 @@
       "source_location": "L419",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_sync_succeeded",
-      "community": 78,
+      "community": 311,
       "norm_label": "_sync_succeeded()"
     },
     {
@@ -13868,7 +13868,7 @@
       "source_location": "L432",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_mass_cut_off_held",
-      "community": 78,
+      "community": 311,
       "norm_label": "_mass_cut_off_held()"
     },
     {
@@ -13878,7 +13878,7 @@
       "source_location": "L455",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_is_listed",
-      "community": 78,
+      "community": 311,
       "norm_label": "_is_listed()"
     },
     {
@@ -13888,27 +13888,27 @@
       "source_location": "L464",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_apply_statuses",
-      "community": 78,
+      "community": 311,
       "norm_label": "_apply_statuses()"
     },
     {
       "label": "_apply_one()",
       "file_type": "code",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L513",
+      "source_location": "L521",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_apply_one",
-      "community": 78,
+      "community": 311,
       "norm_label": "_apply_one()"
     },
     {
       "label": "sync_upstream_status()",
       "file_type": "code",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L565",
+      "source_location": "L579",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_sync_upstream_status",
-      "community": 78,
+      "community": 311,
       "norm_label": "sync_upstream_status()"
     },
     {
@@ -13918,7 +13918,7 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_rationale_35",
-      "community": 78,
+      "community": 311,
       "norm_label": "a track stuck in downloading/queued past this long means whatever was supposed t"
     },
     {
@@ -13928,7 +13928,7 @@
       "source_location": "L189",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_rationale_189",
-      "community": 78,
+      "community": 67,
       "norm_label": "v63: starts the re-expansion of each watched job that is due, within the hourly"
     },
     {
@@ -13938,7 +13938,7 @@
       "source_location": "L347",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_rationale_347",
-      "community": 78,
+      "community": 311,
       "norm_label": "hourly (not every 30s like dispatch_due_tracks -- this is housekeeping, and it"
     },
     {
@@ -13948,18 +13948,18 @@
       "source_location": "L383",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_rationale_383",
-      "community": 78,
+      "community": 311,
       "norm_label": "no verdict: nothing changes. one log line when the streak starts, then one per"
     },
     {
-      "label": "Owner's guard: an answer that would cut off (or, for an admin, demote) more than",
+      "label": "Owner's guard: an answer that would cut off or demote more than half the users w",
       "file_type": "rationale",
       "source_file": "backend/app/tasks/beat.py",
       "source_location": "L433",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_rationale_433",
-      "community": 78,
-      "norm_label": "owner's guard: an answer that would cut off (or, for an admin, demote) more than"
+      "community": 311,
+      "norm_label": "owner's guard: an answer that would cut off or demote more than half the users w"
     },
     {
       "label": "An allowlist row, locked `FOR SHARE` until the caller's commit (is_allowed's loc",
@@ -13968,7 +13968,7 @@
       "source_location": "L456",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_rationale_456",
-      "community": 78,
+      "community": 311,
       "norm_label": "an allowlist row, locked `for share` until the caller's commit (is_allowed's loc"
     },
     {
@@ -13978,17 +13978,17 @@
       "source_location": "L465",
       "_origin": "ast",
       "id": "backend_app_tasks_beat_rationale_465",
-      "community": 78,
+      "community": 311,
       "norm_label": "acts on one complete answer, user by user: (the counts, how many users failed)."
     },
     {
       "label": "v74: every `users` row's upstream state (API-3, one bulk call per 200), acted on",
       "file_type": "rationale",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L566",
+      "source_location": "L580",
       "_origin": "ast",
-      "id": "backend_app_tasks_beat_rationale_566",
-      "community": 78,
+      "id": "backend_app_tasks_beat_rationale_580",
+      "community": 311,
       "norm_label": "v74: every `users` row's upstream state (api-3, one bulk call per 200), acted on"
     },
     {
@@ -13998,7 +13998,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_tasks_celery_app",
-      "community": 419,
+      "community": 399,
       "norm_label": "celery_app.py"
     },
     {
@@ -14008,7 +14008,7 @@
       "source_location": "L110",
       "_origin": "ast",
       "id": "backend_app_tasks_celery_app_reconcile_disk_on_boot",
-      "community": 419,
+      "community": 399,
       "norm_label": "_reconcile_disk_on_boot()"
     },
     {
@@ -14018,7 +14018,7 @@
       "source_location": "L122",
       "_origin": "ast",
       "id": "backend_app_tasks_celery_app_sync_proxies_on_boot",
-      "community": 419,
+      "community": 399,
       "norm_label": "_sync_proxies_on_boot()"
     },
     {
@@ -14348,7 +14348,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_tasks_expand",
-      "community": 78,
+      "community": 173,
       "norm_label": "expand.py"
     },
     {
@@ -14358,7 +14358,7 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_mark_due",
-      "community": 78,
+      "community": 173,
       "norm_label": "_mark_due()"
     },
     {
@@ -14368,7 +14368,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_py_track",
-      "community": 78,
+      "community": 173,
       "norm_label": "track"
     },
     {
@@ -14378,7 +14378,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_py_datetime",
-      "community": 78,
+      "community": 173,
       "norm_label": "datetime"
     },
     {
@@ -14388,7 +14388,7 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_dispatch_due",
-      "community": 78,
+      "community": 173,
       "norm_label": "_dispatch_due()"
     },
     {
@@ -14398,7 +14398,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_py_job",
-      "community": 78,
+      "community": 173,
       "norm_label": "job"
     },
     {
@@ -14408,7 +14408,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_py_uuid",
-      "community": 78,
+      "community": 173,
       "norm_label": "uuid"
     },
     {
@@ -14418,7 +14418,7 @@
       "source_location": "L94",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_due_case",
-      "community": 78,
+      "community": 173,
       "norm_label": "_due_case()"
     },
     {
@@ -14428,7 +14428,7 @@
       "source_location": "L102",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_lock_job",
-      "community": 78,
+      "community": 173,
       "norm_label": "_lock_job()"
     },
     {
@@ -14438,7 +14438,7 @@
       "source_location": "L109",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_lock_job_held",
-      "community": 78,
+      "community": 173,
       "norm_label": "_lock_job_held()"
     },
     {
@@ -14448,7 +14448,7 @@
       "source_location": "L118",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_set_marker",
-      "community": 78,
+      "community": 173,
       "norm_label": "_set_marker()"
     },
     {
@@ -14458,7 +14458,7 @@
       "source_location": "L138",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_enqueue_pending_tracks",
-      "community": 78,
+      "community": 173,
       "norm_label": "_enqueue_pending_tracks()"
     },
     {
@@ -14468,7 +14468,7 @@
       "source_location": "L167",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_reexpand",
-      "community": 78,
+      "community": 173,
       "norm_label": "_reexpand()"
     },
     {
@@ -14478,7 +14478,7 @@
       "source_location": "L263",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_expand_job",
-      "community": 78,
+      "community": 173,
       "norm_label": "expand_job()"
     },
     {
@@ -14488,7 +14488,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_24",
-      "community": 78,
+      "community": 173,
       "norm_label": "the outbox marker (v56, e1): a `pending` track with a `scheduled_at` is due to b"
     },
     {
@@ -14498,7 +14498,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_32",
-      "community": 78,
+      "community": 173,
       "norm_label": "hands `track_ids` (those still `pending` and due) to the broker, in this order."
     },
     {
@@ -14508,7 +14508,7 @@
       "source_location": "L95",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_95",
-      "community": 78,
+      "community": 173,
       "norm_label": "a marker per track, a microsecond apart in `track_ids`' order (as `_mark_due`)."
     },
     {
@@ -14518,7 +14518,7 @@
       "source_location": "L103",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_103",
-      "community": 78,
+      "community": 173,
       "norm_label": "the job's row lock, taken before this module's bulk updates of its tracks: cance"
     },
     {
@@ -14528,7 +14528,7 @@
       "source_location": "L110",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_110",
-      "community": 78,
+      "community": 173,
       "norm_label": "`_lock_job`, and whether the job is held (v69), read under that lock: a removal"
     },
     {
@@ -14538,7 +14538,7 @@
       "source_location": "L119",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_119",
-      "community": 78,
+      "community": 173,
       "norm_label": "ends this run's lease on `track_ids`: clears the marker (sent), or sets it due a"
     },
     {
@@ -14548,7 +14548,7 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_139",
-      "community": 78,
+      "community": 173,
       "norm_label": "enqueues `job`'s tracks still `pending`. for a job whose expanded commit landed"
     },
     {
@@ -14558,7 +14558,7 @@
       "source_location": "L168",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_168",
-      "community": 78,
+      "community": 173,
       "norm_label": "v63's re-expand mode: reads the job's link again and adds only the tracks whose"
     },
     {
@@ -14568,7 +14568,7 @@
       "source_location": "L264",
       "_origin": "ast",
       "id": "backend_app_tasks_expand_rationale_264",
-      "community": 78,
+      "community": 173,
       "norm_label": "`reexpand` (v63): a watched job's scheduled run or \"check now\" (see _reexpand);"
     },
     {
@@ -14818,7 +14818,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_tasks_proxies",
-      "community": 558,
+      "community": 308,
       "norm_label": "proxies.py"
     },
     {
@@ -14828,7 +14828,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "backend_app_tasks_proxies_finalize_proxy_deletions",
-      "community": 558,
+      "community": 308,
       "norm_label": "finalize_proxy_deletions()"
     },
     {
@@ -14838,7 +14838,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_app_tasks_proxies_rationale_1",
-      "community": 558,
+      "community": 308,
       "norm_label": "v56 (a4, owner's decision): the deferred proxy delete. an admin's delete of a ma"
     },
     {
@@ -15341,7 +15341,7 @@
       "source_location": "L107",
       "_origin": "ast",
       "id": "backend_tests_concurrency_thread_done",
-      "community": 397,
+      "community": 199,
       "norm_label": ".done()"
     },
     {
@@ -15621,7 +15621,7 @@
       "source_location": "L283",
       "_origin": "ast",
       "id": "backend_tests_conftest_rate_limits_off",
-      "community": 125,
+      "community": 239,
       "norm_label": "_rate_limits_off()"
     },
     {
@@ -15861,7 +15861,7 @@
       "source_location": "L284",
       "_origin": "ast",
       "id": "backend_tests_conftest_rationale_284",
-      "community": 125,
+      "community": 239,
       "norm_label": "v53: no test reaches a real redis through the rate limiter (it would wait out a"
     },
     {
@@ -16181,7 +16181,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_login_support",
-      "community": 398,
+      "community": 134,
       "norm_label": "login_support.py"
     },
     {
@@ -16201,7 +16201,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_tests_login_support_py_testclient",
-      "community": 398,
+      "community": 134,
       "norm_label": "testclient"
     },
     {
@@ -16211,7 +16211,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "backend_tests_login_support_stored",
-      "community": 398,
+      "community": 134,
       "norm_label": "stored()"
     },
     {
@@ -16221,7 +16221,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "backend_tests_login_support_binding",
-      "community": 398,
+      "community": 134,
       "norm_label": "binding()"
     },
     {
@@ -16241,7 +16241,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_login_support_rationale_1",
-      "community": 398,
+      "community": 134,
       "norm_label": "v73: signing a test client in through the real `/api/auth/login/start` and `/cal"
     },
     {
@@ -16261,7 +16261,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "backend_tests_login_support_rationale_22",
-      "community": 398,
+      "community": 134,
       "norm_label": "what the state store holds for `state`, read without spending it or checking a b"
     },
     {
@@ -16271,7 +16271,7 @@
       "source_location": "L28",
       "_origin": "ast",
       "id": "backend_tests_login_support_rationale_28",
-      "community": 398,
+      "community": 134,
       "norm_label": "the client's binding cookie for the sign-in `state` names."
     },
     {
@@ -17681,7 +17681,7 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_sent",
-      "community": 399,
+      "community": 57,
       "norm_label": "sent()"
     },
     {
@@ -17821,7 +17821,7 @@
       "source_location": "L197",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_track",
-      "community": 311,
+      "community": 57,
       "norm_label": "_track()"
     },
     {
@@ -17831,7 +17831,7 @@
       "source_location": "L212",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_attempt",
-      "community": 311,
+      "community": 57,
       "norm_label": "_attempt()"
     },
     {
@@ -17841,7 +17841,7 @@
       "source_location": "L229",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_test_spike_fires_on_n_consecutive_same_type_failures",
-      "community": 311,
+      "community": 57,
       "norm_label": "test_spike_fires_on_n_consecutive_same_type_failures()"
     },
     {
@@ -17851,7 +17851,7 @@
       "source_location": "L249",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_test_spike_needs_one_error_type_and_the_window",
-      "community": 311,
+      "community": 57,
       "norm_label": "test_spike_needs_one_error_type_and_the_window()"
     },
     {
@@ -17861,7 +17861,7 @@
       "source_location": "L263",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_test_lookup_failures_never_make_a_spike",
-      "community": 311,
+      "community": 57,
       "norm_label": "test_lookup_failures_never_make_a_spike()"
     },
     {
@@ -17871,7 +17871,7 @@
       "source_location": "L275",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_test_proxy_transport_failures_never_make_a_spike",
-      "community": 311,
+      "community": 57,
       "norm_label": "test_proxy_transport_failures_never_make_a_spike()"
     },
     {
@@ -18021,7 +18021,7 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_rationale_34",
-      "community": 399,
+      "community": 57,
       "norm_label": "captures every put send_now makes instead of reaching the network."
     },
     {
@@ -18031,7 +18031,7 @@
       "source_location": "L276",
       "_origin": "ast",
       "id": "backend_tests_test_alerts_rationale_276",
-      "community": 311,
+      "community": 57,
       "norm_label": "v40.1: a dead proxy pool fails attempts back to back as `other`, which says noth"
     },
     {
@@ -19201,7 +19201,7 @@
       "source_location": "L42",
       "_origin": "ast",
       "id": "backend_tests_test_api_keys_test_create_shows_the_key_once_and_lists_it_by_prefix_only",
-      "community": 266,
+      "community": 37,
       "norm_label": "test_create_shows_the_key_once_and_lists_it_by_prefix_only()"
     },
     {
@@ -19291,7 +19291,7 @@
       "source_location": "L187",
       "_origin": "ast",
       "id": "backend_tests_test_api_keys_test_last_used_at_is_written_at_most_once_a_minute",
-      "community": 266,
+      "community": 37,
       "norm_label": "test_last_used_at_is_written_at_most_once_a_minute()"
     },
     {
@@ -19921,7 +19921,7 @@
       "source_location": "L105",
       "_origin": "ast",
       "id": "backend_tests_test_auth_test_the_start_redirects_to_the_authorize_page_and_binds_this_browser",
-      "community": 398,
+      "community": 134,
       "norm_label": "test_the_start_redirects_to_the_authorize_page_and_binds_this_browser()"
     },
     {
@@ -19931,7 +19931,7 @@
       "source_location": "L126",
       "_origin": "ast",
       "id": "backend_tests_test_auth_test_a_next_off_the_share_page_is_dropped",
-      "community": 165,
+      "community": 134,
       "norm_label": "test_a_next_off_the_share_page_is_dropped()"
     },
     {
@@ -20111,7 +20111,7 @@
       "source_location": "L332",
       "_origin": "ast",
       "id": "backend_tests_test_auth_test_the_whole_flow_sends_the_stored_verifier_and_never_answers_a_secret",
-      "community": 402,
+      "community": 165,
       "norm_label": "test_the_whole_flow_sends_the_stored_verifier_and_never_answers_a_secret()"
     },
     {
@@ -20181,7 +20181,7 @@
       "source_location": "L452",
       "_origin": "ast",
       "id": "backend_tests_test_auth_test_no_router_keeps_a_shared_error_to_raise",
-      "community": 165,
+      "community": 413,
       "norm_label": "test_no_router_keeps_a_shared_error_to_raise()"
     },
     {
@@ -20191,7 +20191,7 @@
       "source_location": "L480",
       "_origin": "ast",
       "id": "backend_tests_test_auth_test_the_callback_is_on_the_frontend_origin_the_browser_started_on",
-      "community": 398,
+      "community": 134,
       "norm_label": "test_the_callback_is_on_the_frontend_origin_the_browser_started_on()"
     },
     {
@@ -20301,7 +20301,7 @@
       "source_location": "L333",
       "_origin": "ast",
       "id": "backend_tests_test_auth_rationale_333",
-      "community": 402,
+      "community": 165,
       "norm_label": "start, the upstream's token call (mocked at the transport, answering the nonce t"
     },
     {
@@ -20351,7 +20351,7 @@
       "source_location": "L453",
       "_origin": "ast",
       "id": "backend_tests_test_auth_rationale_453",
-      "community": 165,
+      "community": 413,
       "norm_label": "v71 (review round 3): a module-level exception raised again and again chains eac"
     },
     {
@@ -20361,7 +20361,7 @@
       "source_location": "L481",
       "_origin": "ast",
       "id": "backend_tests_test_auth_rationale_481",
-      "community": 398,
+      "community": 134,
       "norm_label": "v73: the `spotdl_login` cookie belongs to the host the start ran on, so the call"
     },
     {
@@ -22211,7 +22211,7 @@
       "source_location": "L142",
       "_origin": "ast",
       "id": "backend_tests_test_download_task_fakedownloadssettings",
-      "community": 2,
+      "community": 76,
       "norm_label": "_fakedownloadssettings"
     },
     {
@@ -22221,7 +22221,7 @@
       "source_location": "L143",
       "_origin": "ast",
       "id": "backend_tests_test_download_task_fakedownloadssettings_init",
-      "community": 2,
+      "community": 76,
       "norm_label": ".__init__()"
     },
     {
@@ -23281,7 +23281,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_faketracker",
-      "community": 20,
+      "community": 406,
       "norm_label": "_faketracker"
     },
     {
@@ -23291,7 +23291,7 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_faketracker_init",
-      "community": 20,
+      "community": 406,
       "norm_label": ".__init__()"
     },
     {
@@ -23301,7 +23301,7 @@
       "source_location": "L17",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_faketracker_notify_error",
-      "community": 20,
+      "community": 406,
       "norm_label": ".notify_error()"
     },
     {
@@ -23311,7 +23311,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_faketracker_notify_download_skip",
-      "community": 20,
+      "community": 406,
       "norm_label": ".notify_download_skip()"
     },
     {
@@ -23321,7 +23321,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_fakeprogresshandler",
-      "community": 20,
+      "community": 406,
       "norm_label": "_fakeprogresshandler"
     },
     {
@@ -23331,7 +23331,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_fakeprogresshandler_get_new_tracker",
-      "community": 20,
+      "community": 406,
       "norm_label": ".get_new_tracker()"
     },
     {
@@ -23351,7 +23351,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_fakedownloader_init",
-      "community": 20,
+      "community": 406,
       "norm_label": ".__init__()"
     },
     {
@@ -23371,7 +23371,7 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_swallowingdownloader",
-      "community": 20,
+      "community": 330,
       "norm_label": "_swallowingdownloader"
     },
     {
@@ -23381,7 +23381,7 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_swallowingdownloader_init",
-      "community": 20,
+      "community": 330,
       "norm_label": ".__init__()"
     },
     {
@@ -23391,7 +23391,7 @@
       "source_location": "L49",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_swallowingdownloader_search_and_download",
-      "community": 20,
+      "community": 406,
       "norm_label": ".search_and_download()"
     },
     {
@@ -23401,7 +23401,7 @@
       "source_location": "L55",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_chained",
-      "community": 20,
+      "community": 330,
       "norm_label": "_chained()"
     },
     {
@@ -23561,7 +23561,7 @@
       "source_location": "L289",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_reraises_a_search_miss_spotdl_swallowed",
-      "community": 20,
+      "community": 411,
       "norm_label": "test_download_one_reraises_a_search_miss_spotdl_swallowed()"
     },
     {
@@ -23571,7 +23571,7 @@
       "source_location": "L300",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_turns_a_swallowed_age_gate_into_a_terminal_error",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_turns_a_swallowed_age_gate_into_a_terminal_error()"
     },
     {
@@ -23581,7 +23581,7 @@
       "source_location": "L316",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_keeps_a_bot_check_on_the_retry_ladder_with_its_reason",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_keeps_a_bot_check_on_the_retry_ladder_with_its_reason()"
     },
     {
@@ -23591,7 +23591,7 @@
       "source_location": "L334",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_turns_a_dead_proxy_into_a_transport_error",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_turns_a_dead_proxy_into_a_transport_error()"
     },
     {
@@ -23601,7 +23601,7 @@
       "source_location": "L360",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_checks_the_proxy_before_any_video_marker",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_checks_the_proxy_before_any_video_marker()"
     },
     {
@@ -23611,7 +23611,7 @@
       "source_location": "L378",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_recognises_every_age_gate_wording",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_recognises_every_age_gate_wording()"
     },
     {
@@ -23621,7 +23621,7 @@
       "source_location": "L399",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_makes_an_unavailable_video_terminal",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_makes_an_unavailable_video_terminal()"
     },
     {
@@ -23631,7 +23631,7 @@
       "source_location": "L410",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_makes_an_unreleased_premiere_terminal",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_makes_an_unreleased_premiere_terminal()"
     },
     {
@@ -23641,7 +23641,7 @@
       "source_location": "L440",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_recognises_every_upcoming_wording",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_recognises_every_upcoming_wording()"
     },
     {
@@ -23651,7 +23651,7 @@
       "source_location": "L465",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_keeps_rate_limit_wording_on_the_ladder",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_keeps_rate_limit_wording_on_the_ladder()"
     },
     {
@@ -23661,7 +23661,7 @@
       "source_location": "L475",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_chains_the_swallowed_error_it_replaces",
-      "community": 20,
+      "community": 330,
       "norm_label": "test_download_one_chains_the_swallowed_error_it_replaces()"
     },
     {
@@ -23691,7 +23691,7 @@
       "source_location": "L518",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_download_one_restores_the_cached_downloaders_progress_handler",
-      "community": 20,
+      "community": 411,
       "norm_label": "test_download_one_restores_the_cached_downloaders_progress_handler()"
     },
     {
@@ -23701,7 +23701,7 @@
       "source_location": "L528",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_test_get_supported_output_options_offers_only_what_the_source_can_back",
-      "community": 20,
+      "community": 414,
       "norm_label": "test_get_supported_output_options_offers_only_what_the_source_can_back()"
     },
     {
@@ -23731,7 +23731,7 @@
       "source_location": "L42",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_rationale_42",
-      "community": 20,
+      "community": 330,
       "norm_label": "mirrors spotdl's real search_and_download: any exception inside it is handed to"
     },
     {
@@ -23741,7 +23741,7 @@
       "source_location": "L335",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_rationale_335",
-      "community": 20,
+      "community": 330,
       "norm_label": "v40.1, production's exact failure: ytmusicapi couldn't reach music.youtube.com"
     },
     {
@@ -23751,7 +23751,7 @@
       "source_location": "L361",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_rationale_361",
-      "community": 20,
+      "community": 330,
       "norm_label": "a dead proxy says nothing about the video, even if some other text on the chain"
     },
     {
@@ -23761,7 +23761,7 @@
       "source_location": "L411",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_rationale_411",
-      "community": 20,
+      "community": 330,
       "norm_label": "v54.1, production's exact chain: the matched video was a premiere 102 days out,"
     },
     {
@@ -23771,7 +23771,7 @@
       "source_location": "L476",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_rationale_476",
-      "community": 20,
+      "community": 330,
       "norm_label": "download_track needs the original to recognise a dropped proxy connection."
     },
     {
@@ -23801,7 +23801,7 @@
       "source_location": "L529",
       "_origin": "ast",
       "id": "backend_tests_test_downloads_rationale_529",
-      "community": 20,
+      "community": 414,
       "norm_label": "v54.2. not mocked: the curated list is checked against the real installed spotdl"
     },
     {
@@ -24631,7 +24631,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "backend_tests_test_export_nonclosingsession",
-      "community": 9,
+      "community": 398,
       "norm_label": "_nonclosingsession"
     },
     {
@@ -24641,7 +24641,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "backend_tests_test_export_nonclosingsession_init",
-      "community": 9,
+      "community": 398,
       "norm_label": ".__init__()"
     },
     {
@@ -24651,7 +24651,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "backend_tests_test_export_nonclosingsession_getattr",
-      "community": 9,
+      "community": 398,
       "norm_label": ".__getattr__()"
     },
     {
@@ -24661,7 +24661,7 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "backend_tests_test_export_nonclosingsession_close",
-      "community": 9,
+      "community": 398,
       "norm_label": ".close()"
     },
     {
@@ -24671,7 +24671,7 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "backend_tests_test_export_ledger_reads_on_the_test_session",
-      "community": 9,
+      "community": 398,
       "norm_label": "_ledger_reads_on_the_test_session()"
     },
     {
@@ -24721,7 +24721,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "backend_tests_test_export_py_path",
-      "community": 9,
+      "community": 398,
       "norm_label": "path"
     },
     {
@@ -24751,7 +24751,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "zipfile",
-      "community": 9,
+      "community": 412,
       "norm_label": "zipfile"
     },
     {
@@ -24891,7 +24891,7 @@
       "source_location": "L355",
       "_origin": "ast",
       "id": "backend_tests_test_export_test_closing_the_stream_closes_the_file_being_read",
-      "community": 9,
+      "community": 398,
       "norm_label": "test_closing_the_stream_closes_the_file_being_read()"
     },
     {
@@ -25111,7 +25111,7 @@
       "source_location": "L698",
       "_origin": "ast",
       "id": "backend_tests_test_export_test_any_paths_value_is_a_bare_404_for_a_non_admin",
-      "community": 9,
+      "community": 407,
       "norm_label": "test_any_paths_value_is_a_bare_404_for_a_non_admin()"
     },
     {
@@ -25151,7 +25151,7 @@
       "source_location": "L779",
       "_origin": "ast",
       "id": "backend_tests_test_export_test_a_file_opened_through_a_folder_link_out_of_the_roots_is_refused",
-      "community": 9,
+      "community": 407,
       "norm_label": "test_a_file_opened_through_a_folder_link_out_of_the_roots_is_refused()"
     },
     {
@@ -25171,7 +25171,7 @@
       "source_location": "L805",
       "_origin": "ast",
       "id": "backend_tests_test_export_test_zipstream_is_the_version_the_zip64_fix_was_written_against",
-      "community": 9,
+      "community": 407,
       "norm_label": "test_zipstream_is_the_version_the_zip64_fix_was_written_against()"
     },
     {
@@ -25181,7 +25181,7 @@
       "source_location": "L813",
       "_origin": "ast",
       "id": "backend_tests_test_export_sparse_copy",
-      "community": 9,
+      "community": 412,
       "norm_label": "_sparse_copy()"
     },
     {
@@ -25191,7 +25191,7 @@
       "source_location": "L826",
       "_origin": "ast",
       "id": "backend_tests_test_export_test_every_entry_past_2_gib_is_zip64_throughout",
-      "community": 9,
+      "community": 412,
       "norm_label": "test_every_entry_past_2_gib_is_zip64_throughout()"
     },
     {
@@ -25211,7 +25211,7 @@
       "source_location": "L882",
       "_origin": "ast",
       "id": "backend_tests_test_export_test_the_response_closes_its_stream_when_the_client_is_gone",
-      "community": 9,
+      "community": 398,
       "norm_label": "test_the_response_closes_its_stream_when_the_client_is_gone()"
     },
     {
@@ -25251,7 +25251,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_22",
-      "community": 9,
+      "community": 398,
       "norm_label": "db_session for the stream's own short read: its close() would detach the test's"
     },
     {
@@ -25261,7 +25261,7 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_36",
-      "community": 9,
+      "community": 398,
       "norm_label": "the export's own short ledger reads (a file that moved before its stat or mid-st"
     },
     {
@@ -25311,7 +25311,7 @@
       "source_location": "L356",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_356",
-      "community": 9,
+      "community": 398,
       "norm_label": "an aborted download: the response closes its iterator, and the file goes with it"
     },
     {
@@ -25371,7 +25371,7 @@
       "source_location": "L699",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_699",
-      "community": 9,
+      "community": 407,
       "norm_label": "a 422 naming the accepted value would confirm the admin-only variant exists."
     },
     {
@@ -25391,7 +25391,7 @@
       "source_location": "L780",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_780",
-      "community": 9,
+      "community": 407,
       "norm_label": "the end state of a folder swapped for a link between a check and the open: o_nof"
     },
     {
@@ -25401,7 +25401,7 @@
       "source_location": "L806",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_806",
-      "community": 9,
+      "community": 407,
       "norm_label": "_zip64consistentinfo replaces a module-level name in zipstream-ng and relies on"
     },
     {
@@ -25411,7 +25411,7 @@
       "source_location": "L814",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_814",
-      "community": 9,
+      "community": 412,
       "norm_label": "streams the archive to `path`, seeking over all-zero chunks so a sparse test fil"
     },
     {
@@ -25421,7 +25421,7 @@
       "source_location": "L827",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_827",
-      "community": 9,
+      "community": 412,
       "norm_label": "info-zip's unzip sizes a data descriptor from the central directory record: an e"
     },
     {
@@ -25441,7 +25441,7 @@
       "source_location": "L883",
       "_origin": "ast",
       "id": "backend_tests_test_export_rationale_883",
-      "community": 9,
+      "community": 398,
       "norm_label": "on a disconnect starlette's send() raises and nothing closes the body: the respo"
     },
     {
@@ -30341,7 +30341,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_test_pagination",
-      "community": 19,
+      "community": 402,
       "norm_label": "test_pagination.py"
     },
     {
@@ -30351,7 +30351,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_make_job",
-      "community": 19,
+      "community": 402,
       "norm_label": "_make_job()"
     },
     {
@@ -30361,7 +30361,7 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_test_paging_forward_through_every_job_visits_each_exactly_once",
-      "community": 19,
+      "community": 402,
       "norm_label": "test_paging_forward_through_every_job_visits_each_exactly_once()"
     },
     {
@@ -30371,7 +30371,7 @@
       "source_location": "L53",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_test_pages_stay_correct_when_a_row_is_archived_between_fetches",
-      "community": 19,
+      "community": 402,
       "norm_label": "test_pages_stay_correct_when_a_row_is_archived_between_fetches()"
     },
     {
@@ -30381,7 +30381,7 @@
       "source_location": "L90",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_test_nullable_sort_key_keeps_nulls_last_regardless_of_direction",
-      "community": 19,
+      "community": 402,
       "norm_label": "test_nullable_sort_key_keeps_nulls_last_regardless_of_direction()"
     },
     {
@@ -30391,7 +30391,7 @@
       "source_location": "L117",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_test_malformed_cursor_returns_400_not_500",
-      "community": 19,
+      "community": 402,
       "norm_label": "test_malformed_cursor_returns_400_not_500()"
     },
     {
@@ -30401,7 +30401,7 @@
       "source_location": "L123",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_test_encode_decode_cursor_round_trips_uuid_and_datetime",
-      "community": 19,
+      "community": 402,
       "norm_label": "test_encode_decode_cursor_round_trips_uuid_and_datetime()"
     },
     {
@@ -30411,7 +30411,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_rationale_1",
-      "community": 19,
+      "community": 402,
       "norm_label": "v18's cursor (keyset) pagination -- the specific failure mode it exists to avoid"
     },
     {
@@ -30421,7 +30421,7 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "backend_tests_test_pagination_rationale_54",
-      "community": 19,
+      "community": 402,
       "norm_label": "the concrete failure offset pagination has: mutating rows *before* the still-"
     },
     {
@@ -31881,7 +31881,7 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "backend_tests_test_retry_test_classify_error_maps_known_exception_types",
-      "community": 17,
+      "community": 411,
       "norm_label": "test_classify_error_maps_known_exception_types()"
     },
     {
@@ -31891,7 +31891,7 @@
       "source_location": "L48",
       "_origin": "ast",
       "id": "backend_tests_test_retry_test_next_delay_follows_ladder_and_caps_at_final_step",
-      "community": 125,
+      "community": 59,
       "norm_label": "test_next_delay_follows_ladder_and_caps_at_final_step()"
     },
     {
@@ -31981,7 +31981,7 @@
       "source_location": "L225",
       "_origin": "ast",
       "id": "backend_tests_test_retry_test_is_proxy_transport_error_walks_the_chain",
-      "community": 17,
+      "community": 411,
       "norm_label": "test_is_proxy_transport_error_walks_the_chain()"
     },
     {
@@ -32301,7 +32301,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard",
-      "community": 235,
+      "community": 29,
       "norm_label": "test_settings_keyboard.py"
     },
     {
@@ -32311,7 +32311,7 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard_test_keyboard_shortcuts_default_to_on",
-      "community": 235,
+      "community": 29,
       "norm_label": "test_keyboard_shortcuts_default_to_on()"
     },
     {
@@ -32321,7 +32321,7 @@
       "source_location": "L11",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard_test_update_keyboard_shortcuts_persists_and_reaches_me",
-      "community": 235,
+      "community": 29,
       "norm_label": "test_update_keyboard_shortcuts_persists_and_reaches_me()"
     },
     {
@@ -32331,7 +32331,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard_test_me_reports_the_default_without_creating_a_settings_row",
-      "community": 235,
+      "community": 29,
       "norm_label": "test_me_reports_the_default_without_creating_a_settings_row()"
     },
     {
@@ -32341,7 +32341,7 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard_test_update_keyboard_shortcuts_rejects_a_non_boolean",
-      "community": 235,
+      "community": 29,
       "norm_label": "test_update_keyboard_shortcuts_rejects_a_non_boolean()"
     },
     {
@@ -32351,7 +32351,7 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard_test_keyboard_setting_leaves_retention_alone",
-      "community": 235,
+      "community": 29,
       "norm_label": "test_keyboard_setting_leaves_retention_alone()"
     },
     {
@@ -32361,7 +32361,7 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard_test_keyboard_settings_endpoints_require_session",
-      "community": 235,
+      "community": 29,
       "norm_label": "test_keyboard_settings_endpoints_require_session()"
     },
     {
@@ -32371,7 +32371,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_test_settings_keyboard_rationale_1",
-      "community": 235,
+      "community": 29,
       "norm_label": "v45: the per-user keyboard-shortcut off switch (wcag 2.1.4)."
     },
     {
@@ -32381,7 +32381,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_settings_language.py"
     },
     {
@@ -32391,7 +32391,7 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_login",
-      "community": 173,
+      "community": 29,
       "norm_label": "_login()"
     },
     {
@@ -32401,7 +32401,7 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_language_defaults_to_no_preference",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_language_defaults_to_no_preference()"
     },
     {
@@ -32411,7 +32411,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_update_language_persists_and_reaches_me",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_update_language_persists_and_reaches_me()"
     },
     {
@@ -32421,7 +32421,7 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_language_goes_back_to_automatic",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_language_goes_back_to_automatic()"
     },
     {
@@ -32431,7 +32431,7 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_me_reports_no_language_without_creating_a_settings_row",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_me_reports_no_language_without_creating_a_settings_row()"
     },
     {
@@ -32441,7 +32441,7 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_update_language_rejects_an_unknown_language",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_update_language_rejects_an_unknown_language()"
     },
     {
@@ -32451,7 +32451,7 @@
       "source_location": "L62",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_language_leaves_the_other_preferences_alone",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_language_leaves_the_other_preferences_alone()"
     },
     {
@@ -32461,7 +32461,7 @@
       "source_location": "L71",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_language_settings_endpoints_require_session",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_language_settings_endpoints_require_session()"
     },
     {
@@ -32471,7 +32471,7 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_signing_in_saves_no_language",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_signing_in_saves_no_language()"
     },
     {
@@ -32481,7 +32481,7 @@
       "source_location": "L86",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_clock_defaults_to_automatic",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_clock_defaults_to_automatic()"
     },
     {
@@ -32491,7 +32491,7 @@
       "source_location": "L91",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_update_clock_persists_reaches_me_and_resets_to_automatic",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_update_clock_persists_reaches_me_and_resets_to_automatic()"
     },
     {
@@ -32501,7 +32501,7 @@
       "source_location": "L101",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_update_clock_rejects_unknown_values_and_an_empty_body",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_update_clock_rejects_unknown_values_and_an_empty_body()"
     },
     {
@@ -32511,7 +32511,7 @@
       "source_location": "L108",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_clock_leaves_the_language_alone",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_clock_leaves_the_language_alone()"
     },
     {
@@ -32521,7 +32521,7 @@
       "source_location": "L114",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_test_clock_settings_endpoints_require_session",
-      "community": 173,
+      "community": 29,
       "norm_label": "test_clock_settings_endpoints_require_session()"
     },
     {
@@ -32531,7 +32531,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_rationale_1",
-      "community": 173,
+      "community": 29,
       "norm_label": "v46: the per-user interface language and time format."
     },
     {
@@ -32541,7 +32541,7 @@
       "source_location": "L9",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_rationale_9",
-      "community": 173,
+      "community": 29,
       "norm_label": "v73: a sign-in whose callback body carries `extra` too."
     },
     {
@@ -32551,7 +32551,7 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_rationale_39",
-      "community": 173,
+      "community": 29,
       "norm_label": "owner's answer on pr #68: a saved language can be cleared, and the browser decid"
     },
     {
@@ -32561,7 +32561,7 @@
       "source_location": "L77",
       "_origin": "ast",
       "id": "backend_tests_test_settings_language_rationale_77",
-      "community": 173,
+      "community": 29,
       "norm_label": "owner's rule: the browser decides until the user picks a language on /account; s"
     },
     {
@@ -34031,7 +34031,7 @@
       "source_location": "L246",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_sessions",
-      "community": 45,
+      "community": 145,
       "norm_label": "_sessions()"
     },
     {
@@ -34051,7 +34051,7 @@
       "source_location": "L254",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_test_a_run_where_nothing_changed_changes_nothing",
-      "community": 45,
+      "community": 145,
       "norm_label": "test_a_run_where_nothing_changed_changes_nothing()"
     },
     {
@@ -34071,7 +34071,7 @@
       "source_location": "L301",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_test_unsuspending_needs_no_spotdl_action",
-      "community": 45,
+      "community": 145,
       "norm_label": "test_unsuspending_needs_no_spotdl_action()"
     },
     {
@@ -34101,7 +34101,7 @@
       "source_location": "L333",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_test_superuser_lost_with_a_row_closes_the_admin_streams_only",
-      "community": 45,
+      "community": 145,
       "norm_label": "test_superuser_lost_with_a_row_closes_the_admin_streams_only()"
     },
     {
@@ -34211,7 +34211,7 @@
       "source_location": "L501",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_test_a_deleted_admin_is_demoted",
-      "community": 45,
+      "community": 145,
       "norm_label": "test_a_deleted_admin_is_demoted()"
     },
     {
@@ -34231,7 +34231,7 @@
       "source_location": "L531",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_test_the_mass_cut_off_guard",
-      "community": 45,
+      "community": 145,
       "norm_label": "test_the_mass_cut_off_guard()"
     },
     {
@@ -34271,7 +34271,7 @@
       "source_location": "L597",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_test_one_users_error_never_stops_the_others_and_feeds_the_streak",
-      "community": 45,
+      "community": 145,
       "norm_label": "test_one_users_error_never_stops_the_others_and_feeds_the_streak()"
     },
     {
@@ -34311,8 +34311,38 @@
       "source_location": "L657",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_test_an_expired_session_is_no_access_to_the_guard",
-      "community": 45,
+      "community": 145,
       "norm_label": "test_an_expired_session_is_no_access_to_the_guard()"
+    },
+    {
+      "label": "test_a_guarded_run_changes_no_admin_flag()",
+      "file_type": "code",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L679",
+      "_origin": "ast",
+      "id": "backend_tests_test_status_sync_test_a_guarded_run_changes_no_admin_flag",
+      "community": 145,
+      "norm_label": "test_a_guarded_run_changes_no_admin_flag()"
+    },
+    {
+      "label": "test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run()",
+      "file_type": "code",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L698",
+      "_origin": "ast",
+      "id": "backend_tests_test_status_sync_test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run",
+      "community": 145,
+      "norm_label": "test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run()"
+    },
+    {
+      "label": "test_the_guard_never_counts_an_admin_it_cannot_touch()",
+      "file_type": "code",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L724",
+      "_origin": "ast",
+      "id": "backend_tests_test_status_sync_test_the_guard_never_counts_an_admin_it_cannot_touch",
+      "community": 145,
+      "norm_label": "test_the_guard_never_counts_an_admin_it_cannot_touch()"
     },
     {
       "label": "v74: the upstream status sync. `upstream_auth.account_status` against API-3's do",
@@ -34381,7 +34411,7 @@
       "source_location": "L502",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_rationale_502",
-      "community": 45,
+      "community": 145,
       "norm_label": "a deleted account is no superuser (owner's decision): kept, it would stay always"
     },
     {
@@ -34391,7 +34421,7 @@
       "source_location": "L532",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_rationale_532",
-      "community": 45,
+      "community": 145,
       "norm_label": "owner's guard: more than half the users (and more than one) suspended or gone in"
     },
     {
@@ -34421,7 +34451,7 @@
       "source_location": "L598",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_rationale_598",
-      "community": 45,
+      "community": 145,
       "norm_label": "review round 2: an error on one user (logged by type, never the address) leaves"
     },
     {
@@ -34441,8 +34471,38 @@
       "source_location": "L658",
       "_origin": "ast",
       "id": "backend_tests_test_status_sync_rationale_658",
-      "community": 45,
+      "community": 145,
       "norm_label": "live review round 2: nothing purges idle sessions, so a row past session_idle_ti"
+    },
+    {
+      "label": "Review round 3: an old backup's answer (most users gone, the current admin not y",
+      "file_type": "rationale",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L680",
+      "_origin": "ast",
+      "id": "backend_tests_test_status_sync_rationale_680",
+      "community": 145,
+      "norm_label": "review round 3: an old backup's answer (most users gone, the current admin not y"
+    },
+    {
+      "label": "Review round 3: demotion and cut-off are one transaction, so a failure between t",
+      "file_type": "rationale",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L699",
+      "_origin": "ast",
+      "id": "backend_tests_test_status_sync_rationale_699",
+      "community": 145,
+      "norm_label": "review round 3: demotion and cut-off are one transaction, so a failure between t"
+    },
+    {
+      "label": "Review round 3: a suspended admin with nothing to end and no demotion coming is",
+      "file_type": "rationale",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L725",
+      "_origin": "ast",
+      "id": "backend_tests_test_status_sync_rationale_725",
+      "community": 145,
+      "norm_label": "review round 3: a suspended admin with nothing to end and no demotion coming is"
     },
     {
       "label": "test_stream.py",
@@ -40071,7 +40131,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "frontend_e2e_24_notifications_e2e_recordingcontext",
-      "community": 164,
+      "community": 201,
       "norm_label": "recordingcontext()"
     },
     {
@@ -52630,7 +52690,7 @@
       "source_location": "L243",
       "_origin": "ast",
       "id": "frontend_src_lib_api_jobstatusevent",
-      "community": 164,
+      "community": 201,
       "norm_label": "jobstatusevent"
     },
     {
@@ -52720,7 +52780,7 @@
       "source_location": "L326",
       "_origin": "ast",
       "id": "frontend_src_lib_api_recordedwindow",
-      "community": 6,
+      "community": 80,
       "norm_label": "recordedwindow"
     },
     {
@@ -52730,7 +52790,7 @@
       "source_location": "L340",
       "_origin": "ast",
       "id": "frontend_src_lib_api_adminstats",
-      "community": 6,
+      "community": 80,
       "norm_label": "adminstats"
     },
     {
@@ -52740,7 +52800,7 @@
       "source_location": "L357",
       "_origin": "ast",
       "id": "frontend_src_lib_api_mystats",
-      "community": 6,
+      "community": 80,
       "norm_label": "mystats"
     },
     {
@@ -53160,7 +53220,7 @@
       "source_location": "L772",
       "_origin": "ast",
       "id": "frontend_src_lib_api_logout",
-      "community": 397,
+      "community": 199,
       "norm_label": "logout()"
     },
     {
@@ -54224,7 +54284,7 @@
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "id": "frontend_src_lib_components_apikeys",
-      "community": 153,
+      "community": 199,
       "norm_label": "$lib/components/apikeys.svelte"
     },
     {
@@ -54234,7 +54294,7 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "frontend_src_lib_components_apikeys_load",
-      "community": 153,
+      "community": 199,
       "norm_label": "load()"
     },
     {
@@ -54244,7 +54304,7 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "frontend_src_lib_components_apikeys_oncreate",
-      "community": 153,
+      "community": 199,
       "norm_label": "oncreate()"
     },
     {
@@ -54254,7 +54314,7 @@
       "source_location": "L130",
       "_origin": "ast",
       "id": "frontend_src_lib_components_apikeys_focusnameorheading",
-      "community": 153,
+      "community": 199,
       "norm_label": "focusnameorheading()"
     },
     {
@@ -54264,7 +54324,7 @@
       "source_location": "L136",
       "_origin": "ast",
       "id": "frontend_src_lib_components_apikeys_copykey",
-      "community": 153,
+      "community": 199,
       "norm_label": "copykey()"
     },
     {
@@ -54274,7 +54334,7 @@
       "source_location": "L205",
       "_origin": "ast",
       "id": "frontend_src_lib_components_apikeys_if",
-      "community": 153,
+      "community": 199,
       "norm_label": "if()"
     },
     {
@@ -54307,7 +54367,7 @@
       "_origin": "ast",
       "source_location": "L1",
       "id": "frontend_src_lib_stores_confirm",
-      "community": 153,
+      "community": 199,
       "norm_label": "$lib/stores/confirm"
     },
     {
@@ -54549,7 +54609,7 @@
       "source_location": "L268",
       "_origin": "ast",
       "id": "frontend_src_lib_components_incomingjobs_onfocusin",
-      "community": 195,
+      "community": 217,
       "norm_label": "onfocusin()"
     },
     {
@@ -54559,7 +54619,7 @@
       "source_location": "L273",
       "_origin": "ast",
       "id": "frontend_src_lib_components_incomingjobs_onfocusout",
-      "community": 195,
+      "community": 217,
       "norm_label": "onfocusout()"
     },
     {
@@ -54620,7 +54680,7 @@
       "_origin": "ast",
       "source_location": "L1",
       "id": "frontend_src_lib_stores_link",
-      "community": 155,
+      "community": 153,
       "norm_label": "$lib/stores/link"
     },
     {
@@ -54818,7 +54878,7 @@
       "_origin": "ast",
       "source_location": "L1",
       "id": "frontend_src_lib_listwindow_svelte",
-      "community": 195,
+      "community": 397,
       "norm_label": "$lib/listwindow.svelte"
     },
     {
@@ -54912,7 +54972,7 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "frontend_src_lib_components_subpageheader_resolve",
-      "community": 153,
+      "community": 199,
       "norm_label": "resolve()"
     },
     {
@@ -54982,7 +55042,7 @@
       "source_location": "L302",
       "_origin": "ast",
       "id": "frontend_src_lib_components_trackrow_formattimestamp",
-      "community": 80,
+      "community": 153,
       "norm_label": "formattimestamp()"
     },
     {
@@ -55175,7 +55235,7 @@
       "source_location": "L122",
       "_origin": "ast",
       "id": "frontend_src_lib_components_workerstatus_handlerelease",
-      "community": 153,
+      "community": 199,
       "norm_label": "handlerelease()"
     },
     {
@@ -55238,7 +55298,7 @@
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "id": "frontend_src_lib_components_stats_completedcolumns",
-      "community": 333,
+      "community": 80,
       "norm_label": "$lib/components/stats/completedcolumns.svelte"
     },
     {
@@ -55248,7 +55308,7 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_completedcolumns_onpointermove",
-      "community": 333,
+      "community": 80,
       "norm_label": "onpointermove()"
     },
     {
@@ -55258,7 +55318,7 @@
       "source_location": "L56",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_completedcolumns_onkeydown",
-      "community": 333,
+      "community": 80,
       "norm_label": "onkeydown()"
     },
     {
@@ -55268,7 +55328,7 @@
       "source_location": "L70",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_completedcolumns_height",
-      "community": 333,
+      "community": 80,
       "norm_label": "height()"
     },
     {
@@ -55278,7 +55338,7 @@
       "source_location": "L140",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_completedcolumns_flip",
-      "community": 333,
+      "community": 80,
       "norm_label": "flip"
     },
     {
@@ -55299,7 +55359,7 @@
       "confidence": "EXTRACTED",
       "_origin": "ast",
       "id": "home_vb2007_code_spotdl_web_wt_dev_upstream_status_sync_frontend_src_lib_components_stats_crosshair",
-      "community": 333,
+      "community": 80,
       "norm_label": "./crosshair"
     },
     {
@@ -55310,7 +55370,7 @@
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "id": "frontend_src_lib_components_stats_failurechannels",
-      "community": 333,
+      "community": 80,
       "norm_label": "$lib/components/stats/failurechannels.svelte"
     },
     {
@@ -55320,7 +55380,7 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_heldseconds",
-      "community": 333,
+      "community": 80,
       "norm_label": "heldseconds"
     },
     {
@@ -55330,7 +55390,7 @@
       "source_location": "L75",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_breakerline",
-      "community": 333,
+      "community": 80,
       "norm_label": "breakerline"
     },
     {
@@ -55340,7 +55400,7 @@
       "source_location": "L84",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_summary",
-      "community": 333,
+      "community": 80,
       "norm_label": "summary"
     },
     {
@@ -55350,7 +55410,7 @@
       "source_location": "L112",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_onpointermove",
-      "community": 333,
+      "community": 80,
       "norm_label": "onpointermove()"
     },
     {
@@ -55360,7 +55420,7 @@
       "source_location": "L125",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_shown",
-      "community": 333,
+      "community": 80,
       "norm_label": "shown"
     },
     {
@@ -55370,7 +55430,7 @@
       "source_location": "L127",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_onkeydown",
-      "community": 333,
+      "community": 80,
       "norm_label": "onkeydown()"
     },
     {
@@ -55380,7 +55440,7 @@
       "source_location": "L136",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_reading",
-      "community": 333,
+      "community": 80,
       "norm_label": "reading"
     },
     {
@@ -55390,7 +55450,7 @@
       "source_location": "L150",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_height",
-      "community": 333,
+      "community": 80,
       "norm_label": "height()"
     },
     {
@@ -55410,7 +55470,7 @@
       "source_location": "L216",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_mono",
-      "community": 333,
+      "community": 80,
       "norm_label": "mono"
     },
     {
@@ -55420,7 +55480,7 @@
       "source_location": "L222",
       "_origin": "ast",
       "id": "frontend_src_lib_components_stats_failurechannels_classlang",
-      "community": 333,
+      "community": 80,
       "norm_label": "classlang()"
     },
     {
@@ -55431,7 +55491,7 @@
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "id": "frontend_src_lib_components_stats_outcomebar",
-      "community": 6,
+      "community": 155,
       "norm_label": "$lib/components/stats/outcomebar.svelte"
     },
     {
@@ -55521,7 +55581,7 @@
       "source_location": "L165",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_errors_apierrortext",
-      "community": 153,
+      "community": 199,
       "norm_label": "apierrortext()"
     },
     {
@@ -55561,7 +55621,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_browserregion",
-      "community": 80,
+      "community": 175,
       "norm_label": "browserregion()"
     },
     {
@@ -55571,7 +55631,7 @@
       "source_location": "L28",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_formatlocale",
-      "community": 80,
+      "community": 175,
       "norm_label": "formatlocale()"
     },
     {
@@ -55581,7 +55641,7 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_pairsupported",
-      "community": 80,
+      "community": 175,
       "norm_label": "pairsupported()"
     },
     {
@@ -55591,7 +55651,7 @@
       "source_location": "L48",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_regionlocale",
-      "community": 80,
+      "community": 175,
       "norm_label": "regionlocale()"
     },
     {
@@ -55601,7 +55661,7 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_clockoptions",
-      "community": 80,
+      "community": 175,
       "norm_label": "clockoptions()"
     },
     {
@@ -55611,7 +55671,7 @@
       "source_location": "L67",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_regionclockoptions",
-      "community": 80,
+      "community": 175,
       "norm_label": "regionclockoptions()"
     },
     {
@@ -55621,7 +55681,7 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_formatnumber",
-      "community": 80,
+      "community": 175,
       "norm_label": "formatnumber()"
     },
     {
@@ -55641,7 +55701,7 @@
       "source_location": "L91",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_todate",
-      "community": 80,
+      "community": 175,
       "norm_label": "todate()"
     },
     {
@@ -55651,7 +55711,7 @@
       "source_location": "L96",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_formatclock",
-      "community": 80,
+      "community": 175,
       "norm_label": "formatclock()"
     },
     {
@@ -55661,7 +55721,7 @@
       "source_location": "L105",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_formattime",
-      "community": 80,
+      "community": 175,
       "norm_label": "formattime()"
     },
     {
@@ -55681,7 +55741,7 @@
       "source_location": "L125",
       "_origin": "ast",
       "id": "frontend_src_lib_i18n_format_clockexample",
-      "community": 80,
+      "community": 175,
       "norm_label": "clockexample()"
     },
     {
@@ -56381,7 +56441,7 @@
       "source_location": "L135",
       "_origin": "ast",
       "id": "frontend_src_lib_keyboard_lists_virtualrows_moved",
-      "community": 195,
+      "community": 397,
       "norm_label": ".moved()"
     },
     {
@@ -56391,7 +56451,7 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "frontend_src_lib_keyboard_lists_pagemoved",
-      "community": 195,
+      "community": 397,
       "norm_label": "pagemoved()"
     },
     {
@@ -56411,7 +56471,7 @@
       "source_location": "L146",
       "_origin": "ast",
       "id": "frontend_src_lib_keyboard_lists_registervirtual",
-      "community": 195,
+      "community": 397,
       "norm_label": "registervirtual()"
     },
     {
@@ -56421,7 +56481,7 @@
       "source_location": "L154",
       "_origin": "ast",
       "id": "frontend_src_lib_keyboard_lists_currentrowid",
-      "community": 195,
+      "community": 397,
       "norm_label": "currentrowid()"
     },
     {
@@ -56611,7 +56671,7 @@
       "source_location": "L491",
       "_origin": "ast",
       "id": "frontend_src_lib_keyboard_lists_showrow",
-      "community": 195,
+      "community": 397,
       "norm_label": "showrow()"
     },
     {
@@ -56621,7 +56681,7 @@
       "source_location": "L497",
       "_origin": "ast",
       "id": "frontend_src_lib_keyboard_lists_scrollrowin",
-      "community": 195,
+      "community": 397,
       "norm_label": "scrollrowin()"
     },
     {
@@ -56941,7 +57001,7 @@
       "source_location": "L68",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_offsetsof",
-      "community": 195,
+      "community": 397,
       "norm_label": "offsetsof()"
     },
     {
@@ -56951,7 +57011,7 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_rangeof",
-      "community": 195,
+      "community": 397,
       "norm_label": "rangeof()"
     },
     {
@@ -56961,7 +57021,7 @@
       "source_location": "L99",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindowoptions",
-      "community": 195,
+      "community": 397,
       "norm_label": "listwindowoptions"
     },
     {
@@ -56971,7 +57031,7 @@
       "source_location": "L111",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_windows",
-      "community": 195,
+      "community": 397,
       "norm_label": "windows"
     },
     {
@@ -56981,7 +57041,7 @@
       "source_location": "L116",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_anchor",
-      "community": 195,
+      "community": 397,
       "norm_label": "anchor"
     },
     {
@@ -56991,7 +57051,7 @@
       "source_location": "L133",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_slice",
-      "community": 195,
+      "community": 397,
       "norm_label": "slice"
     },
     {
@@ -57001,7 +57061,7 @@
       "source_location": "L143",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow",
-      "community": 195,
+      "community": 47,
       "norm_label": "listwindow"
     },
     {
@@ -57011,7 +57071,7 @@
       "source_location": "L198",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_constructor",
-      "community": 195,
+      "community": 47,
       "norm_label": ".constructor()"
     },
     {
@@ -57021,7 +57081,7 @@
       "source_location": "L329",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_attach",
-      "community": 195,
+      "community": 47,
       "norm_label": ".attach()"
     },
     {
@@ -57031,7 +57091,7 @@
       "source_location": "L435",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_reveal",
-      "community": 195,
+      "community": 47,
       "norm_label": ".reveal()"
     },
     {
@@ -57041,7 +57101,7 @@
       "source_location": "L454",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_fresh",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#fresh()"
     },
     {
@@ -57051,7 +57111,7 @@
       "source_location": "L464",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_anchoredtop",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#anchoredtop()"
     },
     {
@@ -57061,7 +57121,7 @@
       "source_location": "L477",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_iswindowrow",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#iswindowrow()"
     },
     {
@@ -57071,7 +57131,7 @@
       "source_location": "L485",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_inwindow",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#inwindow()"
     },
     {
@@ -57081,7 +57141,7 @@
       "source_location": "L493",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_afterrender",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#afterrender()"
     },
     {
@@ -57091,7 +57151,7 @@
       "source_location": "L595",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_holdframe",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#holdframe()"
     },
     {
@@ -57101,7 +57161,7 @@
       "source_location": "L640",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_onresize",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#onresize()"
     },
     {
@@ -57111,7 +57171,7 @@
       "source_location": "L658",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_capturesoon",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#capturesoon()"
     },
     {
@@ -57121,7 +57181,7 @@
       "source_location": "L669",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_sizekey",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#sizekey()"
     },
     {
@@ -57131,7 +57191,7 @@
       "source_location": "L678",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_tolerance",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#tolerance()"
     },
     {
@@ -57141,7 +57201,7 @@
       "source_location": "L682",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_record",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#record()"
     },
     {
@@ -57151,7 +57211,7 @@
       "source_location": "L690",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_remeasured",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#remeasured()"
     },
     {
@@ -57161,7 +57221,7 @@
       "source_location": "L717",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_estimateperrow",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#estimateperrow()"
     },
     {
@@ -57171,7 +57231,7 @@
       "source_location": "L736",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_capture",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#capture()"
     },
     {
@@ -57181,7 +57241,7 @@
       "source_location": "L782",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_hold",
-      "community": 195,
+      "community": 47,
       "norm_label": ".hold()"
     },
     {
@@ -57191,7 +57251,7 @@
       "source_location": "L789",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_probe",
-      "community": 195,
+      "community": 47,
       "norm_label": ".probe()"
     },
     {
@@ -57201,7 +57261,7 @@
       "source_location": "L806",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_correct",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#correct()"
     },
     {
@@ -57211,7 +57271,7 @@
       "source_location": "L858",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_readview",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#readview()"
     },
     {
@@ -57221,7 +57281,7 @@
       "source_location": "L868",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_childkey",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#childkey()"
     },
     {
@@ -57231,7 +57291,7 @@
       "source_location": "L875",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_svelte_listwindow_updatepins",
-      "community": 195,
+      "community": 47,
       "norm_label": ".#updatepins()"
     },
     {
@@ -57241,7 +57301,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "frontend_src_lib_listwindow_test",
-      "community": 195,
+      "community": 397,
       "norm_label": "listwindow.test.ts"
     },
     {
@@ -57352,7 +57412,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test",
-      "community": 164,
+      "community": 201,
       "norm_label": "notifications.test.ts"
     },
     {
@@ -57372,7 +57432,7 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_listener",
-      "community": 164,
+      "community": 201,
       "norm_label": "listener"
     },
     {
@@ -57382,7 +57442,7 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_channel",
-      "community": 164,
+      "community": 201,
       "norm_label": "channel"
     },
     {
@@ -57392,7 +57452,7 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_channel_constructor",
-      "community": 164,
+      "community": 201,
       "norm_label": ".constructor()"
     },
     {
@@ -57402,7 +57462,7 @@
       "source_location": "L57",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_channel_addeventlistener",
-      "community": 164,
+      "community": 201,
       "norm_label": ".addeventlistener()"
     },
     {
@@ -57412,7 +57472,7 @@
       "source_location": "L60",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_channel_postmessage",
-      "community": 164,
+      "community": 201,
       "norm_label": ".postmessage()"
     },
     {
@@ -57422,7 +57482,7 @@
       "source_location": "L70",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_recorded",
-      "community": 164,
+      "community": 201,
       "norm_label": "recorded"
     },
     {
@@ -57432,7 +57492,7 @@
       "source_location": "L73",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_recorded_constructor",
-      "community": 164,
+      "community": 201,
       "norm_label": ".constructor()"
     },
     {
@@ -57442,7 +57502,7 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_recorded_close",
-      "community": 164,
+      "community": 201,
       "norm_label": ".close()"
     },
     {
@@ -57452,7 +57512,7 @@
       "source_location": "L79",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_focus",
-      "community": 164,
+      "community": 201,
       "norm_label": "focus()"
     },
     {
@@ -57462,7 +57522,7 @@
       "source_location": "L100",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_tab",
-      "community": 164,
+      "community": 201,
       "norm_label": "tab()"
     },
     {
@@ -57472,7 +57532,7 @@
       "source_location": "L219",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_fakesource",
-      "community": 164,
+      "community": 201,
       "norm_label": "fakesource"
     },
     {
@@ -57482,7 +57542,7 @@
       "source_location": "L227",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_fakesource_constructor",
-      "community": 164,
+      "community": 201,
       "norm_label": ".constructor()"
     },
     {
@@ -57492,7 +57552,7 @@
       "source_location": "L230",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_fakesource_addeventlistener",
-      "community": 164,
+      "community": 201,
       "norm_label": ".addeventlistener()"
     },
     {
@@ -57502,7 +57562,7 @@
       "source_location": "L233",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_fakesource_close",
-      "community": 164,
+      "community": 201,
       "norm_label": ".close()"
     },
     {
@@ -57512,7 +57572,7 @@
       "source_location": "L259",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_open",
-      "community": 164,
+      "community": 201,
       "norm_label": "open()"
     },
     {
@@ -57522,7 +57582,7 @@
       "source_location": "L318",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_throws",
-      "community": 164,
+      "community": 201,
       "norm_label": "throws"
     },
     {
@@ -57532,7 +57592,7 @@
       "source_location": "L320",
       "_origin": "ast",
       "id": "frontend_src_lib_notifications_test_throws_constructor",
-      "community": 164,
+      "community": 201,
       "norm_label": ".constructor()"
     },
     {
@@ -57803,7 +57863,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "frontend_src_lib_session_test",
-      "community": 397,
+      "community": 199,
       "norm_label": "session.test.ts"
     },
     {
@@ -57813,7 +57873,7 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "frontend_src_lib_session_test_othertab",
-      "community": 397,
+      "community": 199,
       "norm_label": "othertab()"
     },
     {
@@ -57823,7 +57883,7 @@
       "source_location": "L6",
       "_origin": "ast",
       "id": "frontend_src_lib_session_test_settle",
-      "community": 397,
+      "community": 199,
       "norm_label": "settle()"
     },
     {
@@ -57834,7 +57894,7 @@
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "id": "frontend_src_lib_session",
-      "community": 397,
+      "community": 199,
       "norm_label": "$lib/session"
     },
     {
@@ -57844,7 +57904,7 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "frontend_src_lib_session_sessionmessage",
-      "community": 397,
+      "community": 199,
       "norm_label": "sessionmessage"
     },
     {
@@ -57854,7 +57914,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "frontend_src_lib_session_shared",
-      "community": 397,
+      "community": 199,
       "norm_label": "shared()"
     },
     {
@@ -57864,7 +57924,7 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "frontend_src_lib_session_announcesession",
-      "community": 397,
+      "community": 199,
       "norm_label": "announcesession()"
     },
     {
@@ -57874,7 +57934,7 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "frontend_src_lib_session_onsessionmessage",
-      "community": 397,
+      "community": 199,
       "norm_label": "onsessionmessage()"
     },
     {
@@ -57884,7 +57944,7 @@
       "source_location": "L69",
       "_origin": "ast",
       "id": "frontend_src_lib_session_leavingsession",
-      "community": 153,
+      "community": 199,
       "norm_label": "leavingsession()"
     },
     {
@@ -57894,7 +57954,7 @@
       "source_location": "L73",
       "_origin": "ast",
       "id": "frontend_src_lib_session_setleavingsession",
-      "community": 153,
+      "community": 199,
       "norm_label": "setleavingsession()"
     },
     {
@@ -58315,7 +58375,7 @@
       "source_location": "L6",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_confirm_confirmrequest",
-      "community": 153,
+      "community": 199,
       "norm_label": "confirmrequest"
     },
     {
@@ -58325,7 +58385,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_confirm_pending",
-      "community": 153,
+      "community": 199,
       "norm_label": "pending"
     },
     {
@@ -58335,7 +58395,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_confirm_pendingconfirm",
-      "community": 153,
+      "community": 199,
       "norm_label": "pendingconfirm"
     },
     {
@@ -58345,7 +58405,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_confirm_confirmaction",
-      "community": 153,
+      "community": 199,
       "norm_label": "confirmaction()"
     },
     {
@@ -58355,7 +58415,7 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_confirm_dismissconfirm",
-      "community": 153,
+      "community": 6,
       "norm_label": "dismissconfirm()"
     },
     {
@@ -58365,7 +58425,7 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_confirm_keepfocus",
-      "community": 153,
+      "community": 199,
       "norm_label": "keepfocus()"
     },
     {
@@ -58375,7 +58435,7 @@
       "source_location": "L63",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_confirm_keepfocusonheading",
-      "community": 153,
+      "community": 199,
       "norm_label": "keepfocusonheading()"
     },
     {
@@ -58385,7 +58445,7 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_link_linkstate",
-      "community": 155,
+      "community": 153,
       "norm_label": "linkstate"
     },
     {
@@ -58395,7 +58455,7 @@
       "source_location": "L9",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_link_link",
-      "community": 155,
+      "community": 153,
       "norm_label": "link"
     },
     {
@@ -58946,7 +59006,7 @@
       "source_location": "L1986",
       "_origin": "ast",
       "id": "frontend_src_lib_stores_queue_queue",
-      "community": 153,
+      "community": 199,
       "norm_label": "queue"
     },
     {
@@ -59099,7 +59159,7 @@
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "id": "frontend_src_lib_unsavedguard",
-      "community": 153,
+      "community": 199,
       "norm_label": "$lib/unsavedguard"
     },
     {
@@ -59109,7 +59169,7 @@
       "source_location": "L9",
       "_origin": "ast",
       "id": "frontend_src_lib_unsavedguard_leavequestion",
-      "community": 153,
+      "community": 199,
       "norm_label": "leavequestion"
     },
     {
@@ -59119,7 +59179,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "frontend_src_lib_unsavedguard_guardunsavededits",
-      "community": 153,
+      "community": 199,
       "norm_label": "guardunsavededits()"
     },
     {
@@ -59200,7 +59260,7 @@
       "confidence": "EXTRACTED",
       "_origin": "ast",
       "id": "home_vb2007_code_spotdl_web_wt_dev_upstream_status_sync_frontend_src_app_css",
-      "community": 419,
+      "community": 399,
       "norm_label": "../app.css"
     },
     {
@@ -59420,7 +59480,7 @@
       "source_location": "L288",
       "_origin": "ast",
       "id": "frontend_src_routes_account_page_saveshortcuts",
-      "community": 153,
+      "community": 199,
       "norm_label": "saveshortcuts()"
     },
     {
@@ -59450,7 +59510,7 @@
       "source_location": "L324",
       "_origin": "ast",
       "id": "frontend_src_routes_account_page_savelanguage",
-      "community": 153,
+      "community": 199,
       "norm_label": "savelanguage()"
     },
     {
@@ -59480,7 +59540,7 @@
       "source_location": "L371",
       "_origin": "ast",
       "id": "frontend_src_routes_account_page_saveclock",
-      "community": 153,
+      "community": 199,
       "norm_label": "saveclock()"
     },
     {
@@ -59530,7 +59590,7 @@
       "source_location": "L451",
       "_origin": "ast",
       "id": "frontend_src_routes_account_page_savenotify",
-      "community": 153,
+      "community": 199,
       "norm_label": "savenotify()"
     },
     {
@@ -59540,7 +59600,7 @@
       "source_location": "L470",
       "_origin": "ast",
       "id": "frontend_src_routes_account_page_onlogout",
-      "community": 153,
+      "community": 199,
       "norm_label": "onlogout()"
     },
     {
@@ -59911,7 +59971,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "frontend_src_service_worker",
-      "community": 195,
+      "community": 235,
       "norm_label": "service-worker.ts"
     },
     {
@@ -59921,7 +59981,7 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "frontend_src_service_worker_sw",
-      "community": 195,
+      "community": 235,
       "norm_label": "sw"
     },
     {
@@ -59931,7 +59991,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "frontend_src_service_worker_immutable",
-      "community": 195,
+      "community": 235,
       "norm_label": "immutable"
     },
     {
@@ -59941,7 +60001,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "frontend_src_service_worker_lazy",
-      "community": 195,
+      "community": 235,
       "norm_label": "lazy"
     },
     {
@@ -59951,7 +60011,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "frontend_src_service_worker_fresh",
-      "community": 195,
+      "community": 235,
       "norm_label": "fresh"
     },
     {
@@ -59961,7 +60021,7 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "frontend_src_service_worker_assets",
-      "community": 195,
+      "community": 235,
       "norm_label": "assets"
     },
     {
@@ -59971,7 +60031,7 @@
       "source_location": "L40",
       "_origin": "ast",
       "id": "frontend_src_service_worker_localeof",
-      "community": 195,
+      "community": 235,
       "norm_label": "localeof()"
     },
     {
@@ -59981,7 +60041,7 @@
       "source_location": "L44",
       "_origin": "ast",
       "id": "frontend_src_service_worker_known_locales",
-      "community": 195,
+      "community": 235,
       "norm_label": "known_locales"
     },
     {
@@ -59991,7 +60051,7 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "frontend_src_service_worker_wantedlocales",
-      "community": 195,
+      "community": 235,
       "norm_label": "wantedlocales()"
     },
     {
@@ -77678,7 +77738,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.8,
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L569",
+      "source_location": "L583",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_sync_upstream_status",
       "target": "backend_app_config_get_settings"
@@ -87885,7 +87945,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.8,
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L518",
+      "source_location": "L526",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_apply_one",
       "target": "backend_app_models_user_user"
@@ -108176,6 +108236,28 @@
       "confidence": "INFERRED",
       "confidence_score": 0.8,
       "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L704",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run",
+      "target": "backend_app_services_sessions_create_session"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L683",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_guarded_run_changes_no_admin_flag",
+      "target": "backend_app_services_sessions_create_session"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "backend/tests/test_status_sync.py",
       "source_location": "L257",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_a_run_where_nothing_changed_changes_nothing",
@@ -108245,6 +108327,17 @@
       "source_location": "L347",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_superuser_lost_without_a_row_is_cut_off_like_the_login",
+      "target": "backend_app_services_sessions_create_session"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L730",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_the_guard_never_counts_an_admin_it_cannot_touch",
       "target": "backend_app_services_sessions_create_session"
     },
     {
@@ -112068,7 +112161,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L513",
+      "source_location": "L521",
       "weight": 1.0,
       "source": "backend_app_tasks_beat",
       "target": "backend_app_tasks_beat_apply_one",
@@ -112178,7 +112271,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L565",
+      "source_location": "L579",
       "weight": 1.0,
       "source": "backend_app_tasks_beat",
       "target": "backend_app_tasks_beat_sync_upstream_status",
@@ -112284,7 +112377,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L580",
+      "source_location": "L594",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_sync_upstream_status",
       "target": "backend_app_tasks_beat_sync_failed",
@@ -112295,7 +112388,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L593",
+      "source_location": "L607",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_sync_upstream_status",
       "target": "backend_app_tasks_beat_sync_succeeded",
@@ -112306,7 +112399,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L496",
+      "source_location": "L504",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_apply_statuses",
       "target": "backend_app_tasks_beat_mass_cut_off_held",
@@ -112327,7 +112420,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L531",
+      "source_location": "L541",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_apply_one",
       "target": "backend_app_tasks_beat_is_listed",
@@ -112348,7 +112441,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L503",
+      "source_location": "L511",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_apply_statuses",
       "target": "backend_app_tasks_beat_apply_one",
@@ -112369,7 +112462,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L583",
+      "source_location": "L597",
       "weight": 1.0,
       "source": "backend_app_tasks_beat_sync_upstream_status",
       "target": "backend_app_tasks_beat_apply_statuses",
@@ -112379,9 +112472,9 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "backend/app/tasks/beat.py",
-      "source_location": "L566",
+      "source_location": "L580",
       "weight": 1.0,
-      "source": "backend_app_tasks_beat_rationale_566",
+      "source": "backend_app_tasks_beat_rationale_580",
       "target": "backend_app_tasks_beat_sync_upstream_status",
       "confidence_score": 1.0
     },
@@ -152854,6 +152947,16 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L698",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync",
+      "target": "backend_tests_test_status_sync_test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
       "source_location": "L184",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync",
@@ -152878,6 +152981,16 @@
       "weight": 1.0,
       "source": "backend_tests_test_status_sync",
       "target": "backend_tests_test_status_sync_test_a_failure_long_after_the_last_starts_a_new_streak",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L679",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync",
+      "target": "backend_tests_test_status_sync_test_a_guarded_run_changes_no_admin_flag",
       "confidence_score": 1.0
     },
     {
@@ -153104,6 +153217,16 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L724",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync",
+      "target": "backend_tests_test_status_sync_test_the_guard_never_counts_an_admin_it_cannot_touch",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
       "source_location": "L467",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync",
@@ -153262,9 +153385,31 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L706",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run",
+      "target": "backend_tests_test_status_sync_upstream",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
       "source_location": "L444",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_a_failing_streak_over_an_hour_raises_one_alert",
+      "target": "backend_tests_test_status_sync_upstream",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L689",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_guarded_run_changes_no_admin_flag",
       "target": "backend_tests_test_status_sync_upstream",
       "confidence_score": 1.0
     },
@@ -153441,6 +153586,17 @@
       "source_location": "L628",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_the_guard_counts_the_users_it_could_hurt",
+      "target": "backend_tests_test_status_sync_upstream",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L733",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_the_guard_never_counts_an_admin_it_cannot_touch",
       "target": "backend_tests_test_status_sync_upstream",
       "confidence_score": 1.0
     },
@@ -153709,6 +153865,17 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L701",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run",
+      "target": "backend_tests_test_status_sync_user",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
       "source_location": "L428",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_a_failing_streak_over_an_hour_raises_one_alert",
@@ -153723,6 +153890,17 @@
       "source_location": "L567",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_a_failure_long_after_the_last_starts_a_new_streak",
+      "target": "backend_tests_test_status_sync_user",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L682",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_guarded_run_changes_no_admin_flag",
       "target": "backend_tests_test_status_sync_user",
       "confidence_score": 1.0
     },
@@ -153907,6 +154085,17 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L727",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_the_guard_never_counts_an_admin_it_cannot_touch",
+      "target": "backend_tests_test_status_sync_user",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
       "source_location": "L534",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_the_mass_cut_off_guard",
@@ -153995,6 +154184,28 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L715",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run",
+      "target": "backend_tests_test_status_sync_sessions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L695",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_a_guarded_run_changes_no_admin_flag",
+      "target": "backend_tests_test_status_sync_sessions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
       "source_location": "L263",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_a_run_where_nothing_changed_changes_nothing",
@@ -154053,6 +154264,17 @@
       "source_location": "L355",
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_test_superuser_lost_without_a_row_is_cut_off_like_the_login",
+      "target": "backend_tests_test_status_sync_sessions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L736",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_test_the_guard_never_counts_an_admin_it_cannot_touch",
       "target": "backend_tests_test_status_sync_sessions",
       "confidence_score": 1.0
     },
@@ -154209,6 +154431,36 @@
       "weight": 1.0,
       "source": "backend_tests_test_status_sync_rationale_658",
       "target": "backend_tests_test_status_sync_test_an_expired_session_is_no_access_to_the_guard",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L680",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_rationale_680",
+      "target": "backend_tests_test_status_sync_test_a_guarded_run_changes_no_admin_flag",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L699",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_rationale_699",
+      "target": "backend_tests_test_status_sync_test_a_failed_cut_off_rolls_the_demotion_back_for_the_next_run",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/test_status_sync.py",
+      "source_location": "L725",
+      "weight": 1.0,
+      "source": "backend_tests_test_status_sync_rationale_725",
+      "target": "backend_tests_test_status_sync_test_the_guard_never_counts_an_admin_it_cannot_touch",
       "confidence_score": 1.0
     },
     {
@@ -169150,6 +169402,17 @@
       "weight": 1.0,
       "source": "frontend_e2e_27_user_access_e2e",
       "target": "frontend_e2e_support_stack_admin_state",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "frontend/e2e/27-user-access.e2e.ts",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "frontend_e2e_27_user_access_e2e",
+      "target": "frontend_e2e_support_stack_stackpython",
       "confidence_score": 1.0
     },
     {
@@ -212266,5 +212529,5 @@
       "source_file": "docker-compose.yml"
     }
   ],
-  "built_at_commit": "16540ff0accf80d831e11f25f421ddbbdbe42d29"
+  "built_at_commit": "0a57e03fd12212d6e2ff22feee3f0dcd1927ca43"
 }
