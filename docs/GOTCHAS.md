@@ -8645,6 +8645,11 @@ independently-found production bug from the same conversation)
   upstream, or a single wrong answer), and with no row cut them off with no admin left to list them.
   Their own next sign-in applies the upstream's answer instead, as before v74. A suspended account is
   never granted admin either: the login never could be (vb2007.hu refuses it before consent).
+  *(Live review round 3: the first cut counted admins down in row order, which has no ORDER BY, so
+  with one admin deleted and another answered "no superuser" it could keep the deleted one and
+  demote the live one. The admin kept is now chosen before any write: one still there upstream
+  first, then by id. The dev override is an admin the sync never demotes, so in dev it is the one
+  that stays and nobody else is protected. The warning is logged at most once an hour.)*
 - **A gone account's watches pause** (owner, review round 4; a migration the plan had ruled out:
   `users.upstream_unavailable_at`, additive). Its existing jobs keep running, but a watched playlist's
   re-expansion would keep queueing downloads for an account that no longer exists. Beat's watched-job
