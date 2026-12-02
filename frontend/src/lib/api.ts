@@ -253,7 +253,7 @@ export interface JobStatusEvent {
  * allowlist): the session is already gone, and the stream ends right after it. */
 export interface SessionRevokedEvent {
 	type: 'session.revoked';
-	/** v74: vb2007.hu suspended or deleted the account (the status sync), not an allowlist removal. */
+	/** v74: vb2007.hu suspended the account (the status sync), not an allowlist removal. */
 	reason?: 'account_suspended';
 }
 
@@ -573,9 +573,9 @@ export function sessionEnded(): void {
 }
 
 // v69: why the session ended, when this tab knows more than a 401 says: the stream's
-// `session.revoked` (the address was taken off the allowlist; v74: or vb2007.hu suspended or
-// deleted the account). Read once by the layout's session-ended path, which says so on `/login`
-// and tells the other tabs.
+// `session.revoked` (the address was taken off the allowlist; v74: or, with its `reason`,
+// vb2007.hu suspended the account). Read once by the layout's session-ended path, which says so
+// on `/login` and tells the other tabs.
 export type EndReason = 'access_removed' | 'account_suspended';
 let endReason: EndReason | null = null;
 

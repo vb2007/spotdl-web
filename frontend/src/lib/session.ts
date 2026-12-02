@@ -14,7 +14,7 @@
 
 /** v69: a sign-out's `reason` -- `access_removed`: the admin took the address off the
  * allowlist, so every tab's `/login` says that instead of "your session ended". v74:
- * `account_suspended`, vb2007.hu suspended or deleted the account. */
+ * `account_suspended`, vb2007.hu suspended the account. */
 export type SessionMessage =
 	| { type: 'login'; email: string }
 	| { type: 'logout'; reason?: 'access_removed' | 'account_suspended' };

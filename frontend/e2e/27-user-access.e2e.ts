@@ -218,6 +218,16 @@ test('a suspended account is sent to /login live, saying so, and its other tab f
 		await expect(
 			other.getByRole('status').filter({ hasText: t(m.login_error_suspended) })
 		).toBeVisible();
+		// Unlike a removal, the address stays on the allowlist: unsuspended, they just sign in.
+		const admin = await adminApi(baseURL!);
+		try {
+			const { items } = (await (await admin.get('/api/admin/allowlist')).json()) as {
+				items: { email: string }[];
+			};
+			expect(items.map((row) => row.email)).toContain(userIdentity().email.trim().toLowerCase());
+		} finally {
+			await admin.dispose();
+		}
 	} finally {
 		await context.close();
 		await restoreUser(browser, baseURL!);

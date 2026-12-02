@@ -101,7 +101,7 @@
 	// v65: a share open when the session ends comes back to itself after the next sign-in, as a
 	// share opened signed out does (`+layout.ts`). Its query from `location` (v54).
 	// v69: `access_removed` -- the admin took this address off the allowlist; /login says so.
-	// v74: `account_suspended` -- vb2007.hu suspended or deleted the account; /login says that.
+	// v74: `account_suspended` -- vb2007.hu suspended the account; /login says that.
 	async function toLoginAfterEnd(reason?: api.EndReason): Promise<void> {
 		const state =
 			reason === 'access_removed'
