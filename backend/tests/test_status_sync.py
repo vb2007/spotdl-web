@@ -846,3 +846,47 @@ def test_an_unrecorded_streak_alert_is_tried_again(db_session, monkeypatch, sync
         beat_task.sync_upstream_status()
         clock[0] += 300
     assert len(tries) == 2
+
+
+@pytest.mark.parametrize("live_first", [True, False])
+def test_the_admin_kept_never_depends_on_row_order(db_session, monkeypatch, sync, live_first):
+    """Live review round 3: with one admin deleted and the other answered no superuser, the one kept
+    is the one still there upstream, whatever order the rows come in."""
+    deleted = _user(db_session, "y1@example.com", is_admin=True)
+    live = _user(db_session, "y2@example.com", is_admin=True, listed=False)
+    plain = [_user(db_session, f"p{n}@example.com") for n in range(3)]
+    for user in (deleted, live, *plain):
+        create_session(db_session, user.id)
+    db_session.commit()
+    statuses = {
+        "y1@example.com": upstream_auth.Missing(),
+        "y2@example.com": upstream_auth.AccountStatus(username=None, is_superuser=False, suspended=False),
+        **{u.email: upstream_auth.AccountStatus(username=None, is_superuser=False, suspended=False) for u in plain},
+    }
+    rows = [(u.id, u.email, u.username, u.is_admin) for u in (live, deleted, *plain)]
+    if not live_first:
+        rows = [rows[1], rows[0], *rows[2:]]
+    counts, errors = beat_task._apply_statuses(db_session, rows, statuses)
+    assert errors == 0 and counts["admin_lost"] == 1
+    db_session.refresh(deleted)
+    db_session.refresh(live)
+    assert (live.is_admin, deleted.is_admin) == (True, False)
+    assert _sessions(db_session, live) == 1 and _sessions(db_session, deleted) == 0
+
+
+def test_the_dev_override_is_an_admin_that_stays(db_session, monkeypatch, sync, caplog):
+    """The dev ADMIN_EMAIL override is never demoted, so another admin the upstream calls no
+    superuser is demoted, and no "last admin" line is logged for the override."""
+    monkeypatch.setattr(get_settings(), "admin_email", "dev@example.com")
+    _user(db_session, "dev@example.com", is_admin=True)
+    other = _user(db_session, "a@example.com", is_admin=True)
+    _user(db_session, "b@example.com")
+    _user(db_session, "c@example.com")
+    db_session.commit()
+    _upstream(monkeypatch, {"dev@example.com": {}, "a@example.com": {"isSuperuser": False},
+                            "b@example.com": {}, "c@example.com": {}})
+    with caplog.at_level(logging.WARNING, logger="app.tasks.beat"):
+        assert beat_task.sync_upstream_status()["admin_lost"] == 1
+    db_session.refresh(other)
+    assert other.is_admin is False
+    assert not any("last admin" in r.message for r in caplog.records)

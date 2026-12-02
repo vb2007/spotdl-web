@@ -375,6 +375,7 @@ SYNC_LAST_FAILURE_KEY = "spotdl:upstream-sync:last-failure"
 SYNC_LOGGED_KEY = "spotdl:upstream-sync:logged"
 SYNC_ALERTED_KEY = "spotdl:upstream-sync:alerted"
 SYNC_GUARD_LOGGED_KEY = "spotdl:upstream-sync:guard-logged"
+SYNC_LAST_ADMIN_LOGGED_KEY = "spotdl:upstream-sync:last-admin-logged"
 SYNC_ALERT_AFTER = timedelta(hours=1)
 # A failure this many intervals after the last one starts a new streak (the sync was off, or no
 # user was there to ask): its age is never an earlier streak's.
@@ -509,16 +510,14 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     guarded = len(affected) > 1 and 2 * len(affected) > len(active)
     if guarded:
         _mass_cut_off_held(len(affected), len(active))
-    # Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
-    # applies the upstream's answer, as v72's login does. Counted down as this run demotes.
-    run = {"admins": len({user_id for user_id, _, _, is_admin in users if is_admin})}
+    protected = None if guarded else _last_admin_kept(users, statuses, dev_admin, gone)
     errors = 0
     for user_id, email, username, is_admin in users:
         status = statuses.get(email)
         if status is None:
             continue
         try:
-            _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, run)
+            _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, protected)
         except Exception as exc:
             # One user's failure never stops the others'. By type only: a database error's text
             # carries its statement's parameters (addresses).
@@ -528,7 +527,36 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     return counts, errors
 
 
-def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, run) -> None:
+def _last_admin_kept(users, statuses, dev_admin, gone):
+    """Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
+    applies the upstream's answer, as v72's login does. When this answer would leave no admin, the
+    one kept is decided here, before any write, never by row order (live review round 3): an admin
+    still there upstream before a deleted or suspended one, then by id. None: someone stays admin."""
+    admins = [(user_id, email) for user_id, email, _, is_admin in users if is_admin]
+
+    def keeps(email) -> bool:
+        status = statuses.get(email)
+        if email == dev_admin or status is None:
+            return True
+        return not isinstance(status, upstream_auth.Missing) and status.is_superuser is not False
+
+    if not admins or any(keeps(email) for _, email in admins):
+        return None
+    user_id = min(admins, key=lambda admin: (admin[0] in gone, str(admin[0])))[0]
+    try:
+        log = alerts._redis().set(SYNC_LAST_ADMIN_LOGGED_KEY, "1", nx=True, ex=3600)
+    except redis.RedisError:
+        log = True
+    if log:
+        logger.warning(
+            "sync_upstream_status: the upstream calls no admin its superuser; user %s stays admin "
+            "(the last admin), left to their next sign-in",
+            user_id,
+        )
+    return user_id
+
+
+def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, protected) -> None:
     missing = isinstance(status, upstream_auth.Missing)
     unavailable = missing or status.suspended
     end = unavailable and user_id in reachable and not guarded
@@ -564,12 +592,7 @@ def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin
     # no-row admin in a guarded run).
     superuser = None if guarded else (False if missing else status.is_superuser)
     demoted_unlisted = False
-    if superuser is False and is_admin and run["admins"] <= 1:
-        logger.warning(
-            "sync_upstream_status: user %s is the last admin; the upstream says they're no superuser, "
-            "left to their next sign-in",
-            user_id,
-        )
+    if user_id == protected:
         superuser = None
     if superuser is not None and superuser != is_admin and email != dev_admin:
         # Never granted to a suspended account (the login never could be: vb2007.hu refuses it),
@@ -594,8 +617,6 @@ def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin
                 counts["cut_off"] += 1
             else:
                 db.commit()
-            if changed is not None and not superuser:
-                run["admins"] -= 1
             if changed is not None and superuser:
                 counts["admin_gained"] += 1
                 logger.info("sync_upstream_status: user %s is the upstream's superuser: now admin", user_id)
