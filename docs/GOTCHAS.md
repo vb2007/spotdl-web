@@ -8609,7 +8609,10 @@ independently-found production bug from the same conversation)
   every `users` row, so idle and removed rows diluted it, and an admin with no session wasn't counted:
   "everyone deleted" with one keyed user slipped under it, revoked the key, and demoted and cut off a
   no-row admin, who then couldn't sign in to fix it. It now weighs the users it could hurt (access to
-  end, or admin) against everyone with access or admin.)*
+  end, or admin) against everyone with access or admin.)* *(Same day, live review round 2: "access"
+  counted every `sessions` row, and nothing purges an idle one (`get_valid_session` deletes it only
+  when it's presented), so a long-gone user's 40-day-old row diluted the guard into a cut-off. Only
+  a session seen within `SESSION_IDLE_TIMEOUT` counts now.)*
 - **A suspended account's tabs say "suspended"** (owner, review round 1): the sync publishes the
   `account_unavailable` control kind, the stream sends `session.revoked` with
   `reason: "account_suspended"`, and `/login` shows the callback's existing `login_error_suspended`

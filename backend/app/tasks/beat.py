@@ -22,6 +22,7 @@ from app.models import (
 )
 from app.services import alerts, allowlist, archive, attempts, events, job_status, retry, upstream_auth, watch
 from app.services.serializers import track_song_meta
+from app.services.sessions import SESSION_IDLE_TIMEOUT
 from app.tasks.celery_app import celery_app
 from app.tasks.download import download_track
 # A module, not the task: celery_app imports this module while tasks.expand is still loading.
@@ -468,10 +469,15 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     only to an address on the allowlist (the login never reads an off-list identity's `isSuperuser`)."""
     counts = {"cut_off": 0, "renamed": 0, "admin_gained": 0, "admin_lost": 0}
     dev_admin = allowlist.admin_address()
-    # Who has anything to end, in one read: a suspended user's later runs find nothing to do.
+    # Who has anything to end, in one read: a suspended user's later runs find nothing to do. A
+    # session past the idle timeout is no access (nothing purges those rows, so counting them would
+    # dilute the guard below: live review round 2); `get_valid_session` deletes it when it's shown.
+    idle_since = datetime.now(timezone.utc) - SESSION_IDLE_TIMEOUT
     reachable = set(
         db.execute(
-            select(UserSession.user_id).union(select(ApiKey.user_id).where(ApiKey.revoked_at.is_(None)))
+            select(UserSession.user_id)
+            .where(UserSession.last_seen_at > idle_since)
+            .union(select(ApiKey.user_id).where(ApiKey.revoked_at.is_(None)))
         ).scalars()
     )
     db.commit()

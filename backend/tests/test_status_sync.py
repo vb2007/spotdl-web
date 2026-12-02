@@ -653,3 +653,24 @@ def test_an_account_unavailable_message_ends_the_stream_with_its_reason(monkeypa
     assert sent == [stream_router.ACCOUNT_UNAVAILABLE]
     assert json.loads(sent[0].removeprefix("data: ")) == {"type": "session.revoked", "reason": "account_suspended"}
 
+
+def test_an_expired_session_is_no_access_to_the_guard(db_session, monkeypatch, sync):
+    """Live review round 2: nothing purges idle sessions, so a row past SESSION_IDLE_TIMEOUT
+    counted as access and diluted the guard (3 of 6 cut off where 3 of 5 should have held)."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.services.sessions import SESSION_IDLE_TIMEOUT
+
+    gone = [_user(db_session, f"g{n}@example.com") for n in range(3)]
+    for user in gone:
+        create_session(db_session, user.id)
+    real = [_user(db_session, f"r{n}@example.com") for n in range(3)]
+    create_session(db_session, real[0].id)
+    create_session(db_session, real[1].id)
+    stale = create_session(db_session, real[2].id)
+    stale.last_seen_at = datetime.now(timezone.utc) - SESSION_IDLE_TIMEOUT - timedelta(days=1)
+    db_session.commit()
+    _upstream(monkeypatch, {f"r{n}@example.com": {} for n in range(3)})
+    assert beat_task.sync_upstream_status()["cut_off"] == 0
+    assert all(_sessions(db_session, user) == 1 for user in gone)
+
