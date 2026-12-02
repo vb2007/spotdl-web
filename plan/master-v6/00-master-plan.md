@@ -371,7 +371,8 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   beside it), production's `spotdl` in the same step. Config only, no upstream issue.
 - **A suspension or deletion holds no job.** v69's `cut_off` holds unstarted jobs, and only
   `allowlist.add` (which `409`s while the row exists) clears a hold, so a held job would never resume
-  after an unsuspend. `cut_off` gains `hold_jobs=False` for the sync (a few lines in
+  after an unsuspend. `cut_off` gains `hold_jobs=False` (and, review round 1, the `control` its
+  streams are told) for the sync (a few lines in
   `services/allowlist.py`, outside Files owned). The demoted-admin-without-a-row path keeps the hold,
   as v72's login does.
 - **The sync is off under `SPOTDL_ENV=dev` unless set** (`UPSTREAM_STATUS_SYNC_SECONDS`, 300 s in

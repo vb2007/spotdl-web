@@ -8584,8 +8584,10 @@ independently-found production bug from the same conversation)
   still cut off with the hold, as v72's login does, and `add` resumes it.
 - **The failing streak lives in Redis**, not in the process: worker-meta's children are recycled
   every 50 tasks (`worker_max_tasks_per_child`), so a module-level `RedisOutageLog` would neither
-  throttle the log nor ever see an hour. Three keys under `spotdl:upstream-sync:` (since, logged
-  with a 10 min TTL, alerted); one alert per streak, fingerprinted by its start.
+  throttle the log nor ever see an hour. Five keys under `spotdl:upstream-sync:` (`failing-since`,
+  `last-failure`, `logged` with a 10 min TTL, `alerted`, and the guard's `guard-logged`); one alert
+  per streak, fingerprinted by its start. *(2026-12-02, review round 2: "three keys" when first
+  written; the streak gap and the guard added two.)*
 - **vb2007.hu's own login refuses a suspended account** before consent, so a suspended identity
   never reaches spotdl's callback (the `account_unavailable` path is only for a code issued before
   the suspension).
@@ -8601,13 +8603,29 @@ independently-found production bug from the same conversation)
 - **The mass cut-off guard** (owner, review round 1): an answer that would end the access of more
   than half the users, and more than one, at once (an upstream restored from an old backup answers a
   well-formed `exists: false`) ends nobody's and demotes no deleted admin; renames and superuser
-  changes still apply. One throttled log line and an hourly `upstream_sync` alert while it lasts.
-  Revoked `sdw_` keys can't be restored, hence the guard.
+  changes still apply. One throttled log line, and an `upstream_sync` alert again each time the alert
+  cooldown (`alert_cooldown_minutes`, default 60) has passed. Revoked `sdw_` keys can't be restored,
+  hence the guard. *(2026-12-02, review round 2: it first weighed users with access to end against
+  every `users` row, so idle and removed rows diluted it, and an admin with no session wasn't counted:
+  "everyone deleted" with one keyed user slipped under it, revoked the key, and demoted and cut off a
+  no-row admin, who then couldn't sign in to fix it. It now weighs the users it could hurt (access to
+  end, or admin) against everyone with access or admin.)*
 - **A suspended account's tabs say "suspended"** (owner, review round 1): the sync publishes the
   `account_unavailable` control kind, the stream sends `session.revoked` with
   `reason: "account_suspended"`, and `/login` shows the callback's existing `login_error_suspended`
-  sentence (no new string). Other tabs learn it from the stream tab's broadcast; one with no stream
-  open falls back to "your session ended" (the session is gone, and the address is still listed).
+  sentence (no new string). Other tabs learn it from the stream tab's broadcast. Page state only: a
+  reload, or a tab with no stream open, says "your session ended" (the session is gone, and the
+  address is still listed). *(2026-12-02, review round 2: a deletion, or an address changed upstream,
+  sends plain `revoked` instead, "your access was removed, ask the admin", which is what it is: the
+  admin can list the new address. The callback still says "suspended" for both, as v73 shipped it.)*
+- **Two windows accepted, not locked** (review round 2). A verdict is read, then acted on a moment
+  later: an account unsuspended and signed in again inside that second loses the new session (it
+  signs in again; the next run leaves it). And demoting a no-row admin re-reads the allowlist without
+  a lock before cutting them off, as v72's login does: an admin `add` of that address committing in
+  between leaves their jobs held under a listed address (remove and add the address to lift it).
+- **One user's error never stops the run** (review round 2): each user's changes are applied in their
+  own try, logged by user id and error type only, and a run with any error counts as a failure for
+  the streak (and its alert), never as a success.
 - **The streak expires by gap, not TTL.** A failure more than three intervals after the last one
   starts a new streak, so a sync switched off for days doesn't alert "over an hour" on its first
   failed tick back (review round 1).
