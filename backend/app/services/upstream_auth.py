@@ -20,6 +20,7 @@ import json
 import logging
 import secrets
 from dataclasses import dataclass, field
+from datetime import datetime
 from urllib.parse import urlencode
 
 import httpx
@@ -336,6 +337,17 @@ class StatusUnavailable(Exception):
     is a fixed reason, never the response's."""
 
 
+def _is_date_time(value: object) -> bool:
+    """A suspension is a date (OpenAPI `date-time`): "false" or "0" would cut someone off."""
+    if not isinstance(value, str) or "T" not in value:
+        return False
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
 def _statuses(sent: list[str], body: dict) -> dict[str, AccountStatus | Missing]:
     """One entry per address sent, in order (API-3 documents it so): anything else, an entry that
     isn't for its address included, is no answer. Only an explicit `exists: false` is Missing."""
@@ -350,7 +362,7 @@ def _statuses(sent: list[str], body: dict) -> dict[str, AccountStatus | Missing]
             result[email] = Missing()
             continue
         suspended_at = entry.get("suspendedAt", "")
-        if suspended_at is not None and not (isinstance(suspended_at, str) and suspended_at):
+        if suspended_at is not None and not _is_date_time(suspended_at):
             raise StatusUnavailable("malformed answer")
         username = entry.get("username")
         is_superuser = entry.get("isSuperuser")
@@ -380,8 +392,9 @@ async def account_status(emails: list[str]) -> dict[str, AccountStatus | Missing
                     json={"emails": batch},
                     auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()),
                 )
-            except httpx.HTTPError as exc:
-                # By type only: an httpx error's text can carry the request.
+            except Exception as exc:
+                # Any failure to ask (a timeout, a bad UPSTREAM_AUTH_BASE_URL) is no verdict. By type
+                # only: an httpx error's text can carry the request.
                 raise StatusUnavailable(f"unreachable ({type(exc).__name__})") from None
             if response.status_code != 200:
                 raise StatusUnavailable(_STATUS_REASONS.get(response.status_code, f"answered {response.status_code}"))

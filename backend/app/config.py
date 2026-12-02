@@ -247,6 +247,9 @@ class Settings(BaseSettings):
         if self.upstream_status_sync_seconds is None:
             dev = (self.spotdl_env or "").strip().lower() == DEV_ENV_MARKER
             self.upstream_status_sync_seconds = 0 if dev else 300
+        if 0 < self.upstream_status_sync_seconds < 60:
+            # The upstream allows a client 120 status requests a minute, all its runs' batches included.
+            raise ValueError("UPSTREAM_STATUS_SYNC_SECONDS must be 0 (off) or at least 60")
         return self
 
     @model_validator(mode="after")
