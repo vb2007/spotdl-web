@@ -296,6 +296,10 @@ KEY_INVENTORY = {
     ('services/api_keys.py', 'normalize_label', '_collapse_spaces'),
     ('services/api_keys.py', 'normalize_label', '_ignorable'),
     ('services/api_keys.py', 'revoke_key', 'ApiKey'),
+    # v74: the status sync reads which users still have an unrevoked key (`revoked_at IS NULL`),
+    # to revoke them through allowlist.cut_off; it reads no key and authenticates nothing.
+    ('tasks/beat.py', '<module>', 'ApiKey'),
+    ('tasks/beat.py', '_apply_statuses', 'ApiKey'),
 }
 
 
