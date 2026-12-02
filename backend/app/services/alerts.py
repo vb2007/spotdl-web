@@ -12,6 +12,8 @@ Categories (plan/master-v4/v36-alerting.md, plus v59's worker_down):
 - `worker_down` (v59): due tracks wait, the breaker is closed, and worker-dl has started
   nothing for longer than the threshold.
 - `library`: a library sweep finished or crashed (tasks/library.py).
+- `upstream_sync` (v74): beat's upstream account-status sync has had no verdict for over an
+  hour (tasks/beat.py), one alert per failing streak. No toggle (that would be a column).
 - `test`: the admin settings page's "send test alert" button.
 
 v59: delivery is durable. Raising an alert inserts a row into the `alert_outbox` table
@@ -74,6 +76,7 @@ CATEGORY_SPIKE = "spike"
 CATEGORY_BEAT_STALE = "beat_stale"
 CATEGORY_WORKER_DOWN = "worker_down"
 CATEGORY_LIBRARY = "library"
+CATEGORY_UPSTREAM_SYNC = "upstream_sync"
 CATEGORY_TEST = "test"
 
 # Category -> its app_settings on/off column. `test` has none: the button always sends.
