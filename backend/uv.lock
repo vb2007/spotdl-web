@@ -1125,7 +1125,7 @@ wheels = [
 
 [[package]]
 name = "spotdl-web-backend"
-version = "6.74.0"
+version = "6.75.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
