@@ -224,6 +224,7 @@ KEY_INVENTORY = {
     ('services/upstream_auth.py', '<module>', 'KNOWN_GOOD_PREFIX'),
     ('services/upstream_auth.py', '<module>', 'KNOWN_GOOD_SECONDS'),
     ('services/upstream_auth.py', '_ask', 'IntrospectUnavailable'),
+    ('services/upstream_auth.py', 'introspect', 'IntrospectUnavailable'),
     ('services/upstream_auth.py', 'introspect', 'KNOWN_GOOD_PREFIX'),
     ('services/upstream_auth.py', 'introspect', 'KNOWN_GOOD_SECONDS'),
     ('services/upstream_auth.py', 'introspect', '_ask'),

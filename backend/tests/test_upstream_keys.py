@@ -393,3 +393,21 @@ def test_an_unknown_or_malformed_credential_is_401(client, upstream_keys, header
     response = client.get("/api/auth/me", headers={"Authorization": header})
     assert response.status_code == 401
     assert upstream_keys.calls == []
+
+
+def test_an_upstream_429_stays_counted(authenticated_client, client, upstream_keys, monkeypatch, fake_redis):
+    """Review round 4: the upstream saying "slow down" (its inactive budget spent) isn't refunded,
+    or nothing would stop spotdl asking again and again."""
+    from app.config import get_settings
+    from app.services import rate_limit
+
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
+    upstream_keys.offline = 429
+    here = {"CF-Connecting-IP": "203.0.113.11"}
+    client.cookies.clear()
+    answers = [
+        client.get("/api/auth/me", headers={**bearer(upstream_keys.mint("a@example.com")), **here})
+        for _ in range(rate_limit.ADDRESS_LIMIT_FACTOR + 1)
+    ]
+    codes = [(r.status_code, r.json().get("code")) for r in answers]
+    assert codes == [(503, "upstream_unavailable")] * rate_limit.ADDRESS_LIMIT_FACTOR + [(429, "key_checks_limited")], codes

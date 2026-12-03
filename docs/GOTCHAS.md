@@ -8724,8 +8724,12 @@ independently-found production bug from the same conversation)
   - At most 16 checks wait on the upstream per process (`_IN_FLIGHT`); one more answers `503` at
     once. Without it, one address's 50 checks against a stalled upstream filled the 40-worker
     threadpool and the cookie `me` took ~3 s (live round 3).
+  - An upstream `429` (its budget spent) stays counted (review round 4): refunded like other
+    no-verdicts, nothing would stop spotdl asking again and again.
   - Still open: senders spread over many addresses can spend the client's budget (the upstream's
-    design).
+    design); a refund landing after its window ended can take back a count of the next window (at
+    most the in-flight cap per turnover, and only by checks that ended active or without a verdict);
+    a check timed out at 3 s is refunded though the upstream may still count it.
 - **The check is synchronous.** `require_session_or_api_key` is a sync dependency (threadpool), so
   `introspect` uses `httpx.post`, and commits the cookie lookup's transaction before the network
   call (v31's idle-in-transaction rule). conftest's `_upstream_offline` patched only

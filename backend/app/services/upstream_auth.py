@@ -442,7 +442,12 @@ class KeyOwner:
 
 class IntrospectUnavailable(Exception):
     """No verdict on a key: unreachable, refused, rate-limited, or not the documented answer. Its
-    text is a fixed reason, never the response's (nor the key)."""
+    text is a fixed reason, never the response's (nor the key). `throttled`: the upstream answered
+    `429`, so the check stays counted against its address (review round 4)."""
+
+    def __init__(self, reason: str, *, throttled: bool = False) -> None:
+        super().__init__(reason)
+        self.throttled = throttled
 
 
 def key_scope() -> str:
@@ -500,7 +505,10 @@ def _ask(token: str) -> dict:
     finally:
         _IN_FLIGHT.release()
     if response.status_code != 200:
-        raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f"answered {response.status_code}"))
+        raise IntrospectUnavailable(
+            _INTROSPECT_REASONS.get(response.status_code, f"answered {response.status_code}"),
+            throttled=response.status_code == 429,
+        )
     return _body(response)
 
 
@@ -542,6 +550,11 @@ def introspect(token: str, *, spend=None, refund=None) -> KeyOwner | None:
             body = _ask(token)
             entry = _key_entry(body)
             inactive = not entry
+        except IntrospectUnavailable as exc:
+            # The upstream asking spotdl to slow down is kept like an inactive check (review round
+            # 4): refunded, it would leave nothing to stop more checks once the budget is spent.
+            inactive = exc.throttled
+            raise
         finally:
             if spent and not inactive and refund is not None:
                 refund()

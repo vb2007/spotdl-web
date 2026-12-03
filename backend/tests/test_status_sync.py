@@ -628,7 +628,7 @@ def test_the_guard_counts_the_users_it_could_hurt(db_session, monkeypatch, sync)
     """Review round 2: an admin with no session (allowed only as the admin) and one keyed user, both
     answered "no account", beside idle rows that dilute nothing. Round 2 guarded it; since round 5
     the sole admin is the one kept (never counted, never demoted), so only the keyed user is
-    affected, under the owner's "more than one": their key goes, the admin keeps admin. v75: keys
+    affected, under the owner's "more than one": their access goes, the admin keeps admin. v75: keys
     are vb2007.hu's and count for nothing here (owner), so the "keyed" user has a session."""
     admin = _user(db_session, "boss@example.com", is_admin=True, listed=False)
     keyed = _user(db_session, "a@example.com")

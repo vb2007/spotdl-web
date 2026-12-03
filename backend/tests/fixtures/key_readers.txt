@@ -83,6 +83,9 @@ def introspect(token: str, *, spend=None, refund=None) -> KeyOwner | None:
             body = _ask(token)
             entry = _key_entry(body)
             inactive = not entry
+        except IntrospectUnavailable as exc:
+            inactive = exc.throttled
+            raise
         finally:
             if spent and (not inactive) and (refund is not None):
                 refund()
@@ -136,7 +139,7 @@ def _ask(token: str) -> dict:
     finally:
         _IN_FLIGHT.release()
     if response.status_code != 200:
-        raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f'answered {response.status_code}'))
+        raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f'answered {response.status_code}'), throttled=response.status_code == 429)
     return _body(response)
 
 # services/rate_limit.py:spend_key_check

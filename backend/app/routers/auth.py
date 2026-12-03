@@ -186,7 +186,7 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
     # expired session's delete) is committed here, whatever the key's answer.
     db.commit()
     # Review rounds 1-2: the checks that ask the upstream are limited per address (spent before
-    # the call, refunded on an active verdict), so made-up keys can't spend the upstream's
+    # the call, refunded unless it ended inactive), so made-up keys can't spend the upstream's
     # per-client budget of inactive checks; a cached verdict never counts.
     address = rate_limit.client_address(request)
     try:
@@ -317,7 +317,7 @@ async def _complete_login(db: Session, response: Response, email: str, identity:
     if not user.is_admin and not allowlist.is_allowed(db, email):
         # v72: allowed above only as the admin, and the upstream just said it no longer is (an
         # admin with no row): the demotion is kept, they're cut off as a removal would (their
-        # other sessions, keys and unstarted jobs), and the login is refused like an off-list one.
+        # other sessions and unstarted jobs; v75: no key to revoke), and the login is refused like an off-list one.
         await run_in_threadpool(allowlist.cut_off, db, user.id)
         raise _not_allowed()
     session = create_session(db, user.id)
