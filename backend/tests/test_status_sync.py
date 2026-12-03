@@ -954,7 +954,7 @@ def test_a_guarded_answer_resumes_no_watch(db_session, monkeypatch, sync):
 
 def test_the_kept_last_admin_keeps_their_access(db_session, monkeypatch, sync):
     """Owner: the sole admin answered "no account" (their vb2007.hu address changed, say) keeps
-    admin and their session and key, so they can still list the new address; others are handled."""
+    admin and their session, so they can still list the new address; others are handled."""
     boss = _user(db_session, "boss@example.com", is_admin=True)
     create_session(db_session, boss.id)
     gone = _user(db_session, "gone@example.com")

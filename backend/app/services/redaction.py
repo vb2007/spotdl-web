@@ -24,7 +24,8 @@ _EMBEDDED_CREDENTIALED_URL_RE = re.compile(
     r"(https?://)[^\s:@/]+:[^\s:@/]+@([\w.-]+)(?::(\d{1,5}))?"
 )
 # v53: an API key (`sdw_<8-hex prefix>_<secret>`, v53 to v74, gone since v75). The prefix is kept,
-# since it's what /account shows to tell keys apart; the secret never survives.
+# as old extension builds may still send one (it tells keys apart in a log line); the secret never
+# survives.
 _API_KEY_RE = re.compile(r"(sdw_[0-9A-Za-z]{8})_[A-Za-z0-9_-]+")
 # v75: a vb2007.hu API key (`vbk_<43 characters>`, services/upstream_auth.py), whole: nothing of it
 # is shown anywhere in spotdl. The old `sdw_` pattern stays for old extension builds still sending

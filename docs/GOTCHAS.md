@@ -8729,7 +8729,8 @@ independently-found production bug from the same conversation)
   invisible to spotdl now).
 - **`test_key_boundary.py`'s pins moved.** KEY_NAMES lists the upstream check's own names
   (`introspect`, `key_id`, `_key_entry`, ...), KEY_INVENTORY where they're used, and KEY_READERS
-  pins `introspect`, `_key_entry`, `key_id` and `_key_user` beside the bearer parse. The old
+  pins `introspect`, `_ask`, `_key_entry`, `_cache_seconds`, `key_id` and `_key_user` beside the
+  bearer parse. The old
   "names the key service defines" pass went with the service.
 - **Slot quirks met.** `compose up -d <service>` re-runs `migrate`, which re-applies the head after
   a manual `alembic downgrade -1` (do the "before" screenshots without recreating anything). The
