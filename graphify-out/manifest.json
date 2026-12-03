@@ -45,7 +45,7 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/app/routers/health.py": {
-    "mtime": 1796292988.1511893,
+    "mtime": 1796296382.1580818,
     "ast_hash": "f2ad3c62c95c0c2580fc58238e1cb6b2",
     "semantic_hash": ""
   },
@@ -155,8 +155,8 @@
     "semantic_hash": ""
   },
   "docs/DEPLOYMENT.md": {
-    "mtime": 1796294290.0235124,
-    "ast_hash": "3b91d00f997d586a5238a7a01c288675",
+    "mtime": 1796296161.2543564,
+    "ast_hash": "962a80f7433efd5698979a8ca2cec048",
     "semantic_hash": ""
   },
   "docs/LOCAL_DEV.md": {
@@ -200,8 +200,8 @@
     "semantic_hash": "c56dbe8d4a14e59494c84de3f41ddfc6"
   },
   "backend/app/routers/auth.py": {
-    "mtime": 1796293747.7693014,
-    "ast_hash": "66189eb1042cb61c403e0cbc7ad3e6c4",
+    "mtime": 1796296283.2738543,
+    "ast_hash": "b0eb58393844bdcca210e20247b0bc7e",
     "semantic_hash": ""
   },
   "backend/app/services/sessions.py": {
@@ -210,8 +210,8 @@
     "semantic_hash": ""
   },
   "backend/app/services/upstream_auth.py": {
-    "mtime": 1796293747.7703013,
-    "ast_hash": "50e1fd991c8b9d9597a3421f0cdd29cb",
+    "mtime": 1796296161.2536945,
+    "ast_hash": "4090f88d4d1edf6d2103cae259e3e1ad",
     "semantic_hash": ""
   },
   "backend/tests/conftest.py": {
@@ -220,8 +220,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_auth.py": {
-    "mtime": 1796292988.1651897,
-    "ast_hash": "0f4902211f9cbb1d801b95b5999a95ec",
+    "mtime": 1796294484.2994611,
+    "ast_hash": "e42a603fae338e21467a6581912fe3c8",
     "semantic_hash": ""
   },
   "backend/app/routers/jobs.py": {
@@ -300,8 +300,8 @@
     "semantic_hash": ""
   },
   "backend/app/tasks/beat.py": {
-    "mtime": 1796293747.7703013,
-    "ast_hash": "a1d0436c9f8bea5098a89f979a489459",
+    "mtime": 1796296161.2540011,
+    "ast_hash": "54f2f8b23a45cd33888f8bc1d16a557e",
     "semantic_hash": ""
   },
   "backend/tests/test_beat_task.py": {
@@ -625,8 +625,8 @@
     "semantic_hash": ""
   },
   "docs/GOTCHAS.md": {
-    "mtime": 1796294265.0634499,
-    "ast_hash": "d76bbb53eb56b68c1b432a5c1599ac0b",
+    "mtime": 1796296361.2934585,
+    "ast_hash": "1548a9f13bfe4b4eea911710d50a1b15",
     "semantic_hash": ""
   },
   "plan/master-v2/v14-audit-report.md": {
@@ -1770,8 +1770,8 @@
     "semantic_hash": ""
   },
   "backend/app/services/rate_limit.py": {
-    "mtime": 1796292988.1571894,
-    "ast_hash": "d6a262b960a64edf7a032e37762b953a",
+    "mtime": 1796296161.2534902,
+    "ast_hash": "cda6df43459417467d32f7e43f0b2152",
     "semantic_hash": ""
   },
   "backend/app/services/spotify_urls.py": {
@@ -1925,8 +1925,8 @@
     "semantic_hash": ""
   },
   "extension/options/options.js": {
-    "mtime": 1796293410.5566711,
-    "ast_hash": "4e0227ef86867db24785d2b9658f78ab",
+    "mtime": 1796296161.2545197,
+    "ast_hash": "d76b8be1d09dae50b22dd00644f3d6c1",
     "semantic_hash": ""
   },
   "extension/package.json": {
@@ -1945,8 +1945,8 @@
     "semantic_hash": ""
   },
   "extension/shared/i18n.js": {
-    "mtime": 1796293410.556787,
-    "ast_hash": "29b4d09be544b0c8bb9a711163c29bce",
+    "mtime": 1796296161.254487,
+    "ast_hash": "98c49fe8007f4c2b603f7652cd951cea",
     "semantic_hash": ""
   },
   "extension/test/background.test.js": {
@@ -2435,8 +2435,8 @@
     "semantic_hash": ""
   },
   "backend/tests/fixtures/key_readers.txt": {
-    "mtime": 1796293220.6877294,
-    "ast_hash": "d099ecba4b5c03b3384370c6ea6d7d95",
+    "mtime": 1796296290.8521638,
+    "ast_hash": "5914008839744d0a01c7417377efea82",
     "semantic_hash": ""
   },
   "backend/tests/fixtures/upstream_auth.json": {
@@ -2540,8 +2540,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_upstream_keys.py": {
-    "mtime": 1796293863.8677204,
-    "ast_hash": "44cd2177177a347eb1ded48320880245",
+    "mtime": 1796296290.8200607,
+    "ast_hash": "2657b536ba2c002446a82d5bb9a3b22b",
     "semantic_hash": ""
   },
   "frontend/project.inlang/cache/paraglide-js/18191587a8ceed05.json": {
