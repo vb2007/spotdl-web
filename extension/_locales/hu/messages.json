@@ -406,5 +406,8 @@
 	},
 	"optionsKeyName": {
 		"message": "spotdl-web Firefox-bővítmény"
+	},
+	"optionsKeyOld": {
+		"message": "A mentett kulcs egy régi spotdl-kulcs, amely már nem működik: hozz létre egy kulcsot a vb2007.hu-n, és mentsd el itt."
 	}
 }

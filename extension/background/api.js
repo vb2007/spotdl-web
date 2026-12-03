@@ -151,9 +151,12 @@ export async function me(deps, { origin: asked = null, key = null } = {}) {
 			user: { email: answer.body.email, username: answer.body.username ?? null },
 		};
 	}
+	const retryAfter = Number.parseInt(answer.headers.get('Retry-After') ?? '', 10);
 	return fail(typeof answer.body.code === 'string' ? answer.body.code : `http_${answer.status}`, {
 		origin,
 		status: answer.status,
+		// v75: a key check can be rate-limited too (refused keys per address).
+		...(answer.status === 429 ? { retryAfter: Number.isFinite(retryAfter) ? retryAfter : null } : {}),
 	});
 }
 

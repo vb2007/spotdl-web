@@ -73,5 +73,7 @@ export async function readSettings(storage, origin = null) {
 	const target = origin ?? normalizeOrigin(stored[KEYS.origin] ?? '') ?? DEFAULT_ORIGIN;
 	const key = typeof stored[KEYS.apiKey] === 'string' && stored[KEYS.apiKey] !== '' ? stored[KEYS.apiKey] : null;
 	const keyOrigin = normalizeOrigin(stored[KEYS.apiKeyOrigin] ?? '') ?? DEFAULT_ORIGIN;
-	return { origin: target, apiKey: key && keyOrigin === target ? key : null, storedKey: key, keyOrigin };
+	// v75: an old spotdl key (`sdw_`, before 1.1.0) no longer works anywhere: never sent.
+	const usable = key && keyOrigin === target && looksLikeApiKey(key) ? key.trim() : null;
+	return { origin: target, apiKey: usable, storedKey: key, keyOrigin, oldKey: Boolean(key) && !looksLikeApiKey(key) };
 }

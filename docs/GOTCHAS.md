@@ -305,7 +305,8 @@ needed" claim — rather than silently deleted.
 - A key's app scope is `<client id>:submit`: production's `spotdl:submit` never works on a dev stack
   (`spotdl-dev:submit`), and vb2007.hu's key form offers an app scope only through the deep link → *v75*
 - The key check caches inactive answers too, never a no-verdict one, and refuses a token not shaped
-  like a key before asking (the upstream's inactive budget is per client) → *v75*
+  like a key before asking; a check that asks is counted per address first and refunded when
+  active (the upstream's inactive budget is per client) → *v75*
 - The key check is a sync `httpx.post`: conftest's offline guard patches it, and tests fake the
   upstream with `extension_support.upstream_keys` → *v75*
 - A removal revokes no key any more (keys are vb2007.hu's): the allowlist is read on every key
@@ -8704,12 +8705,18 @@ independently-found production bug from the same conversation)
   allowlist is never cached: it's read on every key request, before any `users` row is made (an
   off-list key holder leaves none), and a key use touches no existing row (a key use is no login).
   A revoked key on the real upstream kept working for 60 s, then didn't (evidence in the PR).
-- **Made-up keys are limited per address** (review round 1). Each distinct well-formed `vbk_` key
-  is a cache miss the upstream answers inactive, and its budget of inactive checks is per client:
-  ~1000 random keys in 15 minutes would have made every real key answer `503` for everyone. A
-  refused key now counts against its client address (`rate_limit.hit_key_failure`, the sign-in
-  limit's numbers and IPv6 /64 bucketing), checked before the upstream is asked; a valid key is
-  never counted. The introspection timeout is 3 s, since a sync check holds a threadpool worker.
+- **Checks that ask the upstream are limited per address** (review rounds 1-2). Each distinct
+  well-formed `vbk_` key is a cache miss the upstream answers inactive, and its budget of inactive
+  checks is per client: ~1000 random keys in 15 minutes would make every uncached real key answer
+  `503` for everyone. `rate_limit.spend_key_check` counts a miss against its client address (the
+  sign-in limit's numbers, IPv6 by /64, the address hashed) *before* the upstream is asked, so a
+  burst can't pass uncounted and a no-verdict check counts too (a stalled upstream holds a
+  threadpool worker for up to the 3 s timeout per phase); `refund_key_check` takes an active verdict
+  back. A cached verdict and a token not shaped like a key never count: junk or an old `sdw_` build
+  never locks out a key already known good. Round 1's first cut (check before the cache, count after
+  the call) locked out cached valid keys and let a burst of 60 through a limit of 50. What stays
+  open: senders spread over many addresses can still spend the client's budget (the upstream's
+  design); the extension stops sending a stored `sdw_` key (1.1.0).
 - **The check is synchronous.** `require_session_or_api_key` is a sync dependency (threadpool), so
   `introspect` uses `httpx.post`, and commits the cookie lookup's transaction before the network
   call (v31's idle-in-transaction rule). conftest's `_upstream_offline` patched only

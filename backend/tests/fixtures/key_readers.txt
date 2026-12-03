@@ -23,9 +23,8 @@ def require_session_or_api_key(request: Request, db: Session=Depends(get_db)) ->
         raise _no_session(db, request, token)
     db.commit()
     address = rate_limit.client_address(request)
-    rate_limit.check_key_failures(address)
     try:
-        owner = upstream_auth.introspect(bearer)
+        owner = upstream_auth.introspect(bearer, spend=lambda: rate_limit.spend_key_check(address), refund=lambda: rate_limit.refund_key_check(address))
     except upstream_auth.IntrospectUnavailable as exc:
         logger.warning('api key check: no verdict from the upstream (%s)', exc)
         raise ApiError(503, 'upstream_unavailable', "vb2007.hu can't check the API key right now; try again later")
@@ -36,7 +35,6 @@ def require_session_or_api_key(request: Request, db: Session=Depends(get_db)) ->
             user = _key_user(db, email, owner.username)
     if user is None:
         db.rollback()
-        rate_limit.hit_key_failure(address)
         raise ApiError(401, 'api_key_invalid', 'Invalid or revoked API key')
     db.commit()
     return Principal(user, ApiKeyRef(upstream_auth.key_id(bearer)))
@@ -56,7 +54,7 @@ def _key_user(db: Session, email: str, username: str | None) -> User:
         return db.query(User).filter(User.email == email).one()
 
 # services/upstream_auth.py:introspect
-def introspect(token: str) -> KeyOwner | None:
+def introspect(token: str, *, spend=None, refund=None) -> KeyOwner | None:
     if not API_KEY_RE.fullmatch(token):
         return None
     cache_key = KEY_CACHE_PREFIX + key_id(token)
@@ -72,6 +70,8 @@ def introspect(token: str) -> KeyOwner | None:
         except ValueError:
             entry = None
     if not isinstance(entry, dict):
+        if spend is not None:
+            spend()
         settings = get_settings()
         try:
             response = httpx.post(f'{settings.upstream_auth_base_url}/oauth/introspect', json={'token': token}, auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()), timeout=_INTROSPECT_TIMEOUT)
@@ -79,9 +79,12 @@ def introspect(token: str) -> KeyOwner | None:
             raise IntrospectUnavailable(f'unreachable ({type(exc).__name__})') from None
         if response.status_code != 200:
             raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f'answered {response.status_code}'))
-        entry = _key_entry(_body(response))
+        body = _body(response)
+        entry = _key_entry(body)
+        if entry and refund is not None:
+            refund()
         try:
-            _redis().set(cache_key, json.dumps(entry), ex=KEY_CACHE_SECONDS)
+            _redis().set(cache_key, json.dumps(entry), ex=_cache_seconds(body if entry else {}))
         except redis.RedisError:
             logger.warning('api key check: answer not cached, Redis unavailable')
     if not entry or not isinstance(entry.get('email'), str):
@@ -103,4 +106,38 @@ def _key_entry(body: dict) -> dict:
 # services/upstream_auth.py:key_id
 def key_id(token: str) -> str:
     return _sha256(token)
+
+# services/upstream_auth.py:_cache_seconds
+def _cache_seconds(body: dict) -> int:
+    try:
+        expires = datetime.fromisoformat(str(body['expiresAt']).replace('Z', '+00:00'))
+        left = int((expires - datetime.now(timezone.utc)).total_seconds())
+    except (KeyError, TypeError, ValueError):
+        return KEY_CACHE_SECONDS
+    return max(1, min(KEY_CACHE_SECONDS, left))
+
+# services/rate_limit.py:spend_key_check
+def spend_key_check(address: str) -> None:
+    settings = get_settings()
+    limit = settings.login_rate_limit_failures
+    if limit <= 0:
+        return
+    bucket = _key_check_bucket(address)
+    try:
+        if _count(bucket, settings.login_rate_limit_window_seconds) <= limit * ADDRESS_LIMIT_FACTOR:
+            return
+        ttl = _redis().ttl(bucket)
+    except redis.RedisError:
+        logger.warning('rate_limit: key check not counted, Redis unavailable')
+        return
+    raise rate_limited(ttl if ttl > 0 else 1)
+
+# services/rate_limit.py:refund_key_check
+def refund_key_check(address: str) -> None:
+    if get_settings().login_rate_limit_failures <= 0:
+        return
+    try:
+        _redis().decr(_key_check_bucket(address))
+    except redis.RedisError:
+        logger.warning('rate_limit: key check not refunded, Redis unavailable')
 

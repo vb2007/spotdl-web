@@ -408,5 +408,9 @@
 	"optionsKeyName": {
 		"message": "spotdl-web Firefox extension",
 		"description": "The name vb2007.hu's key form is filled in with."
+	},
+	"optionsKeyOld": {
+		"message": "The saved key is an old spotdl key, which no longer works: create a key on vb2007.hu and save it here.",
+		"description": "An sdw_ key saved by an extension before 1.1.0; it's never sent."
 	}
 }

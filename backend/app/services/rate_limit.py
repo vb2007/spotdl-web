@@ -126,42 +126,45 @@ def hit_login(address: str) -> None:
     raise rate_limited(ttl if ttl > 0 else 1)
 
 
-def _key_failure_bucket(address: str) -> str:
-    return f"{KEY_PREFIX}key-failure:{_bucket_address(address)}"
+def _key_check_bucket(address: str) -> str:
+    digest = hashlib.sha256(_bucket_address(address).encode("utf-8", "surrogatepass")).hexdigest()
+    return f"{KEY_PREFIX}key-check:{digest}"
 
 
-def check_key_failures(address: str) -> None:
-    """v75: raises 429 `rate_limited` while the client address has had more refused API keys
-    (`hit_key_failure`) than the sign-in limit allows an address (LOGIN_RATE_LIMIT_FAILURES times
-    ADDRESS_LIMIT_FACTOR per LOGIN_RATE_LIMIT_WINDOW_SECONDS), before the key is checked: each
-    distinct made-up `vbk_` key would otherwise cost one of the upstream's inactive checks, whose
-    budget is per client (1000 per 15 minutes), so an anonymous sender could spend it for every
-    user. A valid key is never counted. Fail open on a Redis error, as the other limits."""
+def spend_key_check(address: str) -> None:
+    """v75 (review rounds 1-2): counts one key check that is about to ask the upstream (a cache
+    miss of a well-formed `vbk_` key) for the client address, before it's asked, and raises 429
+    `rate_limited` once the window holds more than the sign-in limit allows an address
+    (LOGIN_RATE_LIMIT_FAILURES times ADDRESS_LIMIT_FACTOR per LOGIN_RATE_LIMIT_WINDOW_SECONDS; 0
+    turns this off too). Each made-up key is a miss the upstream answers inactive, and its budget
+    of inactive checks is per client (1000 per 15 minutes), shared by every user. Counted first, so
+    a burst can't pass before any of it is counted, and a check that gets no verdict counts too
+    (a stalled upstream can't hold more workers than that). `refund_key_check` takes an active
+    verdict back off: a valid key never uses up its address. A cached verdict and a token not shaped
+    like a key never ask, so they never count. Fail open on a Redis error, as the other limits."""
     settings = get_settings()
     limit = settings.login_rate_limit_failures
     if limit <= 0:
         return
-    bucket = _key_failure_bucket(address)
+    bucket = _key_check_bucket(address)
     try:
-        count = int(_redis().get(bucket) or 0)
-        if count < limit * ADDRESS_LIMIT_FACTOR:
+        if _count(bucket, settings.login_rate_limit_window_seconds) <= limit * ADDRESS_LIMIT_FACTOR:
             return
         ttl = _redis().ttl(bucket)
     except redis.RedisError:
-        logger.warning("rate_limit: key check not limited, Redis unavailable")
+        logger.warning("rate_limit: key check not counted, Redis unavailable")
         return
     raise rate_limited(ttl if ttl > 0 else 1)
 
 
-def hit_key_failure(address: str) -> None:
-    """v75: counts one refused API key (`api_key_invalid`) for the client address."""
-    settings = get_settings()
-    if settings.login_rate_limit_failures <= 0:
+def refund_key_check(address: str) -> None:
+    """v75: an active verdict's check, spent by `spend_key_check`, given back."""
+    if get_settings().login_rate_limit_failures <= 0:
         return
     try:
-        _count(_key_failure_bucket(address), settings.login_rate_limit_window_seconds)
+        _redis().decr(_key_check_bucket(address))
     except redis.RedisError:
-        logger.warning("rate_limit: refused key not counted, Redis unavailable")
+        logger.warning("rate_limit: key check not refunded, Redis unavailable")
 
 
 def hit_job_create(user_id: uuid.UUID, api_key_id: str | None) -> None:

@@ -31,7 +31,7 @@ def _me(client, raw):
     return client.get("/api/auth/me", headers=bearer(raw))
 
 
-def test_an_active_key_with_the_scope_is_its_user_and_never_admin(authenticated_client, client, upstream_keys):
+def test_an_active_key_with_the_scope_is_its_user(authenticated_client, client, upstream_keys):
     client.cookies.clear()
     response = _me(client, upstream_keys.mint("allowed@example.com"))
     assert response.status_code == 200
@@ -205,12 +205,14 @@ def test_a_corrupt_cache_value_asks_the_upstream_again(authenticated_client, cli
     assert upstream_keys.calls == [raw]
 
 
-def test_refused_keys_are_limited_per_address_before_the_upstream_is_asked(
+def test_key_checks_that_ask_the_upstream_are_limited_per_address(
     authenticated_client, client, upstream_keys, monkeypatch, fake_redis
 ):
-    """Review round 1: made-up well-formed keys would each spend one of the upstream's inactive
-    checks, a budget shared by every user of this client. A valid key is never counted, and
-    another address isn't held back."""
+    """Review rounds 1-2: made-up well-formed keys would each spend one of the upstream's inactive
+    checks, a budget shared by every user of this client. A check that asks the upstream is
+    counted before it asks (a burst can't slip through) and refunded when the key is active; a
+    cached verdict and a token not shaped like a key never count, so neither junk nor an address
+    over the limit locks out a key already known good; another address isn't held back."""
     from app.config import get_settings
     from app.services import rate_limit
 
@@ -218,18 +220,56 @@ def test_refused_keys_are_limited_per_address_before_the_upstream_is_asked(
     allowed = 2 * rate_limit.ADDRESS_LIMIT_FACTOR
     client.cookies.clear()
     here = {"CF-Connecting-IP": "203.0.113.7"}
-    good = upstream_keys.mint("allowed@example.com")
-    for _ in range(3):
-        assert client.get("/api/auth/me", headers={**bearer(good), **here}).status_code == 200
+
+    def me(raw, where=here):
+        return client.get("/api/auth/me", headers={**bearer(raw), **where})
+
+    good, fresh_good = upstream_keys.mint("allowed@example.com"), upstream_keys.mint("allowed@example.com")
+    # Valid keys never use the address up, nor does junk the upstream is never asked about.
+    for _ in range(allowed + 5):
+        assert me(upstream_keys.mint("allowed@example.com")).status_code == 200
+        assert me("sdw_0a1b2c3d_" + "x" * 43).json()["code"] == "api_key_invalid"
+    assert me(good).status_code == 200
     made_up = [upstream_keys.mint("nobody@example.com", scopes=[]) for _ in range(allowed + 1)]
-    codes = [client.get("/api/auth/me", headers={**bearer(k), **here}).json()["code"] for k in made_up]
+    codes = [me(k).json()["code"] for k in made_up]
     assert codes == ["api_key_invalid"] * allowed + ["rate_limited"]
     # The one over the limit never reached the upstream.
     assert made_up[-1] not in upstream_keys.calls
-    over = client.get("/api/auth/me", headers={**bearer(good), **here})
+    # A key whose active verdict is cached still gets in; a new one from here waits.
+    assert me(good).status_code == 200
+    over = me(fresh_good)
     assert over.status_code == 429 and int(over.headers["Retry-After"]) >= 1
-    elsewhere = client.get("/api/auth/me", headers={**bearer(good), "CF-Connecting-IP": "198.51.100.4"})
-    assert elsewhere.status_code == 200
+    assert me(fresh_good, {"CF-Connecting-IP": "198.51.100.4"}).status_code == 200
+    # The bucket names the address by its hash only.
+    assert not [k for k in fake_redis.values if "203.0.113.7" in k]
+
+
+def test_a_check_without_a_verdict_counts_too(client, upstream_keys, monkeypatch, fake_redis):
+    """A stalled or failing upstream: each check still holds a worker, so it counts."""
+    from app.config import get_settings
+    from app.services import rate_limit
+
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
+    upstream_keys.offline = True
+    here = {"CF-Connecting-IP": "203.0.113.9"}
+    codes = [
+        client.get("/api/auth/me", headers={**bearer(upstream_keys.mint("a@example.com")), **here}).json()["code"]
+        for _ in range(rate_limit.ADDRESS_LIMIT_FACTOR + 1)
+    ]
+    assert codes == ["upstream_unavailable"] * rate_limit.ADDRESS_LIMIT_FACTOR + ["rate_limited"]
+
+
+def test_an_active_key_is_cached_no_longer_than_it_lives(authenticated_client, client, upstream_keys, cache):
+    """Review round 2: an expired key stops at its expiry, not up to a minute after."""
+    from datetime import datetime, timedelta, timezone
+
+    raw = upstream_keys.mint("allowed@example.com")
+    soon = datetime.now(timezone.utc) + timedelta(seconds=10)
+    upstream_keys.answers[raw]["expiresAt"] = soon.isoformat().replace("+00:00", "Z")
+    client.cookies.clear()
+    assert _me(client, raw).status_code == 200
+    (key,) = [k for k in cache.values if k.startswith(upstream_auth.KEY_CACHE_PREFIX)]
+    assert 1 <= cache.ttl(key) <= 10
 
 
 # --- ported from v53's test_api_keys.py (review round 1) -----------------------------------------

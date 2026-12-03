@@ -309,3 +309,27 @@ describe('v75: vb2007.hu keys', () => {
 		assert.equal(result.code, 'upstream_unavailable');
 	});
 });
+
+describe('v75: review round 2', () => {
+	it('an old sdw_ key saved before 1.1.0 is never sent', async () => {
+		const { deps, calls } = setup({
+			answers: [json(401, { code: 'not_authenticated' })],
+			stored: { apiKey: `sdw_abcdefgh_${'q'.repeat(43)}` },
+		});
+		const result = await submit(deps, { url: TRACK });
+		assert.equal(result.code, 'login_required');
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0].init.headers.Authorization, undefined);
+	});
+
+	it('a rate-limited key check on me carries its Retry-After', async () => {
+		const answer = new Response(JSON.stringify({ code: 'rate_limited', detail: 'x' }), {
+			status: 429,
+			headers: { 'Content-Type': 'application/json', 'Retry-After': '42' },
+		});
+		const { deps } = setup({ answers: [answer] });
+		const result = await checkKey(deps, `vbk_${'a'.repeat(43)}`);
+		assert.equal(result.code, 'rate_limited');
+		assert.equal(result.retryAfter, 42);
+	});
+});

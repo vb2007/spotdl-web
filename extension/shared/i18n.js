@@ -65,6 +65,7 @@ export function connectionText(result) {
 		case 'not_an_app':
 		case 'server_error':
 		case 'upstream_unavailable':
+		case 'rate_limited':
 			return errorText(result);
 		default:
 			return t('statusFailed');

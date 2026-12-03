@@ -41,14 +41,14 @@ async function test() {
 }
 
 async function showSettings({ address = true } = {}) {
-	const { origin, apiKey } = await readSettings(browser.storage);
+	const { origin, apiKey, oldKey } = await readSettings(browser.storage);
 	// Not when coming back to the tab: an address being typed stays.
 	if (address) $('app-origin').value = origin;
 	$('key-link').href = keyLink(origin, t('optionsKeyName'));
 	setStatus(
 		$('key-status'),
-		apiKey ? t('optionsKeyStored', [apiKey.slice(-4)]) : t('optionsKeyNone'),
-		apiKey ? 'ok' : null,
+		oldKey ? t('optionsKeyOld') : apiKey ? t('optionsKeyStored', [apiKey.slice(-4)]) : t('optionsKeyNone'),
+		oldKey ? 'error' : apiKey ? 'ok' : null,
 	);
 	const granted = await browser.permissions.contains({ origins: [SPOTIFY] });
 	setStatus($('spotify-status'), t(granted ? 'optionsSpotifyGranted' : 'optionsSpotifyMissing'), granted ? 'ok' : 'error');

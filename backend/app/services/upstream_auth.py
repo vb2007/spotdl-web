@@ -21,7 +21,7 @@ import logging
 import re
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 import httpx
@@ -460,12 +460,25 @@ def _key_entry(body: dict) -> dict:
     return {"email": email, "username": username if isinstance(username, str) and username else None}
 
 
-def introspect(token: str) -> KeyOwner | None:
+def _cache_seconds(body: dict) -> int:
+    """KEY_CACHE_SECONDS, or less for an active key expiring sooner (review round 2): an expired key
+    stops at its expiry, not up to a minute after."""
+    try:
+        expires = datetime.fromisoformat(str(body["expiresAt"]).replace("Z", "+00:00"))
+        left = int((expires - datetime.now(timezone.utc)).total_seconds())
+    except (KeyError, TypeError, ValueError):
+        return KEY_CACHE_SECONDS
+    return max(1, min(KEY_CACHE_SECONDS, left))
+
+
+def introspect(token: str, *, spend=None, refund=None) -> KeyOwner | None:
     """The account of an active key with spotdl's scope, None for any other key (malformed,
     unknown, revoked, expired, suspended, without the scope). By API-2's client-authenticated
     `POST /oauth/introspect`, cached KEY_CACHE_SECONDS under the token's hash (never the token).
     Synchronous: its caller is a sync dependency, run in the threadpool. Raises
-    IntrospectUnavailable when the upstream gives no verdict; that is never cached."""
+    IntrospectUnavailable when the upstream gives no verdict; that is never cached. `spend` runs
+    just before the upstream is asked (a cache miss of a well-formed key; it may raise to refuse),
+    `refund` after an active verdict: the caller's per-address limit (review round 2)."""
     if not API_KEY_RE.fullmatch(token):
         return None
     cache_key = KEY_CACHE_PREFIX + key_id(token)
@@ -482,6 +495,8 @@ def introspect(token: str) -> KeyOwner | None:
         except ValueError:
             entry = None  # not ours (or truncated): ask again
     if not isinstance(entry, dict):
+        if spend is not None:
+            spend()
         settings = get_settings()
         try:
             response = httpx.post(
@@ -495,9 +510,12 @@ def introspect(token: str) -> KeyOwner | None:
             raise IntrospectUnavailable(f"unreachable ({type(exc).__name__})") from None
         if response.status_code != 200:
             raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f"answered {response.status_code}"))
-        entry = _key_entry(_body(response))
+        body = _body(response)
+        entry = _key_entry(body)
+        if entry and refund is not None:
+            refund()
         try:
-            _redis().set(cache_key, json.dumps(entry), ex=KEY_CACHE_SECONDS)
+            _redis().set(cache_key, json.dumps(entry), ex=_cache_seconds(body if entry else {}))
         except redis.RedisError:
             logger.warning("api key check: answer not cached, Redis unavailable")
     if not entry or not isinstance(entry.get("email"), str):

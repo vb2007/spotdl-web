@@ -186,7 +186,9 @@ def test_no_router_is_included_with_a_prefix_or_dependencies():
 KEY_NAMES = {
     "ApiKey", "api_keys", "api_key", "ApiKeyRef", "_bearer_token", "require_session_or_api_key", "_key_user",
     "introspect", "IntrospectUnavailable", "KeyOwner", "key_id", "key_scope", "_key_entry", "API_KEY_RE",
-    "KEY_CACHE_PREFIX", "KEY_CACHE_SECONDS",
+    "KEY_CACHE_PREFIX", "KEY_CACHE_SECONDS", "_cache_seconds",
+    # Review round 2: the per-address limit that gates a key check.
+    "spend_key_check", "refund_key_check",
 }
 
 # Where `app/` names any of them today, as
@@ -204,6 +206,8 @@ KEY_INVENTORY = {
     ('routers/auth.py', 'require_session_or_api_key', '_bearer_token'),
     ('routers/auth.py', 'require_session_or_api_key', '_key_user'),
     ('routers/auth.py', 'require_session_or_api_key', 'introspect'),
+    ('routers/auth.py', 'require_session_or_api_key', 'refund_key_check'),
+    ('routers/auth.py', 'require_session_or_api_key', 'spend_key_check'),
     ('routers/auth.py', 'require_session_or_api_key', 'key_id'),
     ('routers/jobs.py', '<module>', 'require_session_or_api_key'),
     ('routers/jobs.py', 'create_job', 'api_key'),
@@ -219,7 +223,8 @@ KEY_INVENTORY = {
     ('services/upstream_auth.py', 'introspect', 'API_KEY_RE'),
     ('services/upstream_auth.py', 'introspect', 'IntrospectUnavailable'),
     ('services/upstream_auth.py', 'introspect', 'KEY_CACHE_PREFIX'),
-    ('services/upstream_auth.py', 'introspect', 'KEY_CACHE_SECONDS'),
+    ('services/upstream_auth.py', '_cache_seconds', 'KEY_CACHE_SECONDS'),
+    ('services/upstream_auth.py', 'introspect', '_cache_seconds'),
     ('services/upstream_auth.py', 'introspect', 'KeyOwner'),
     ('services/upstream_auth.py', 'introspect', '_key_entry'),
     ('services/upstream_auth.py', 'introspect', 'key_id'),
@@ -298,6 +303,9 @@ KEY_READERS = [
     ("services/upstream_auth.py", "introspect"),
     ("services/upstream_auth.py", "_key_entry"),
     ("services/upstream_auth.py", "key_id"),
+    ("services/upstream_auth.py", "_cache_seconds"),
+    ("services/rate_limit.py", "spend_key_check"),
+    ("services/rate_limit.py", "refund_key_check"),
 ]
 KEY_READERS_FIXTURE = Path(__file__).parent / "fixtures" / "key_readers.txt"
 
@@ -505,3 +513,16 @@ def test_a_key_submits_only_spotify_links_even_the_admins(request, client, holde
         "/api/jobs", json={"url": "https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV"}, headers=bearer(raw)
     )
     assert queued.status_code == 201, queued.text
+
+
+def test_a_key_without_spotdls_scope_is_invalid_on_the_key_routes(request, client, upstream_keys, monkeypatch):
+    """Task 4: a key the upstream answers inactive (no spotdl scope) is `api_key_invalid` on each
+    key route, and gets no further than that on any other."""
+    from app.routers import jobs as jobs_router
+
+    monkeypatch.setattr(jobs_router.expand_job, "delay", lambda *a, **k: None)
+    request.getfixturevalue("authenticated_client").cookies.clear()
+    raw = upstream_keys.mint("allowed@example.com", scopes=[])
+    for method, path in sorted(KEY_ROUTES):
+        response = client.request(method, _fill(path), headers=bearer(raw), json={"url": "https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV"})
+        assert (response.status_code, response.json()["code"]) == (401, "api_key_invalid"), (method, path)

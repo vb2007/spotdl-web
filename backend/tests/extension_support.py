@@ -40,6 +40,12 @@ class FakeRedis:
         self.values[key] = self.values.get(key, 0) + 1
         return self.values[key]
 
+    def decr(self, key):
+        """v75: the key-check limit's refund."""
+        self._expire_due(key)
+        self.values[key] = int(self.values.get(key, 0)) - 1
+        return self.values[key]
+
     def expire(self, key, seconds, nx=False):
         self._expire_due(key)
         if key not in self.values or (nx and key in self.expires):
