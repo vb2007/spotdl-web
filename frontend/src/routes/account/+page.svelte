@@ -25,7 +25,6 @@
 	import type { Locale } from '$lib/paraglide/runtime';
 	import LanguageSwitch from '$lib/components/LanguageSwitch.svelte';
 	import RichText from '$lib/components/RichText.svelte';
-	import ApiKeys from '$lib/components/ApiKeys.svelte';
 	import InstallApp from '$lib/components/InstallApp.svelte';
 	import { guardUnsavedEdits } from '$lib/unsavedGuard';
 	import { leavingSession, setLeavingSession } from '$lib/session';
@@ -36,6 +35,17 @@
 	const isAdmin = $derived(data.session?.is_admin ?? false);
 	const email = $derived(data.session?.email ?? '');
 	const username = $derived(data.session?.username ?? null);
+	// v75: vb2007.hu's key form, pre-filled. Without the scope (an older `me`), the plain key page.
+	const keyLink = $derived.by(() => {
+		const scope = data.session?.api_key_scope;
+		if (!scope) return `${VB2007_SITE}/account/api-keys`;
+		const query = new URLSearchParams({
+			newApiKey: '1',
+			name: m.account_keys_link_name(),
+			scopes: scope
+		});
+		return `${VB2007_SITE}/account/api-keys?${query}`;
+	});
 
 	// v19: per-user retention, open to every user (unlike /settings, which stays
 	// admin-only) -- this route exists specifically so a non-admin has somewhere to
@@ -67,10 +77,7 @@
 	);
 
 	// v62 (F6): with every preference saved on choice (F7), only a typed value not yet
-	// committed is unsaved: retention's days, or a key's name not yet created.
-	let keyNameTyped = $state(false);
-	// v67: a just-created API key still on screen, not yet copied (it's never shown again).
-	let keyUncopied = $state(false);
+	// committed is unsaved: retention's days (v75: keys are made on vb2007.hu now).
 	// A choice already being saved isn't unsaved (review round 3). Within the app, a valid number
 	// typed and not yet committed is committed on the way out (leaving the field does that
 	// anyway, and the guard's own question would: live review), so only what can't be saved is
@@ -80,30 +87,13 @@
 	const retentionSaveable = () => error === null && (neverArchive || !daysInvalid());
 	// A switch whose save failed shows its saved value again, with the failure: the choice isn't
 	// saved, so leaving asks too (live review round 2).
-	// Every reason to ask but the uncopied key (whose loss gets its own question, below).
 	const unsavedEdits = (unloading: boolean) =>
 		(dirty && !saving && (unloading || !retentionSaveable())) ||
-		keyNameTyped ||
 		keyboardError !== null ||
 		(languageError !== null && !languageLoadFailed) ||
 		clockError !== null ||
 		notifyError !== null;
-	guardUnsavedEdits(
-		(unloading) => unsavedEdits(unloading) || keyUncopied,
-		// v67: an uncopied new key is lost for good, not an unsaved change: its own question,
-		// which also says so when other unsaved edits would go with it.
-		() =>
-			keyUncopied
-				? {
-						title: m.account_keys_leave_title(),
-						body: unsavedEdits(false)
-							? `${m.account_keys_close_body()} ${m.account_keys_leave_also()}`
-							: m.account_keys_close_body(),
-						confirmLabel: m.account_keys_leave_confirm(),
-						cancelLabel: m.account_keys_close_keep()
-					}
-				: null
-	);
+	guardUnsavedEdits(unsavedEdits);
 	// An in-app exit with a save to make (or one under way) waits for it, and leaves only once it
 	// landed: a failure stays here, shown, never on a page that's gone (review round 7).
 	let leavingSaved = false;
@@ -770,11 +760,15 @@
 			</div>
 		</section>
 
-		<!-- v53: keys for the browser extension (create, list, revoke). -->
-		<ApiKeys
-			onnametyped={(typed) => (keyNameTyped = typed)}
-			onuncopied={(uncopied) => (keyUncopied = uncopied)}
-		/>
+		<!-- v75: the browser extension's keys are vb2007.hu API keys with this app's scope, made
+		     there: its key form, opened with the name and the scope filled in (vb2007.hu-vue#359). -->
+		<section class="panel section" aria-labelledby="keys-heading">
+			<h2 id="keys-heading" class="label">{m.account_keys_heading()}</h2>
+			<p class="hint">{m.account_keys_hint()}</p>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- an external vb2007.hu page, not a route of this app -->
+			<a class="btn upstream-link" href={keyLink}>{m.account_keys_create_upstream()}</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</section>
 
 		<!-- v65: install the app (Chromium's offer, or how on Firefox Android and iOS). -->
 		<InstallApp />
