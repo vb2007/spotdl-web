@@ -12,6 +12,9 @@ Categories (plan/master-v4/v36-alerting.md, plus v59's worker_down):
 - `worker_down` (v59): due tracks wait, the breaker is closed, and worker-dl has started
   nothing for longer than the threshold.
 - `library`: a library sweep finished or crashed (tasks/library.py).
+- `upstream_sync` (v74): beat's upstream account-status sync has had no verdict for over an
+  hour (tasks/beat.py), one alert per failing streak; or its mass cut-off guard held an answer
+  back (again after each cooldown while it lasts). No toggle (that would be a column).
 - `test`: the admin settings page's "send test alert" button.
 
 v59: delivery is durable. Raising an alert inserts a row into the `alert_outbox` table
@@ -74,6 +77,7 @@ CATEGORY_SPIKE = "spike"
 CATEGORY_BEAT_STALE = "beat_stale"
 CATEGORY_WORKER_DOWN = "worker_down"
 CATEGORY_LIBRARY = "library"
+CATEGORY_UPSTREAM_SYNC = "upstream_sync"
 CATEGORY_TEST = "test"
 
 # Category -> its app_settings on/off column. `test` has none: the button always sends.
@@ -402,20 +406,23 @@ def record(db: Session, category: str, fingerprint: str, text: str):
     return state
 
 
-def enqueue(category: str, fingerprint: str, text: str) -> None:
+def enqueue(category: str, fingerprint: str, text: str) -> bool:
     """`record` in a session of its own, committed at once: for callers with no transaction
-    of their own to tie the alert to. A no-op when alerts are off; never raises."""
+    of their own to tie the alert to. A no-op when alerts are off; never raises. v74: whether a
+    row was committed (pending or suppressed), so a caller can try again when it wasn't."""
     if not is_configured():
-        return
+        return False
     from app.db import SessionLocal
 
     db = SessionLocal()
     try:
-        record(db, category, fingerprint, text)
+        state = record(db, category, fingerprint, text)
         db.commit()
+        return state is not None
     except Exception as exc:
         db.rollback()
         logger.warning("alerts: could not record %s alert (%s)", category, type(exc).__name__)
+        return False
     finally:
         db.close()
 

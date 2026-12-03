@@ -25,3 +25,6 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     last_login_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+    # v74: when the upstream status sync last found their vb2007.hu account suspended or deleted;
+    # NULL once it's active again or they sign in. Beat's watched-job selection skips them meanwhile.
+    upstream_unavailable_at: Mapped[datetime | None] = mapped_column(nullable=True)

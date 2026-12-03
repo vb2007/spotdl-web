@@ -1,13 +1,28 @@
+import asyncio
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, case, or_, select, update
+import redis
+from sqlalchemy import and_, case, func, or_, select, update
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import AllowedEmail, Job, JobState, Track, TrackAttemptOutcome, TrackState, User, UserSettings
-from app.services import alerts, allowlist, archive, attempts, events, job_status, retry, watch
+from app.models import (
+    AllowedEmail,
+    ApiKey,
+    Job,
+    JobState,
+    Track,
+    TrackAttemptOutcome,
+    TrackState,
+    User,
+    UserSession,
+    UserSettings,
+)
+from app.services import alerts, allowlist, archive, attempts, events, job_status, retry, upstream_auth, watch
 from app.services.serializers import track_song_meta
+from app.services.sessions import SESSION_IDLE_TIMEOUT
 from app.tasks.celery_app import celery_app
 from app.tasks.download import download_track
 # A module, not the task: celery_app imports this module while tasks.expand is still loading.
@@ -201,6 +216,8 @@ def _dispatch_due_watched_jobs(db) -> None:
                 Job.state == JobState.EXPANDED,
                 Job.source_type.in_(watch.WATCHABLE_SOURCE_TYPES),
                 allowlist.owner_allowed(User.email, User.is_admin, AllowedEmail.email),
+                # v74: nor an owner whose vb2007.hu account the status sync found suspended or gone.
+                User.upstream_unavailable_at.is_(None),
             )
             .order_by(Job.next_expand_at.asc())
             # Room for jobs whose marker is held (skipped below) without locking every due row.
@@ -345,5 +362,346 @@ def archive_due_jobs() -> None:
             for job in jobs:
                 logger.info("archive_due_jobs: archived job %s for user %s", job.id, user_id)
                 events.publish_job_event(user_id, job.id, job.state.value, archived=True)
+    finally:
+        db.close()
+
+
+# --- v74: the upstream status sync --------------------------------------------------------------
+
+# The failing streak lives in Redis: worker-meta's children are recycled (worker_max_tasks_per_child),
+# so a process-local one would neither throttle its log lines nor ever reach the hour.
+SYNC_FAILING_SINCE_KEY = "spotdl:upstream-sync:failing-since"
+SYNC_LAST_FAILURE_KEY = "spotdl:upstream-sync:last-failure"
+SYNC_LOGGED_KEY = "spotdl:upstream-sync:logged"
+SYNC_ALERTED_KEY = "spotdl:upstream-sync:alerted"
+SYNC_GUARD_LOGGED_KEY = "spotdl:upstream-sync:guard-logged"
+SYNC_LAST_ADMIN_LOGGED_KEY = "spotdl:upstream-sync:last-admin-logged"
+SYNC_ALERT_AFTER = timedelta(hours=1)
+# A failure this many intervals after the last one starts a new streak (the sync was off, or no
+# user was there to ask): its age is never an earlier streak's.
+SYNC_STREAK_GAP_INTERVALS = 3
+
+
+def _sync_failed(reason: str) -> None:
+    """No verdict: nothing changes. One log line when the streak starts, then one per
+    RedisOutageLog.STILL_DOWN_EVERY (v59's throttle), and one alert once it passes the hour."""
+    now = time.time()
+    gap = SYNC_STREAK_GAP_INTERVALS * (get_settings().upstream_status_sync_seconds or 300)
+    try:
+        client = alerts._redis()
+        since, last = client.get(SYNC_FAILING_SINCE_KEY), client.get(SYNC_LAST_FAILURE_KEY)
+        if since is None or last is None or now - float(last) > gap:
+            since = now
+            client.set(SYNC_FAILING_SINCE_KEY, str(now))
+            client.delete(SYNC_ALERTED_KEY)
+            client.delete(SYNC_LOGGED_KEY)
+        else:
+            since = float(since)
+        client.set(SYNC_LAST_FAILURE_KEY, str(now))
+        log = client.set(SYNC_LOGGED_KEY, "1", nx=True, ex=int(alerts.RedisOutageLog.STILL_DOWN_EVERY))
+        alert = now - since >= SYNC_ALERT_AFTER.total_seconds() and client.set(SYNC_ALERTED_KEY, "1", nx=True)
+    except (redis.RedisError, ValueError):
+        logger.warning("sync_upstream_status: the upstream gave no verdict (%s); nothing changed", reason)
+        return
+    if log:
+        if since == now:
+            logger.warning("sync_upstream_status: the upstream gave no verdict (%s); nothing changed", reason)
+        else:
+            logger.warning(
+                "sync_upstream_status: still no verdict after %ss (%s); nothing changed", int(now - since), reason
+            )
+    if alert and not alerts.enqueue(
+        alerts.CATEGORY_UPSTREAM_SYNC,
+        f"failing-since:{int(since)}",
+        f"spotdl: the vb2007.hu account-status sync has had no answer for over an hour ({reason}). "
+        "Suspensions, deletions and admin changes upstream don't reach spotdl until it recovers.",
+    ):
+        # Not recorded (alerts off, or the outbox insert failed): the next failed run tries again
+        # (review round 4), and the alert's own fingerprint keeps a recorded one from repeating.
+        try:
+            alerts._redis().delete(SYNC_ALERTED_KEY)
+        except redis.RedisError:
+            pass
+
+
+def _sync_succeeded() -> None:
+    try:
+        client = alerts._redis()
+        since = client.get(SYNC_FAILING_SINCE_KEY)
+        if since is None:
+            return
+        for key in (SYNC_FAILING_SINCE_KEY, SYNC_LAST_FAILURE_KEY, SYNC_LOGGED_KEY, SYNC_ALERTED_KEY):
+            client.delete(key)
+        logger.info("sync_upstream_status: the upstream answers again after %ss", int(time.time() - float(since)))
+    except (redis.RedisError, ValueError):
+        pass
+
+
+def _mass_cut_off_held(count: int, users: int) -> None:
+    """Owner's guard: an answer that would cut off or demote more than half the users with access or
+    admin at once (an upstream restore from an old backup, say) cuts off nobody and changes no admin
+    flag. Logged throttled; alerted again once the alert cooldown (`alert_cooldown_minutes`) has passed."""
+    try:
+        log = alerts._redis().set(SYNC_GUARD_LOGGED_KEY, "1", nx=True, ex=int(alerts.RedisOutageLog.STILL_DOWN_EVERY))
+    except redis.RedisError:
+        log = True
+    if log:
+        logger.warning(
+            "sync_upstream_status: the upstream says %d of %d user(s) with access or admin are to be cut off or demoted; "
+            "cutting off none of them (the mass cut-off guard)",
+            count,
+            users,
+        )
+    alerts.enqueue(
+        alerts.CATEGORY_UPSTREAM_SYNC,
+        "mass-cut-off",
+        f"spotdl: vb2007.hu's answer would cut off or demote {count} of {users} spotdl users with access or admin at once. "
+        "None of them was cut off: check the upstream, then end their access by hand on /users if it's real.",
+    )
+
+
+def _is_listed(db, email: str) -> bool:
+    """An allowlist row, locked `FOR SHARE` until the caller's commit (is_allowed's lock): a
+    removal committing meanwhile waits, then sees the result."""
+    return (
+        db.execute(select(AllowedEmail.email).where(AllowedEmail.email == email).with_for_update(read=True)).first()
+        is not None
+    )
+
+
+def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
+    """Acts on one complete answer, user by user: (the counts, how many users failed). Suspended or
+    deleted: sessions, streams and keys end (v69's path, jobs not held). A username or superuser
+    flag that differs is written by the login's rules: a truthy name only, a known flag only (a
+    deleted account is no superuser), never the dev ADMIN_EMAIL override's row, and admin granted
+    only to an address on the allowlist (the login never reads an off-list identity's `isSuperuser`)."""
+    counts = {"cut_off": 0, "renamed": 0, "admin_gained": 0, "admin_lost": 0}
+    dev_admin = allowlist.admin_address()
+    # Who has anything to end, in one read: a suspended user's later runs find nothing to do. A
+    # session past the idle timeout is no access (nothing purges those rows, so counting them would
+    # dilute the guard below: live review round 2); `get_valid_session` deletes it when it's shown.
+    idle_since = datetime.now(timezone.utc) - SESSION_IDLE_TIMEOUT
+    reachable = set(
+        db.execute(
+            select(UserSession.user_id)
+            .where(UserSession.last_seen_at > idle_since)
+            .union(select(ApiKey.user_id).where(ApiKey.revoked_at.is_(None)))
+        ).scalars()
+    )
+    db.commit()
+    gone = {
+        user_id
+        for user_id, email, _, _ in users
+        if isinstance(statuses.get(email), upstream_auth.Missing) or getattr(statuses.get(email), "suspended", False)
+    }
+    # The guard weighs the users this answer could hurt (anyone with access to end, and any admin it
+    # would demote) against the users who have access or are admin: idle and removed rows never
+    # dilute it (review round 2: an admin with no session and one keyed user, both "gone", slipped
+    # under it). An admin it couldn't touch isn't counted (review round 3).
+    # Who this answer would make admin (one read of the allowlist rows it needs): a superuser moved
+    # upstream from one account to another is a grant beside a demotion (review round 5).
+    candidates = [
+        email
+        for _, email, _, is_admin in users
+        if not is_admin
+        and email != dev_admin
+        and getattr(statuses.get(email), "is_superuser", None) is True
+        and not getattr(statuses.get(email), "suspended", True)
+    ]
+    granted = (
+        set(db.execute(select(AllowedEmail.email).where(AllowedEmail.email.in_(candidates))).scalars())
+        if candidates
+        else set()
+    )
+    db.commit()
+    # The admin kept as the last one is decided first, so the guard never counts them (round 5).
+    protected = _last_admin_kept(users, statuses, dev_admin, gone, granted)
+    admins = {user_id for user_id, email, _, is_admin in users if is_admin and email != dev_admin}
+    would_demote = {
+        user_id
+        for user_id, email, _, _ in users
+        if user_id in admins
+        and user_id != protected
+        and (isinstance(statuses.get(email), upstream_auth.Missing) or getattr(statuses.get(email), "is_superuser", None) is False)
+    }
+    active = reachable | admins
+    affected = ((gone & reachable) - {protected}) | would_demote
+    guarded = len(affected) > 1 and 2 * len(affected) > len(active)
+    if guarded:
+        _mass_cut_off_held(len(affected), len(active))
+        protected = None
+    elif protected is not None:
+        _log_last_admin(protected)
+    errors = 0
+    for user_id, email, username, is_admin in users:
+        status = statuses.get(email)
+        if status is None:
+            continue
+        try:
+            _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, protected)
+        except Exception as exc:
+            # One user's failure never stops the others'. By type only: a database error's text
+            # carries its statement's parameters (addresses).
+            db.rollback()
+            errors += 1
+            logger.error("sync_upstream_status: acting on user %s failed (%s)", user_id, type(exc).__name__)
+    return counts, errors
+
+
+def _last_admin_kept(users, statuses, dev_admin, gone, granted):
+    """Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
+    applies the upstream's answer, as v72's login does, and they keep their access (sessions and keys)
+    until then, or a sole admin whose vb2007.hu address changed couldn't list the new one. When this
+    answer would leave no admin, the
+    one kept is decided here, before any write, never by row order (live review round 3): an admin
+    still there upstream before a deleted or suspended one, then by id. None: someone stays admin
+    who can sign in (a suspended one can't: round 5), or this run grants one (`granted`)."""
+    admins = [(user_id, email) for user_id, email, _, is_admin in users if is_admin]
+
+    def keeps(email) -> bool:
+        status = statuses.get(email)
+        if email == dev_admin or status is None:
+            return True
+        if isinstance(status, upstream_auth.Missing) or status.suspended:
+            return False
+        return status.is_superuser is not False
+
+    if granted or not admins or any(keeps(email) for _, email in admins):
+        return None
+    return min(admins, key=lambda admin: (admin[0] in gone, str(admin[0])))[0]
+
+
+def _log_last_admin(user_id) -> None:
+    try:
+        log = alerts._redis().set(SYNC_LAST_ADMIN_LOGGED_KEY, "1", nx=True, ex=3600)
+    except redis.RedisError:
+        log = True
+    if log:
+        logger.warning(
+            "sync_upstream_status: user %s is the last admin (the upstream calls no admin who can sign "
+            "in its superuser); left to their next sign-in",
+            user_id,
+        )
+
+
+def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, protected) -> None:
+    missing = isinstance(status, upstream_auth.Missing)
+    unavailable = missing or status.suspended
+    # The kept last admin keeps their access too (owner): an address changed upstream answers "no
+    # account", and with no admin left signed in, nobody could list the new one.
+    end = unavailable and user_id in reachable and not guarded and user_id != protected
+    # Their watches pause while the account is gone, and resume when it's back (neither on a guarded
+    # answer, which can't be trusted either way: review round 5).
+    if unavailable and not guarded:
+        db.execute(
+            update(User)
+            .where(User.id == user_id, User.upstream_unavailable_at.is_(None))
+            .values(upstream_unavailable_at=func.now())
+        )
+        db.commit()
+    elif not unavailable and not guarded:
+        db.execute(
+            update(User)
+            .where(User.id == user_id, User.upstream_unavailable_at.is_not(None))
+            .values(upstream_unavailable_at=None)
+        )
+        db.commit()
+    if not missing and status.username and status.username != username:
+        renamed = db.execute(
+            update(User)
+            .where(User.id == user_id, User.username.is_not_distinct_from(username))
+            .values(username=status.username)
+            .returning(User.id)
+        ).scalar_one_or_none()
+        db.commit()
+        if renamed is not None:
+            counts["renamed"] += 1
+            logger.info("sync_upstream_status: user %s renamed upstream", user_id)
+    # A deleted account is no superuser. A guarded answer can't be trusted, so it changes no admin
+    # flag either way (review round 3: an old backup's `isSuperuser: false` demoted, and cut off, a
+    # no-row admin in a guarded run).
+    superuser = None if guarded else (False if missing else status.is_superuser)
+    demoted_unlisted = False
+    if user_id == protected:
+        superuser = None
+    if superuser is not None and superuser != is_admin and email != dev_admin:
+        # Never granted to a suspended account (the login never could be: vb2007.hu refuses it),
+        # nor to an address off the allowlist (review rounds 1, 4).
+        if superuser and (status.suspended or not _is_listed(db, email)):
+            db.rollback()
+        else:
+            # Only from the flag this run read: a login that changed it meanwhile wins.
+            changed = db.execute(
+                update(User)
+                .where(User.id == user_id, User.is_admin.is_(is_admin))
+                .values(is_admin=superuser)
+                .returning(User.id)
+            ).scalar_one_or_none()
+            # Still uncommitted when demoting: the allowlist is read in the same transaction, and a
+            # no-row admin's cut-off commits it, so a failed cut-off rolls the demotion back and the
+            # next run tries both again (review round 3).
+            demoted_unlisted = changed is not None and not superuser and not allowlist.is_allowed(db, email)
+            if demoted_unlisted:
+                # Allowed only as the admin (no row): cut off as v72's login does (jobs held, `add` resumes them).
+                allowlist.cut_off(db, user_id)
+                counts["cut_off"] += 1
+            else:
+                db.commit()
+            if changed is not None and superuser:
+                counts["admin_gained"] += 1
+                logger.info("sync_upstream_status: user %s is the upstream's superuser: now admin", user_id)
+            elif changed is not None:
+                counts["admin_lost"] += 1
+                logger.info("sync_upstream_status: user %s is no longer the upstream's superuser: admin lost", user_id)
+                if not demoted_unlisted and not end:
+                    # v72: their streams close, and each page's reconnect reloads it without the admin chrome.
+                    events.publish_control(user_id, events.CONTROL_ADMIN_LOST)
+    if end and not demoted_unlisted:
+        # A suspension's page says the account is suspended; a deletion's (or a changed address's)
+        # says access was removed, which is what it is (review round 2). No hold either way.
+        control = events.CONTROL_REVOKED if missing else events.CONTROL_ACCOUNT_UNAVAILABLE
+        allowlist.cut_off(db, user_id, hold_jobs=False, control=control)
+        counts["cut_off"] += 1
+
+
+@celery_app.task(name="app.tasks.beat.sync_upstream_status")
+def sync_upstream_status() -> dict[str, int] | None:
+    """v74: every `users` row's upstream state (API-3, one bulk call per 200), acted on. Off when
+    UPSTREAM_STATUS_SYNC_SECONDS is 0. No verdict (an outage, a 5xx, a refusal, a malformed
+    answer) changes nothing: an upstream outage never ends anything."""
+    if not get_settings().upstream_status_sync_seconds:
+        return None
+    db = SessionLocal()
+    try:
+        users = db.execute(select(User.id, User.email, User.username, User.is_admin)).all()
+        db.commit()
+        if not users:
+            return None
+        try:
+            statuses = asyncio.run(upstream_auth.account_status([email for _, email, _, _ in users]))
+        except upstream_auth.StatusUnavailable as exc:
+            _sync_failed(str(exc))
+            return None
+        try:
+            counts, errors = _apply_statuses(db, users, statuses)
+        except Exception as exc:
+            # By type only: a database error's text carries its statement's parameters (addresses).
+            db.rollback()
+            _sync_failed(f"acting on the answer failed ({type(exc).__name__})")
+            return None
+        if errors:
+            # Part of the answer never landed: a streak like no answer at all, so it alerts if it lasts.
+            _sync_failed(f"acting on the answer failed for {errors} user(s)")
+        else:
+            _sync_succeeded()
+        logger.info(
+            "sync_upstream_status: %d account(s) answered; %d cut off, %d renamed, %d admin gained, %d admin lost",
+            len(statuses),
+            counts["cut_off"],
+            counts["renamed"],
+            counts["admin_gained"],
+            counts["admin_lost"],
+        )
+        return counts
     finally:
         db.close()

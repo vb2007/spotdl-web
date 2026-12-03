@@ -1062,6 +1062,7 @@
 	"stats_alert_category_beat_stale": "Beat stale",
 	"stats_alert_category_worker_down": "Downloader stopped",
 	"stats_alert_category_library": "Library sweep",
+	"stats_alert_category_upstream_sync": "vb2007.hu sync",
 	"stats_alert_category_test": "Test alert",
 	"stats_alert_state_sent": "sent",
 	"stats_alert_state_retrying": "retrying",

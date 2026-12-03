@@ -362,3 +362,47 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
 - The fix is in beat's stale sweep (re-arm the marker past `STALE_TRACK_AFTER_SECONDS`, held and
   cancelled jobs excluded). Its trade-off: a backlog deeper than the threshold gets duplicate
   messages on the existing `queued` reclaim cycle. That is for the owner to accept.
+
+### 2026-12-02 (v74, owner-directed during the slice)
+
+- **`accountStatus: true` on both clients, `spotdl-dev` included**, against vb2007.hu-api's
+  `docs/oauth.md` advice (production clients only): the owner's call, so every dev and slot stack can
+  run the sync. Set over SSH with the owner's go-ahead on 2026-12-02 (the upstream `.env` backed up
+  beside it), production's `spotdl` in the same step. Config only, no upstream issue.
+- **A suspension or deletion holds no job.** v69's `cut_off` holds unstarted jobs, and only
+  `allowlist.add` (which `409`s while the row exists) clears a hold, so a held job would never resume
+  after an unsuspend. `cut_off` gains `hold_jobs=False` (and, review round 1, the `control` its
+  streams are told) for the sync (a few lines in
+  `services/allowlist.py`, outside Files owned). The demoted-admin-without-a-row path keeps the hold,
+  as v72's login does.
+- **The sync is off under `SPOTDL_ENV=dev` unless set** (`UPSTREAM_STATUS_SYNC_SECONDS`, 300 s in
+  production): turned on, it cuts off every fixture or seeded user the upstream has no account for.
+- **Slot 2 reuses slot 1's live identities** (no new registrations); the owner suspended and
+  unsuspended the e2e user identity for the evidence.
+- **The demotion of an admin without a row mirrors v72's login**: it is cut off (its streams get
+  `revoked`) instead of also being sent `admin_lost`, which the cut-off supersedes.
+- **Review round 1 (owner's calls):** a deleted (`exists: false`) admin is demoted; a **mass cut-off
+  guard** (more than half the users, and more than one, cut off by one answer) cuts off nobody and
+  alerts; and a suspended account's open tab says it's suspended (a new `account_unavailable` control
+  kind and a `reason` on `session.revoked`, threaded through the frontend's session-end reason to
+  `/login`'s existing `login_error_suspended` sentence). These touch `services/events.py`,
+  `routers/stream.py` and the frontend's session-end chain (`api.ts`, `stores/queue.ts`, `session.ts`,
+  `app.d.ts`, `+layout.svelte`, `login/+page.svelte`, with `session.test.ts` and an e2e case in spec
+  27), outside Files owned. Page state only: a reload says "your session ended". Also (not a policy change): admin is granted only to an address with an allowlist row,
+  as the login never reads an off-list identity's flag.
+- **Review round 4 (owner's calls):** the sync **never demotes the last admin** (their own next
+  sign-in applies the upstream's answer), and a suspended or deleted account's **watches pause**
+  through a new nullable column, `users.upstream_unavailable_at` (migration `c7e2a9d4f1b8`, additive,
+  against the plan's "No migration"): beat's watched-job selection skips the owner while it's set,
+  the sync clears it when the upstream says active again, and a sign-in clears it
+  (`services/users.py`, `models/user.py`, outside Files owned).
+- **The kept last admin keeps their access** (owner, 2026-12-03): no demotion and no cut-off, since
+  vb2007.hu lets an address change and a sole admin cut off couldn't list the new one.
+- **Also outside Files owned** (small, each explained in the PR): `.env.example` and
+  `.env.dev.example` (the optional variable, commented), `backend/tests/test_key_boundary.py`
+  (KEY_INVENTORY: `tasks/beat.py` reads unrevoked keys' owners), `backend/tests/test_watch_jobs.py`
+  (the watch pause), `backend/tests/fixtures/upstream_auth.json` (API-3's documented answers).
+- **The alert history names the new category** (`stats_alert_category_upstream_sync`, en + hu, in
+  `AlertHistory.svelte` and `api.ts`'s `AlertCategory`): outside Files owned, a few lines, so an admin
+  never sees the raw `upstream_sync`.
+

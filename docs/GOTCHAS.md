@@ -294,6 +294,14 @@ needed" claim — rather than silently deleted.
   `test.info()` doesn't exist in global setup → *v73*
 - Live slot identities need a real mailbox (production stores codes only as HMACs and refuses
   reserved domains); `AGENT_ADMIN_EMAIL` refuses them, and `up` rewrites `.env.agent` → *v73*
+- The status sync needs `accountStatus: true` on the client (else `403`, which is "no verdict" and
+  alerts after an hour); it's off under `SPOTDL_ENV=dev` unless `UPSTREAM_STATUS_SYNC_SECONDS` is set,
+  and a `users` row with no upstream account (a fixture, a seeded or `.test` user) is cut off as
+  deleted when it's on → *v74*
+- An address changed upstream answers `exists: false` for the old one: the sync cuts that user off
+  as deleted, like a deleted account (spotdl keys users by e-mail) → *v74*
+- The sync never demotes the last admin, and pauses a gone account's watches through
+  `users.upstream_unavailable_at` (set by the sync, cleared by it or a sign-in) → *v74*
 - Admin routes: 404 (`require_admin_hidden`) where the path names an id, 403 elsewhere → *v56*
 - A `failed` job's cancel is the incoming overlay's "dismiss": a cancel rule must keep it → *v56*
 - A Firefox MV3 extension's background fetch carries the session cookie (loopback HTTP and HTTPS
@@ -8552,3 +8560,118 @@ independently-found production bug from the same conversation)
   second message too; then they ride the existing `queued` reclaim churn (5423 `held` rows that
   night). Whichever of the two messages arrives second is dropped by download_track's gates once
   the track has moved on, as for `queued`.
+
+### v74 upstream-status-sync gotchas (learned syncing suspensions, deletions and admin from API-3)
+
+- **`accountStatus` is per client, and off by default.** API-3's `POST /oauth/accounts/status`
+  answers `403 "This client isn't allowed to check account status."` unless the client's entry in
+  the upstream's `OAUTH_CLIENTS` has `"accountStatus": true`. Its docs say to give it only to a
+  production client; the owner chose to give the dev client `spotdl-dev` too (2026-12-02), so every
+  dev and slot stack can run the sync. Both were set over SSH that day (the upstream `.env` backed up
+  beside it as `.env.bak-v74-2026-12-02`), then `docker compose up -d --no-deps api`: a restart
+  doesn't re-read `env_file`.
+- **Off in dev by default, on purpose.** Turned on, the sync cuts off every `users` row the upstream
+  has no account for: pytest's and e2e's fixture users, `agent_seed`'s, a `.test` identity on a local
+  upstream. `UPSTREAM_STATUS_SYNC_SECONDS` is unset → 300 s in production, 0 (off) under
+  `SPOTDL_ENV=dev`; a slot turns it on by appending it to `.env.agent` after `up` (which rewrites
+  that file) and recreating with `agent_stack.sh <slot> run docker compose up -d --no-build`.
+- **A partial answer is no answer.** API-3 answers one entry per address sent, in order, so the
+  client reads by position and checks each entry's `email`: a short list, an entry for another
+  address, an `exists` that isn't a boolean or a `suspendedAt` that's neither `null` nor a date makes
+  the whole run "no verdict", and nothing changes. Only an explicit `exists: false` is "deleted".
+- **A suspension holds no jobs.** v69's `cut_off` holds a removed user's unstarted jobs, and only
+  `allowlist.add` (which `409`s while the row exists) ever clears a hold. A suspended user keeps
+  their row, so a hold would never lift after an unsuspend: `cut_off(..., hold_jobs=False)` for a
+  suspension or deletion (owner's decision). Their jobs keep running. A demoted admin with no row is
+  still cut off with the hold, as v72's login does, and `add` resumes it.
+- **The failing streak lives in Redis**, not in the process: worker-meta's children are recycled
+  every 50 tasks (`worker_max_tasks_per_child`), so a module-level `RedisOutageLog` would neither
+  throttle the log nor ever see an hour. Six keys under `spotdl:upstream-sync:` (`failing-since`,
+  `last-failure`, `logged` with a 10 min TTL, `alerted`, the guard's `guard-logged` and the
+  last-admin line's `last-admin-logged`); one alert per streak, fingerprinted by its start.
+  *(2026-12-02, review rounds 2 and 5: "three keys" when first written; the streak gap, the guard
+  and the last-admin rule added three.)*
+- **vb2007.hu's own login refuses a suspended account** before consent, so a suspended identity
+  never reaches spotdl's callback (the `account_unavailable` path is only for a code issued before
+  the suspension).
+- **The dev `ADMIN_EMAIL` override's `is_admin` is never synced** (its username and access are, like
+  anyone's). The slot's admin identity isn't the upstream's
+  superuser, so without the exception the first run would demote it (v72's rule: the override wins).
+- **Never make an off-list address admin** (review round 1). The login refuses an off-list identity
+  before it reads `isSuperuser`; a sync that granted admin anyway would let back in an address the
+  admin removed, as an admin `/users` can't remove (409). Admin is granted only to an address with an
+  allowlist row, read `FOR SHARE` in the grant's transaction.
+- **A deleted account is no superuser** (owner, review round 1): `exists: false` demotes too, or a
+  deleted superuser stays "always allowed" and unremovable. A deletion's cut-off supersedes
+  `admin_lost` (one publish per user).
+- **The mass cut-off guard** (owner, review round 1): an answer that would end the access of more
+  than half the users, and more than one, at once (an upstream restored from an old backup answers a
+  well-formed `exists: false`) ends nobody's, changes no admin flag either way and sets or clears no
+  watch mark (review round 3:
+  the old backup's `isSuperuser: false` for today's admin demoted, and cut off, a no-row admin in a
+  guarded run); renames still apply. One throttled log line, and an `upstream_sync` alert again each time the alert
+  cooldown (`alert_cooldown_minutes`, default 60) has passed. Revoked `sdw_` keys can't be restored,
+  hence the guard. *(2026-12-02, review round 2: it first weighed users with access to end against
+  every `users` row, so idle and removed rows diluted it, and an admin with no session wasn't counted:
+  "everyone deleted" with one keyed user slipped under it, revoked the key, and demoted and cut off a
+  no-row admin, who then couldn't sign in to fix it. It now weighs the users it could hurt (access to
+  end, or admin) against everyone with access or admin.)* *(Same day, live review round 2: "access"
+  counted every `sessions` row, and nothing purges an idle one (`get_valid_session` deletes it only
+  when it's presented), so a long-gone user's 40-day-old row diluted the guard into a cut-off. Only
+  a session seen within `SESSION_IDLE_TIMEOUT` counts now.)*
+- **A suspended account's tabs say "suspended"** (owner, review round 1): the sync publishes the
+  `account_unavailable` control kind, the stream sends `session.revoked` with
+  `reason: "account_suspended"`, and `/login` shows the callback's existing `login_error_suspended`
+  sentence (no new string). Other tabs learn it from the stream tab's broadcast. Page state only: a
+  reload, or a tab with no stream open, says "your session ended" (the session is gone, and the
+  address is still listed). *(2026-12-02, review round 2: a deletion, or an address changed upstream,
+  sends plain `revoked` instead, "your access was removed, ask the admin", which is what it is: the
+  admin can list the new address. The callback still says "suspended" for both, as v73 shipped it.)*
+- **Two windows accepted, not locked** (review round 2). A verdict is read, then acted on a moment
+  later: an account unsuspended and signed in again inside that second loses the new session (it
+  signs in again; the next run leaves it). And demoting a no-row admin re-reads the allowlist without
+  a lock before cutting them off, as v72's login does: an admin `add` of that address committing in
+  between leaves their jobs held under a listed address (remove and add the address to lift it).
+- **A no-row admin's demotion and cut-off are one transaction** (review round 3): the demotion stays
+  uncommitted while the allowlist is read and `cut_off` commits both, so a failure between them rolls
+  the demotion back and the next run tries again, never leaving a demoted user with live sessions
+  and keys that adding the address would bring back.
+- **One user's error never stops the run** (review round 2): each user's changes are applied in their
+  own try, logged by user id and error type only, and a run with any error counts as a failure for
+  the streak (and its alert), never as a success.
+- **The streak expires by gap, not TTL.** A failure more than three intervals after the last one
+  starts a new streak, so a sync switched off for days doesn't alert "over an hour" on its first
+  failed tick back (review round 1).
+- **The sync never demotes the last admin** (owner, review round 4). The mass guard needs more than
+  one affected user, so one answer could demote the only admin (a sole superuser whose address changed
+  upstream, or a single wrong answer), and with no row cut them off with no admin left to list them.
+  Their own next sign-in applies the upstream's answer instead, as before v74. A suspended account is
+  never granted admin either: the login never could be (vb2007.hu refuses it before consent).
+  *(Live review round 3: the first cut counted admins down in row order, which has no ORDER BY, so
+  with one admin deleted and another answered "no superuser" it could keep the deleted one and
+  demote the live one. The admin kept is now chosen before any write: one still there upstream
+  first, then by id. The dev override is an admin the sync never demotes, so in dev it is the one
+  that stays and nobody else is protected. The warning is logged at most once an hour.)*
+  *(Review round 5: the kept admin is decided before the guard and never counted by it, or a sole
+  admin the upstream calls no superuser turned every single suspension into a "mass" one; a
+  suspended superuser is no admin who stays (they can't sign in); and an answer that grants admin
+  to someone else (the superuser moved upstream) protects nobody, so the old one is demoted.)*
+- **The kept last admin keeps their access too** (owner, 2026-12-03, after the advisor's check):
+  vb2007.hu lets an account change its address (`PATCH /user/email`), and the old one then answers
+  "no account". Cut off, a sole admin would be locked out with nobody to list the new address; kept,
+  their session lasts until its idle timeout, long enough to add it on `/users`. The guard doesn't
+  count them either.
+- **A missing `suspendedAt` is no verdict, on purpose.** The OpenAPI lists only `email` and
+  `exists` as required, but `suspendedAt` is documented "only when it exists", and treating its
+  absence as "not suspended" would be a guess: if the upstream ever drops it, every run says no
+  verdict and the hour's alert says so.
+- **A gone account's watches pause** (owner, review round 4; a migration the plan had ruled out:
+  `users.upstream_unavailable_at`, additive). Its existing jobs keep running, but a watched playlist's
+  re-expansion would keep queueing downloads for an account that no longer exists. Beat's watched-job
+  selection skips an owner with the mark; the sync sets it on every suspended or missing answer (an
+  idle user's too: nothing to end, but watches to pause), never on a guarded one, and clears it when
+  the upstream says active again; a sign-in clears it too.
+- **The streak's alert flag is cleared when the alert wasn't recorded** (review round 4): `enqueue`
+  now says whether it committed a row, so an outbox hiccup at the hour mark doesn't lose the streak's
+  only alert.
+

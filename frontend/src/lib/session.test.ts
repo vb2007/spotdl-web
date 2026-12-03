@@ -24,6 +24,24 @@ describe('v62 (F9) the session channel', () => {
 		expect(seen).toEqual([{ type: 'login', email: 'b@example.com' }, { type: 'logout' }]);
 	});
 
+	it('carries a sign-out’s reason, a known one only (v69, v74)', async () => {
+		const seen: SessionMessage[] = [];
+		cleanups.push(onSessionMessage((m) => seen.push(m)));
+		const tab = otherTab();
+		cleanups.push(() => tab.close());
+
+		tab.postMessage({ type: 'logout', reason: 'access_removed' });
+		tab.postMessage({ type: 'logout', reason: 'account_suspended' });
+		tab.postMessage({ type: 'logout', reason: 'something_else' });
+		await settle();
+
+		expect(seen).toEqual([
+			{ type: 'logout', reason: 'access_removed' },
+			{ type: 'logout', reason: 'account_suspended' },
+			{ type: 'logout' }
+		]);
+	});
+
 	it('reaches the other tabs, never the tab that announced it', async () => {
 		const own: SessionMessage[] = [];
 		const theirs: unknown[] = [];

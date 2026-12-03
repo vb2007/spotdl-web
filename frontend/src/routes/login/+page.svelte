@@ -28,6 +28,9 @@
 	// v69: the admin removed this address (the stream or a request's 401 said so, here or in
 	// another tab, or on this tab's reload).
 	const accessRemoved = page.state.accessRemoved === true || sessionEnded === 'access_removed';
+	// v74: vb2007.hu suspended the account (the stream said so). Page state only: a reload, or a tab
+	// that had no stream open, says the session ended.
+	const accountSuspended = page.state.accountSuspended === true;
 
 	// The codes the start and the callback send back, each with its own sentence (i18n/errors.ts).
 	// Anything else in the address says nothing: it isn't this app's answer.
@@ -88,7 +91,11 @@
 		// region inserted together with its text often goes unannounced), once the layout has
 		// moved focus to the heading.
 		const timer = setTimeout(() => {
-			endedText = accessRemoved ? m.login_access_removed() : m.login_session_ended();
+			endedText = accessRemoved
+				? m.login_access_removed()
+				: accountSuspended
+					? m.login_error_suspended()
+					: m.login_session_ended();
 		}, 250);
 		return () => clearTimeout(timer);
 	});

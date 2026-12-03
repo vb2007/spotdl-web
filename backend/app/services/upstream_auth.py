@@ -20,6 +20,7 @@ import json
 import logging
 import secrets
 from dataclasses import dataclass, field
+from datetime import datetime
 from urllib.parse import urlencode
 
 import httpx
@@ -301,3 +302,101 @@ async def exchange(code: str, pending: PendingLogin) -> ExchangeResult:
             is_superuser=is_superuser if isinstance(is_superuser, bool) else None,
         ),
     )
+
+
+# --- Account status (v74) ----------------------------------------------------------------------
+
+# API-3's cap: 1 to 200 entries per request (vb2007.hu-api#576, `POST /oauth/accounts/status`).
+STATUS_BATCH = 200
+_STATUS_REASONS = {
+    401: "refused spotdl's client credentials (check UPSTREAM_OAUTH_CLIENT_ID/_SECRET)",
+    403: "the client isn't registered upstream with accountStatus: true",
+    # Over 120 a minute for the client, or (after 10 refused credentials from this address) a
+    # wrong secret, which the upstream then answers 429 for instead of 401 (as on the token call).
+    429: "rate-limited (or refused client credentials)",
+}
+
+
+@dataclass(frozen=True)
+class AccountStatus:
+    """An account that exists upstream. `username`/`is_superuser` None: not a usable value, which
+    never changes the row (the login's rules, `Identity`)."""
+
+    username: str | None
+    is_superuser: bool | None
+    suspended: bool
+
+
+@dataclass(frozen=True)
+class Missing:
+    """`exists: false`: no account has this address any more (deleted, or its address changed)."""
+
+
+class StatusUnavailable(Exception):
+    """No verdict at all: unreachable, refused, rate-limited, or not the documented answer. Its text
+    is a fixed reason, never the response's."""
+
+
+def _is_date_time(value: object) -> bool:
+    """A suspension is a date (OpenAPI `date-time`): "false" or "0" would cut someone off."""
+    if not isinstance(value, str) or "T" not in value:
+        return False
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
+def _statuses(sent: list[str], body: dict) -> dict[str, AccountStatus | Missing]:
+    """One entry per address sent, in order (API-3 documents it so): anything else, an entry that
+    isn't for its address included, is no answer. Only an explicit `exists: false` is Missing."""
+    accounts = body.get("accounts")
+    if not isinstance(accounts, list) or len(accounts) != len(sent):
+        raise StatusUnavailable("malformed answer")
+    result: dict[str, AccountStatus | Missing] = {}
+    for email, entry in zip(sent, accounts):
+        if not isinstance(entry, dict) or entry.get("email") != email or not isinstance(entry.get("exists"), bool):
+            raise StatusUnavailable("malformed answer")
+        if not entry["exists"]:
+            result[email] = Missing()
+            continue
+        suspended_at = entry.get("suspendedAt", "")
+        if suspended_at is not None and not _is_date_time(suspended_at):
+            raise StatusUnavailable("malformed answer")
+        username = entry.get("username")
+        is_superuser = entry.get("isSuperuser")
+        result[email] = AccountStatus(
+            username=username if isinstance(username, str) and username else None,
+            is_superuser=is_superuser if isinstance(is_superuser, bool) else None,
+            suspended=suspended_at is not None,
+        )
+    return result
+
+
+async def account_status(emails: list[str]) -> dict[str, AccountStatus | Missing]:
+    """Every address's upstream state, by API-3's client-authenticated bulk call (never an
+    `admin:read` key, which can sign every private upload URL: vb2007.hu-api#536), STATUS_BATCH
+    addresses a request. Raises StatusUnavailable when any request gives no verdict: a partial
+    answer is no answer."""
+    settings = get_settings()
+    result: dict[str, AccountStatus | Missing] = {}
+    if not emails:
+        return result
+    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+        for start in range(0, len(emails), STATUS_BATCH):
+            batch = emails[start : start + STATUS_BATCH]
+            try:
+                response = await client.post(
+                    f"{settings.upstream_auth_base_url}/oauth/accounts/status",
+                    json={"emails": batch},
+                    auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()),
+                )
+            except Exception as exc:
+                # Any failure to ask (a timeout, a bad UPSTREAM_AUTH_BASE_URL) is no verdict. By type
+                # only: an httpx error's text can carry the request.
+                raise StatusUnavailable(f"unreachable ({type(exc).__name__})") from None
+            if response.status_code != 200:
+                raise StatusUnavailable(_STATUS_REASONS.get(response.status_code, f"answered {response.status_code}"))
+            result.update(_statuses(batch, _body(response)))
+    return result

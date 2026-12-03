@@ -253,6 +253,8 @@ export interface JobStatusEvent {
  * allowlist): the session is already gone, and the stream ends right after it. */
 export interface SessionRevokedEvent {
 	type: 'session.revoked';
+	/** v74: vb2007.hu suspended the account (the status sync), not an allowlist removal. */
+	reason?: 'account_suspended';
 }
 
 export type StreamEvent =
@@ -571,19 +573,21 @@ export function sessionEnded(): void {
 }
 
 // v69: why the session ended, when this tab knows more than a 401 says: the stream's
-// `session.revoked` (the address was taken off the allowlist). Read once by the layout's
-// session-ended path, which says so on `/login` and tells the other tabs.
-let endReason: 'access_removed' | null = null;
+// `session.revoked` (the address was taken off the allowlist; v74: or, with its `reason`,
+// vb2007.hu suspended the account). Read once by the layout's session-ended path, which says so
+// on `/login` and tells the other tabs.
+export type EndReason = 'access_removed' | 'account_suspended';
+let endReason: EndReason | null = null;
 
-/** v69: the stream said this user's access was removed: the same session-ended path as a 401,
- * saying why. */
-export function accessRemoved(): void {
-	endReason = 'access_removed';
+/** v69: the stream said this user's access was removed (v74: or their vb2007.hu account is
+ * suspended): the same session-ended path as a 401, saying why. */
+export function accessRemoved(reason: EndReason = 'access_removed'): void {
+	endReason = reason;
 	unauthorizedHandler?.();
 }
 
 /** v69: the reason `accessRemoved` left, cleared by reading it. */
-export function takeEndReason(): 'access_removed' | null {
+export function takeEndReason(): EndReason | null {
 	const reason = endReason;
 	endReason = null;
 	return reason;
@@ -1199,7 +1203,8 @@ export function getMyStats(window: StatsWindow, library = true): Promise<MyStats
 	);
 }
 
-export type AlertCategory = 'breaker' | 'spike' | 'beat_stale' | 'worker_down' | 'library' | 'test';
+export type AlertCategory =
+	'breaker' | 'spike' | 'beat_stale' | 'worker_down' | 'library' | 'upstream_sync' | 'test';
 export type AlertState = 'pending' | 'sent' | 'failed' | 'suppressed';
 
 /** v59: one alert outbox row. `body_preview` is stored redacted and capped server-side;

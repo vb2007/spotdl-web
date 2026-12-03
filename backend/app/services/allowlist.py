@@ -280,10 +280,16 @@ def remove(db: Session, email: str) -> Removal:
     return cut_off(db, user_id)
 
 
-def cut_off(db: Session, user_id: uuid.UUID | None) -> Removal:
+def cut_off(
+    db: Session, user_id: uuid.UUID | None, *, hold_jobs: bool = True, control: str = events.CONTROL_REVOKED
+) -> Removal:
     """The rest of a removal, in the caller's transaction (committed here): the user's sessions
     end, their keys are revoked and their unstarted jobs are held, then their streams are told.
-    v72: also a login that demotes an admin who was allowed only as the admin (no row)."""
+    v72: also a login that demotes an admin who was allowed only as the admin (no row).
+    v74: `hold_jobs=False` for an upstream suspension or deletion (their row stays, so nothing,
+    `add` included, would ever resume a hold: their jobs keep running), and `control` is what their
+    streams are told: `account_unavailable` for a suspension, so the page says the account is
+    suspended rather than removed."""
     removal = Removal(user_id=user_id)
     ended_tokens: list[str] = []
     if user_id is not None:
@@ -301,7 +307,7 @@ def cut_off(db: Session, user_id: uuid.UUID | None) -> Removal:
         ).rowcount
         # One UPDATE for every job, never a per-job loop. A new statement, so it sees every
         # commit that the lock above waited for (a track that moved to `downloading` first).
-        removal.held_job_ids = list(
+        removal.held_job_ids = [] if not hold_jobs else list(
             db.execute(
                 update(Job)
                 .where(
@@ -329,7 +335,7 @@ def cut_off(db: Session, user_id: uuid.UUID | None) -> Removal:
     )
     if user_id is not None:
         _remember_revoked(user_id, ended_tokens)
-        events.publish_control(user_id, events.CONTROL_REVOKED)
+        events.publish_control(user_id, control)
         # Their rollup moved to `held` (the admin's "others" view shows it): the chips move on
         # `job.status`, and an open row re-reads itself on `job.state` (review round 4).
         _announce_jobs(db, user_id, removal.held_job_ids)

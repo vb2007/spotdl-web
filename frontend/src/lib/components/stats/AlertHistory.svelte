@@ -102,6 +102,7 @@
 		beat_stale: m.stats_alert_category_beat_stale,
 		worker_down: m.stats_alert_category_worker_down,
 		library: m.stats_alert_category_library,
+		upstream_sync: m.stats_alert_category_upstream_sync,
 		test: m.stats_alert_category_test
 	};
 

@@ -102,6 +102,7 @@ Diff your existing `.env` against `.env.example` and add whatever's new for v12:
 | `STALE_TRACK_AFTER_SECONDS` | Leave at the `.env.example` default (`1800`) for real production use — see §7's restart-survival test for why you might *temporarily* lower it during verification |
 | `YOUTUBE_PLAYER_CLIENTS` (v31.1, v54.2) | Optional; `app/config.py` defaults to `default` (yt-dlp's own client choice), the same as `.env.example`. v54.2 moved off v31.1's `android,web,mweb`, which by 2026-10 got no audio-only stream (GOTCHAS v54.2). Retune only if a yt-dlp player client starts failing |
 | `MATRIX_HOMESERVER_URL` / `MATRIX_ACCESS_TOKEN` / `MATRIX_ROOM_ID` (v36) | Optional; unset means app alerts are off. See [App alerts](#app-alerts-v36) |
+| `UPSTREAM_STATUS_SYNC_SECONDS` (v74) | Optional; unset is `300` (`0` under `SPOTDL_ENV=dev`), and `0` turns the sync off. See [vb2007.hu's account state](#adding-a-second-or-third-user-v17-managed-in-users-since-v69) below. Needs `"accountStatus": true` on the `spotdl` client in vb2007.hu-api's `OAUTH_CLIENTS` |
 
 A key a newer version *requires* (`${VAR:?}` in a compose file) has to be here before that
 version is merged: see [the callout above](#before-merging-a-version-that-adds-a-required-env-var).
@@ -769,15 +770,55 @@ lost, the cause is upstream: every login whose `GET /user` says `isSuperuser: fa
 again, so **the durable fix is vb2007.hu-api's `SUPERUSER_EMAIL`** (config on the upstream host),
 after which that account's next login grants it, provided its address is on the allowlist (the
 login reads it before the upstream's answer). `UPDATE users SET is_admin = true WHERE email =
-'<address>';` only bridges until that account's next login. Give the address a row on `/users` too,
+'<address>';` only bridges until that account's next login, or (v74) the status sync's next run (at most
+`UPSTREAM_STATUS_SYNC_SECONDS`) unless they're the last admin. Give the address a row on `/users` first,
 or a later `isSuperuser: false` cuts it off. **Every admin is unremovable on
 `/users`** (v72 keys "the admin" on `is_admin`), so an admin the upstream no longer calls a
-superuser keeps admin until their next login (or v74's sync). To end it at once: add their address on `/users`
+superuser keeps admin until their next login or v74's next sync. To end it at once: add their address on `/users`
 first (201 if they had no row, 409 if they had one; either way they now have one), then by hand
 `UPDATE users SET is_admin = false WHERE email = '<address>';` (their open views close within 15 s,
 the stream's re-check), and, to cut them off entirely, remove the address on `/users`, which ends
 their sessions, revokes their keys and holds their unstarted jobs. A bare `UPDATE` on an admin with
 no row would leave them off the list with their keys and pending downloads untouched.
+
+**vb2007.hu's account state reaches spotdl (v74).** Every `UPSTREAM_STATUS_SYNC_SECONDS` (300 s by
+default), beat's `sync_upstream_status` (on worker-meta) asks vb2007.hu-api about every `users` row in one
+client-authenticated call (`POST /oauth/accounts/status`, 200 addresses a request; never an `admin:read`
+key). What it does:
+
+- **Suspended or deleted upstream** (including an address changed upstream, which answers "no account"
+  for the old one): their sessions end, their open live streams close and their extension keys are
+  revoked, like a removal on `/users`, but their allowlist row stays and **no job is held**: their jobs
+  keep running. Their open tab goes to `/login`, which says the vb2007.hu account is suspended (a
+  deleted account's: that their access was removed, so they can ask you to list a new address).
+  Unsuspended upstream, they simply sign in again.
+- **Their watched playlists and artists pause** while the account is suspended or gone (`users.upstream_unavailable_at`),
+  so a gone account queues nothing new; they resume by themselves once the upstream says it's active
+  again, or at the user's next sign-in. Their existing jobs keep running.
+- **A new username** is written (a blank one never is).
+- **`isSuperuser` changed**: admin is granted or revoked as a login would (v72), but **granted only to an
+  address on `/users`** (the login never reads an off-list identity's flag), and never to a suspended one.
+  **The sync never demotes the last admin** (it logs `is the last admin … left to their next sign-in`),
+  nor ends their access: their own next sign-in applies the upstream's answer, as before v74. So a sole
+  admin who changes their vb2007.hu address keeps their session: add the new address on `/users` before
+  it ends (else: `INSERT INTO allowed_emails (email) VALUES ('<new address>');`, then sign in). A deleted account loses
+  admin too. A demoted admin with no row on `/users` is cut off as on `/users` (jobs held, adding the
+  address resumes them).
+- **The mass cut-off guard:** an answer that would cut off or demote more than half the users with
+  access or admin (and more than one) in one run cuts off and demotes nobody. worker-meta logs `cutting
+  off none of them (the mass cut-off guard)` and the Matrix room gets an `upstream_sync` alert, again
+  after each alert cooldown while it lasts. Check the upstream; if it's real, end their access by hand
+  on `/users`.
+- **No answer** (unreachable, `5xx`, `429`, a refused or unregistered client, a malformed body) changes
+  nothing. worker-meta logs it once, then once every 10 minutes while it lasts, and after an hour of it
+  the Matrix room gets one `upstream_sync` alert (when alerts are configured).
+
+Each run logs `sync_upstream_status: N account(s) answered; … cut off, … renamed, … admin gained, …
+admin lost`. **Prerequisite:** the `spotdl` client's entry in vb2007.hu-api's `OAUTH_CLIENTS` has
+`"accountStatus": true` (config on the upstream host, then recreate its `api` container); without it
+every run logs `the client isn't registered upstream with accountStatus: true`. **To turn it off:**
+`UPSTREAM_STATUS_SYNC_SECONDS=0` in `.env`, then recreate `beat` and `worker-meta` (`docker compose -f
+docker-compose.yml -f docker-compose.prod.yml --profile tunnel up -d --no-build beat worker-meta`).
 
 **`ALLOWED_EMAILS` is import-only.** The v69 migration copied it (plus `ADMIN_EMAIL`) into the
 `allowed_emails` table once, on the first `migrate` of that release; after that the app ignores

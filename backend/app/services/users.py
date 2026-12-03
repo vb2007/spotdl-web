@@ -44,6 +44,8 @@ def get_or_create_user(
         if is_admin is not None:
             user.is_admin = is_admin
         user.last_login_at = now
+        # v74: the upstream just signed them in, so the account isn't suspended or gone (any more).
+        user.upstream_unavailable_at = None
         if username:
             user.username = username
     db.flush()

@@ -1921,7 +1921,8 @@ function createQueueStore() {
 			// v69 (revoke block): this user's address was taken off the allowlist. The layout's
 			// session-ended path signs the tab out (and the other tabs with it), saying why; it
 			// resets this store once the page is gone, as it does for any 401.
-			api.accessRemoved();
+			// v74: `account_suspended` when vb2007.hu suspended the account instead.
+			api.accessRemoved(event.reason === 'account_suspended' ? event.reason : 'access_removed');
 		}
 		// 'library.progress' (v28) has nothing to do with the job/track queue this store
 		// manages -- the /library page reads it directly off its own EventSource.

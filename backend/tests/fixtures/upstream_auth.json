@@ -28,5 +28,13 @@
     "error": "invalid_client",
     "error_description": "The client credentials are missing or wrong: send them as Authorization: Basic base64(client_id:client_secret)."
   },
-  "too_many_failures": { "error": "Too many requests from this client: try again later.", "retryAfter": 840 }
+  "too_many_failures": { "error": "Too many requests from this client: try again later.", "retryAfter": 840 },
+  "_status_source": "v74: POST /oauth/accounts/status (API-3, vb2007.hu-api#576, shipped in #606/#617): the public OpenAPI's 200 example, and its 403 body.",
+  "status_ok": {
+    "accounts": [
+      { "email": "user@example.com", "exists": true, "id": "6745a1f2c3d4e5f601234567", "username": "someone", "isSuperuser": false, "suspendedAt": null },
+      { "email": "gone@example.com", "exists": false }
+    ]
+  },
+  "status_forbidden": { "error": "This client isn't allowed to check account status." }
 }
