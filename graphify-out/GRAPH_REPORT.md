@@ -1,16 +1,16 @@
 # Graph Report - dev-upstream-api-keys  (2026-12-03)
 
 ## Corpus Check
-- 479 files · ~746,443 words
+- 479 files · ~747,465 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 7318 nodes · 13277 edges · 435 communities (346 shown, 89 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 1525 edges (avg confidence: 0.77)
+- 7325 nodes · 13303 edges · 420 communities (334 shown, 86 thin omitted)
+- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 1537 edges (avg confidence: 0.77)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `af051c4a`
+- Built from commit: `6f51b077`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -350,10 +350,8 @@
 - [[_COMMUNITY__make_job|_make_job]]
 - [[_COMMUNITY_Proxy|Proxy]]
 - [[_COMMUNITY_test_download_track_age_gate_is_terminal_even_through_a_proxy|test_download_track_age_gate_is_terminal_even_through_a_proxy]]
-- [[_COMMUNITY_$libcomponentsIncomingJobs.svelte|$lib/components/IncomingJobs.svelte]]
 - [[_COMMUNITY_datetime|datetime]]
 - [[_COMMUNITY_JobSourceType|JobSourceType]]
-- [[_COMMUNITY_Path|Path]]
 - [[_COMMUNITY_ApiError|ApiError]]
 - [[_COMMUNITY_Proxy|Proxy]]
 - [[_COMMUNITY_Response|Response]]
@@ -374,35 +372,22 @@
 - [[_COMMUNITY_JobSourceType|JobSourceType]]
 - [[_COMMUNITY_Response|Response]]
 - [[_COMMUNITY_Session|Session]]
-- [[_COMMUNITY_PendingLogin|PendingLogin]]
 - [[_COMMUNITY_lockfile-stamp.mjs|lockfile-stamp.mjs]]
 - [[_COMMUNITY_$libsession|$lib/session]]
 - [[_COMMUNITY__RevokedStore|_RevokedStore]]
-- [[_COMMUNITY_test_settings_keyboard.py|test_settings_keyboard.py]]
 - [[_COMMUNITY__ensure_spotify_client|_ensure_spotify_client]]
 - [[_COMMUNITY_test_the_whole_flow_sends_the_stored_verifier_and_never_answers_a_secret|test_the_whole_flow_sends_the_stored_verifier_and_never_answers_a_secret]]
 - [[_COMMUNITY_worker.py|worker.py]]
 - [[_COMMUNITY_test_rollup.py|test_rollup.py]]
-- [[_COMMUNITY__NonClosingSession|_NonClosingSession]]
-- [[_COMMUNITY__track|_track]]
 - [[_COMMUNITY_e4a8c2f6b1d3_drop_api_keys.py|e4a8c2f6b1d3_drop_api_keys.py]]
 - [[_COMMUNITY_v72.1 — Worker Boot Memory (a booting worker fits its limit without swap)|v72.1 — Worker Boot Memory (a booting worker fits its limit without swap)]]
 - [[_COMMUNITY_Upgrading an existing deployment (manual fallback)|Upgrading an existing deployment (manual fallback)]]
-- [[_COMMUNITY__sessions|_sessions]]
-- [[_COMMUNITY_test_zipstream_is_the_version_the_zip64_fix_was_written_against|test_zipstream_is_the_version_the_zip64_fix_was_written_against]]
 - [[_COMMUNITY_test_sync_lets_a_file_line_take_the_target_of_a_manual_proxy_being_deleted|test_sync_lets_a_file_line_take_the_target_of_a_manual_proxy_being_deleted]]
-- [[_COMMUNITY__NonClosingSession|_NonClosingSession]]
-- [[_COMMUNITY_db_session|db_session]]
 - [[_COMMUNITY__imported_addresses|_imported_addresses]]
 - [[_COMMUNITY_is_proxy_transport_error|is_proxy_transport_error]]
 - [[_COMMUNITY_LookupError|LookupError]]
-- [[_COMMUNITY__Collect|_Collect]]
 - [[_COMMUNITY_celery_app.py|celery_app.py]]
 - [[_COMMUNITY_offending_flags|offending_flags]]
-- [[_COMMUNITY_spawn_watchdog|spawn_watchdog]]
-- [[_COMMUNITY__login_state_in_memory|_login_state_in_memory]]
-- [[_COMMUNITY_force_proxy|force_proxy]]
-- [[_COMMUNITY_sent|sent]]
 - [[_COMMUNITY_test_get_supported_output_options_offers_only_what_the_source_can_back|test_get_supported_output_options_offers_only_what_the_source_can_back]]
 - [[_COMMUNITY_test_beat_gets_grace_after_a_redis_outage|test_beat_gets_grace_after_a_redis_outage]]
 - [[_COMMUNITY_locales.test.js|locales.test.js]]
@@ -413,9 +398,9 @@
 ## God Nodes (most connected - your core abstractions)
 1. `$lib/api` - 204 edges
 2. `Track` - 203 edges
-3. `User` - 142 edges
+3. `User` - 143 edges
 4. `Job` - 133 edges
-5. `get_settings()` - 100 edges
+5. `get_settings()` - 101 edges
 6. `Version log` - 87 edges
 7. `DownloadedTrack` - 82 edges
 8. `make_user()` - 72 edges
@@ -441,7 +426,7 @@
 - **CI PR-checks pipeline (pytest, publish-report, compose-config, frontend)** — github_workflows_ci_pytest_job, github_workflows_ci_publish_report_job, github_workflows_ci_compose_config_job, github_workflows_ci_frontend_job [EXTRACTED 1.00]
 - **Docker Compose layered configuration (base/override/prod)** — docker_compose_doc, docker_compose_override_doc, docker_compose_prod_doc [EXTRACTED 1.00]
 
-## Communities (435 total, 89 thin omitted)
+## Communities (420 total, 86 thin omitted)
 
 ### Community 0 - "Session Auth Routes"
 Cohesion: 0.00
@@ -469,23 +454,23 @@ Nodes (33): applyItem(), artistChoices(), closeMenu(), createIcon(), ensureIcon(
 
 ### Community 6 - "Frontend API Client"
 Cohesion: 0.02
-Nodes (122): $lib/api, addAllowedEmail(), AlertCategory, AlertHistoryItem, AlertHistoryPage, AlertSettings, AlertState, AllowlistRow (+114 more)
+Nodes (119): $lib/api, addAllowedEmail(), AlertCategory, AlertHistoryItem, AlertHistoryPage, AlertSettings, AlertState, AllowlistRow (+111 more)
 
 ### Community 7 - "_FakePubSub"
 Cohesion: 0.06
 Nodes (77): DownloadedTrack, Dedup ledger, independent of `tracks` so it survives job/track deletion and powe, _FakeSettings, _library_with_row(), _mount(), _NonClosingSession, Path, A mounted downloads root, `library_dir` as library_target_dir (`earlier` as the (+69 more)
 
 ### Community 8 - "Frontend Lint Tooling"
-Cohesion: 0.09
-Nodes (71): _capture_progress(), _configure(), _make_ledger_row(), _owner(), Review: a quarantine dir equal to the downloads dir is also not *inside* it; the, v57 (L7): a copy that fails with ENOSPC is recorded as an error, and the next sw, v57 (review round 1): a known root around the downloads dir (a value saved befor, v57 (review round 1): a new library root the sweep fills is "mounted" at once, n (+63 more)
+Cohesion: 0.08
+Nodes (75): _capture_progress(), _configure(), _make_ledger_row(), _NonClosingSession, _owner(), Review: a quarantine dir equal to the downloads dir is also not *inside* it; the, v57 (L7): a copy that fails with ENOSPC is recorded as an error, and the next sw, v57 (review round 1): a known root around the downloads dir (a value saved befor (+67 more)
 
 ### Community 9 - "Proxy Service Tests"
-Cohesion: 0.08
-Nodes (65): _file(), _job(), Path, v64: a job's export, `GET /api/jobs/{id}/export.zip` and `/playlist.m3u8`.  Real, 0644, not zipstream-ng's 0600 for an added iterable: Info-ZIP restores the mode, spotdl sets no list position on an artist's album tracks, and one expansion's tr, A library move repoints the ledger's file_path (master-v3 invariant), not the tr, The open job's strip reads these (one HEAD), so a deleted file isn't counted, al (+57 more)
+Cohesion: 0.07
+Nodes (71): _file(), _job(), _ledger_reads_on_the_test_session(), _NonClosingSession, Path, v64: a job's export, `GET /api/jobs/{id}/export.zip` and `/playlist.m3u8`.  Real, 0644, not zipstream-ng's 0600 for an added iterable: Info-ZIP restores the mode, spotdl sets no list position on an artist's album tracks, and one expansion's tr (+63 more)
 
 ### Community 10 - "SSE Event Publishing"
 Cohesion: 0.04
-Nodes (68): _aware(), _make_track(), _proxied_attempt(), datetime, v20 gap: archiving is only ever reachable once a job is settled/failed/cancelled, v56 (A8, #69): once per ladder step. The first press dispatches without resettin, A manual pause has no end time, so the 429 says so instead of "the next pass"., v56 (A2): a job cancel leaves a not-found track as it is; retrying it must not s (+60 more)
+Nodes (72): One row per `download_track` invocation (v24) -- what it tried (direct vs. which, TrackAttempt, _aware(), _make_track(), _proxied_attempt(), datetime, v20 gap: archiving is only ever reachable once a job is settled/failed/cancelled, v56 (A8, #69): once per ladder step. The first press dispatches without resettin (+64 more)
 
 ### Community 11 - "Dedup Ledger & Reconciliation"
 Cohesion: 0.06
@@ -497,23 +482,23 @@ Nodes (58): covered(), ensure_sentinel(), file_lock(), _file_lock_key(), is_alre
 
 ### Community 14 - "Track Router Tests"
 Cohesion: 0.04
-Nodes (50): AllowedEmail, Who may sign in (v69): the login allowlist, managed by the admin in `/users`., _migration(), published(), v69: the login allowlist as a table the admin manages (`/users`), and what a rem, conftest's ALLOWED_EMAILS + ADMIN_EMAIL, as the migration's data step left them, v72: any user with `is_admin` is protected (a second upstream superuser too), an, Round 2: they're allowed anyway, but the row keeps them in once the upstream dem (+42 more)
+Nodes (52): AllowedEmail, Who may sign in (v69): the login allowlist, managed by the admin in `/users`., _migration(), published(), v69: the login allowlist as a table the admin manages (`/users`), and what a rem, conftest's ALLOWED_EMAILS + ADMIN_EMAIL, as the migration's data step left them, v72: any user with `is_admin` is protected (a second upstream superuser too), an, Round 2: they're allowed anyway, but the row keeps them in once the upstream dem (+44 more)
 
 ### Community 16 - "Backend Dependencies"
 Cohesion: 0.08
 Nodes (27): alembic==1.18.5, celery==5.6.3, backend/requirements.txt, fastapi==0.141.1, psycopg==3.3.4, python-json-logger==4.1.0, redis==6.4.0 (python client), spotdl==4.5.2 (+19 more)
 
 ### Community 17 - "Download Service Tests"
-Cohesion: 0.20
-Nodes (17): AgeRestrictedError, _chain_text_has(), DownloadResult, NotYetReleasedError, BaseException, Exception, Thin wrapper around spotdl's download machinery.  Never construct a `Downloader`, The matched YouTube video is age-gated ("Sign in to confirm your age"). A proper (+9 more)
+Cohesion: 0.17
+Nodes (19): RecordedAttempt, AgeRestrictedError, _chain_text_has(), DownloadResult, NotYetReleasedError, BaseException, Exception, Thin wrapper around spotdl's download machinery.  Never construct a `Downloader` (+11 more)
 
 ### Community 18 - "Proxy Router Tests"
-Cohesion: 0.05
-Nodes (52): bearer(), low_limits(), _metadata(), v53: job create for the extension -- the Spotify allowlist for key and extension, Live review: a stable code, not FastAPI's raw validation list, and never a 500 (, v75: a vb2007.hu key of the signed-in user's, with spotdl's scope; the cookie ja, v73: the token exchange answers the allowed identity; returns, per exchange, the, v73: the login limit counts every start per address (ADDRESS_LIMIT_FACTOR times (+44 more)
+Cohesion: 0.06
+Nodes (46): bearer(), low_limits(), _metadata(), v53: job create for the extension -- the Spotify allowlist for key and extension, Live review: a stable code, not FastAPI's raw validation list, and never a 500 (, v75: a vb2007.hu key of the signed-in user's, with spotdl's scope; the cookie ja, v73: the login limit counts every start per address (ADDRESS_LIMIT_FACTOR times, Review round 1 (M3): a compilation's only artist is the pseudo-artist. (+38 more)
 
 ### Community 19 - "TypeScript Config"
-Cohesion: 0.05
-Nodes (62): Job, One row per submitted URL (album/playlist/artist/track)., Review round 4: an admin's open row re-reads its status on `job.state`., test_a_removal_announces_each_held_job(), _make_job(), _owner(), Job, test_archive_jobs_age_is_measured_from_newest_track_activity_not_job_created_at() (+54 more)
+Cohesion: 0.06
+Nodes (59): Job, One row per submitted URL (album/playlist/artist/track)., _make_job(), _owner(), Job, test_archive_jobs_age_is_measured_from_newest_track_activity_not_job_created_at(), test_archive_jobs_archives_only_settled_failed_or_cancelled_jobs_for_the_owner(), test_archive_jobs_ignores_job_ids_belonging_to_another_user() (+51 more)
 
 ### Community 20 - "Alembic Env & JSON Logging"
 Cohesion: 0.17
@@ -521,7 +506,7 @@ Nodes (21): _FakeDownloader, _FakeSettings, Paths like a failed song reinit retu
 
 ### Community 22 - "Settings Router Tests"
 Cohesion: 0.09
-Nodes (46): _assert_cancelled_with_its_tracks(), _assert_cancelled_with_its_tracks_n(), _beat(), _Broker, _BrokerDown, _cancel(), _capture_job_events(), _committed_expanding_job() (+38 more)
+Nodes (48): Runs `fn(*args, **kwargs)` in a daemon thread at once. `join()` returns its resu, Thread, _assert_cancelled_with_its_tracks(), _assert_cancelled_with_its_tracks_n(), _beat(), _Broker, _BrokerDown, _cancel() (+40 more)
 
 ### Community 23 - "Master Plan Decisions"
 Cohesion: 0.06
@@ -540,36 +525,36 @@ Cohesion: 0.07
 Nodes (47): _get_client(), _key(), publish_change(), publish_changes(), Any, Redis, Session, UUID (+39 more)
 
 ### Community 29 - "Worker Router Tests"
-Cohesion: 0.24
-Nodes (18): Per-user preferences, get-or-create on first read -- same singleton-row pattern, UserSettings, clock_preference(), get_user_settings(), job_notifications_enabled(), keyboard_shortcuts_enabled(), language_preference(), Session (+10 more)
+Cohesion: 0.07
+Nodes (28): Per-user preferences, get-or-create on first read -- same singleton-row pattern, UserSettings, clock_preference(), get_user_settings(), job_notifications_enabled(), keyboard_shortcuts_enabled(), language_preference(), Session (+20 more)
 
 ### Community 30 - "Queue Store Actions"
-Cohesion: 0.06
-Nodes (51): v56 (A6): for an admin action whose path names no id (settings, worker controls,, require_admin(), _admin_routes(), _all_routes(), _api_routes(), _depends_on(), _fill(), _key() (+43 more)
+Cohesion: 0.08
+Nodes (36): _fill(), _key(), _key_inventory(), _leaves(), v70: the API key boundary, deny-by-default (master v5's locked "Extension auth", A working key of the admin's or of a plain user's (signed in first, so the admin, A route that isn't an `APIRoute` (a Starlette `Route`, a `Mount`, a websocket) r, The walk reads each route's own path and dependencies. An `include_router(prefix (+28 more)
 
 ### Community 31 - "Version Roadmap Plans"
 Cohesion: 0.10
 Nodes (37): expected(), $lib/components/ChordIndicator.svelte, Binding, BindingGroup, bindingHelpText(), BINDINGS, bindingsFor(), chordHelp() (+29 more)
 
 ### Community 32 - "Stream Router Tests"
-Cohesion: 0.19
-Nodes (25): bump_job(), cancel_job(), get_job(), _get_job_or_404(), _job_answer(), list_job_tracks(), Job, Session (+17 more)
+Cohesion: 0.12
+Nodes (44): ApiError, Principal, Who a `require_session_or_api_key` route is acting for, and how they got in., archive_jobs(), ArchiveJobsRequest, bump_job(), cancel_job(), _classify_source_type() (+36 more)
 
 ### Community 33 - "CI Workflow Jobs"
-Cohesion: 0.05
-Nodes (52): JobsPage, Page, StreamEvent, Track, TrackJobSummary, TracksPage, TrackWithJob, $lib/stores/progressCache (+44 more)
+Cohesion: 0.10
+Nodes (25): JobsPage, Page, StreamEvent, TracksPage, TrackWithJob, cancelJob, downloadingTrack(), getJob (+17 more)
 
 ### Community 34 - "App Settings Migration"
 Cohesion: 0.09
 Nodes (34): make_user(), Direct DB insert, no login round trip -- for task-level tests (beat/download/, test_another_users_unfinished_job_is_not_already_queued(), _job(), _NonClosingSession, v62 (F1): `job.status` events, a job's rollup status old -> new, published when, The chain: each event's prev_status is the previous one's status., beat's db.close() would otherwise detach objects the test still asserts against. (+26 more)
 
 ### Community 35 - "Cancelled Job Migration"
-Cohesion: 0.09
-Nodes (27): armLeakWatch(), watchForLeaks(), expectDashboardIn(), htmlLang(), signIn(), signOut(), switched(), dropFixture() (+19 more)
+Cohesion: 0.10
+Nodes (24): expectDashboardIn(), htmlLang(), signIn(), signOut(), switched(), dropFixture(), editTemplate(), makeFixture() (+16 more)
 
 ### Community 36 - "Output Dir Drop Migration"
-Cohesion: 0.08
-Nodes (38): ApiError, $lib/components/LanguageSwitch.svelte, knowsCode(), BACKEND_CODES, CLIENT_CODES, PARAMS, virtual:locale-messages, $lib/i18n/locale.svelte (+30 more)
+Cohesion: 0.07
+Nodes (51): ApiError, $lib/components/InstallApp.svelte, $lib/components/LanguageSwitch.svelte, $lib/components/RichText.svelte, textLang(), $lib/i18n/format, browserRegion(), clockExample() (+43 more)
 
 ### Community 37 - "Initial Schema Migration"
 Cohesion: 0.08
@@ -592,12 +577,12 @@ Cohesion: 0.05
 Nodes (39): devDependencies, eslint, eslint-config-prettier, @eslint/js, eslint-plugin-svelte, @fontsource/ibm-plex-mono, @fontsource/ibm-plex-sans, globals (+31 more)
 
 ### Community 45 - "spawn_watchdog"
-Cohesion: 0.17
-Nodes (24): _get_client(), job_status_event(), make_progress_callback(), publish(), publish_batch(), publish_control(), publish_job_event(), publish_job_status_event() (+16 more)
+Cohesion: 0.09
+Nodes (29): JobStatusEvent, Track, TrackJobSummary, $lib/stores/progressCache, Cache, clearProgress(), Entry, flush() (+21 more)
 
 ### Community 46 - "Postgres Backup Script"
-Cohesion: 0.15
-Nodes (27): _make_job(), _make_track(), _NonClosingSession, _owner(), _patch_session(), Job, v44: the first tick after a trip's pause runs out records its release at the pau, See test_download_task.py — download_track's db.close() would otherwise detach (+19 more)
+Cohesion: 0.13
+Nodes (31): _make_job(), _make_track(), _NonClosingSession, _owner(), _patch_session(), Job, v44: the first tick after a trip's pause runs out records its release at the pau, See test_download_task.py — download_track's db.close() would otherwise detach (+23 more)
 
 ### Community 47 - "Backend Package Init"
 Cohesion: 0.27
@@ -608,32 +593,32 @@ Cohesion: 0.06
 Nodes (26): _FakeSettings, Owner decision (2026-10-26): `/downloads/quarantine` is the shipped default and, v57 (L6): a moved library_target_dir keeps the old one as a known root., v57 (review round 2): a relative path resolves against each container's own work, Owner decision (2026-10-26): the library is mounted at /mnt/raid1/media/music in, v54.2: not spotdl's whole range. Nothing above YouTube's ~130-160k source, no, Owner decision (2026-10-27): the downloads volume is the only mount the quaranti, L2 as written (review round 5): the quarantine dir is checked on every save, use (+18 more)
 
 ### Community 49 - "Backend Package Init"
-Cohesion: 0.13
-Nodes (26): connection_target(), finalize_proxy_deletions(), lock_for_outcome(), _newest_first(), next_cooldown(), pick_proxy(), _probe_reachable(), proxy_in_use() (+18 more)
+Cohesion: 0.15
+Nodes (22): finalize_proxy_deletions(), force_proxy(), lock_for_outcome(), _newest_first(), next_cooldown(), pick_proxy(), proxy_in_use(), datetime (+14 more)
 
 ### Community 50 - "Backend Package Init"
-Cohesion: 0.12
-Nodes (27): _b64url(), begin(), binding_cookie_name(), _cache_seconds(), introspect(), IntrospectUnavailable, _key_entry(), key_id() (+19 more)
+Cohesion: 0.07
+Nodes (50): AccountUnavailable, _ask(), _b64url(), begin(), binding_cookie_name(), _body(), _cache_seconds(), exchange() (+42 more)
 
 ### Community 51 - "Backend Package Init"
 Cohesion: 0.06
 Nodes (35): 0. Method and provenance, 1. Score summary (the baseline v47 scores against), 2. Testing the "cluttered" claim, 3.1 `/`, group A: header, submit bar, IncomingJobs, Waterfall (`shots/01, 12, 14, 40, 41`), 3.2 `/`, group B: QueueControls, jobs list, tracks list (`shots/01, 08, 09, 40, 41`), 3.3 `/`, group C: expanded job and the five track-detail states, 3.4 `/`, group D: empty, loading, error, offline (`shots/09–14`), 3.5 `/settings` (`shots/42` admin, `shots/21` non-admin) (+27 more)
 
 ### Community 56 - "Planning Version Doc"
-Cohesion: 0.08
-Nodes (49): Our own session store — separate from the upstream VB-AUTH token (see v03)., UserSession, ApiKeyRef, _bearer_token(), _cleared_login_cookie(), _complete_login(), current_session(), _key_user() (+41 more)
+Cohesion: 0.07
+Nodes (55): Our own session store — separate from the upstream VB-AUTH token (see v03)., UserSession, ApiKeyRef, _bearer_token(), _cleared_login_cookie(), _complete_login(), current_session(), _key_user() (+47 more)
 
 ### Community 57 - "Auth Version Doc"
-Cohesion: 0.08
-Nodes (4): v36: Matrix alerts -- configuration, sending and redaction, the watchdog's spike, test_alerts_off_when_any_variable_is_missing_or_blank(), test_breaker_released_once_the_pause_has_passed(), test_library_alert_texts()
+Cohesion: 0.07
+Nodes (13): _attempt(), v36: Matrix alerts -- configuration, sending and redaction, the watchdog's spike, v40.1: a dead proxy pool fails attempts back to back as `other`, which says noth, Captures every PUT send_now makes instead of reaching the network., sent(), test_alerts_off_when_any_variable_is_missing_or_blank(), test_breaker_released_once_the_pause_has_passed(), test_library_alert_texts() (+5 more)
 
 ### Community 58 - "URL Expansion Version Doc"
-Cohesion: 0.08
-Nodes (61): ApiError, Principal, Who a `require_session_or_api_key` route is acting for, and how they got in., archive_jobs(), ArchiveJobsRequest, create_job(), CreateJobRequest, Response (+53 more)
+Cohesion: 0.10
+Nodes (50): Row created on first successful login (v17). The allowlist (v69: the `allowed_em, User, _alert_settings_to_dict(), _clock_to_dict(), _export_settings_to_dict(), get_alert_settings(), get_clock_settings(), get_export_settings() (+42 more)
 
 ### Community 59 - "Downloader Version Doc"
-Cohesion: 0.11
-Nodes (34): _aware(), _breaker_events(), _make_track(), _owner(), datetime, v23: NO_OUTPUT is spotdl swallowing a real AudioProviderError internally (see, v40.1, the production wedge: the streak used to survive the trip, so after every, v40.1, found on the real stack: a proxy that accepts and drops the connection (+26 more)
+Cohesion: 0.12
+Nodes (32): _aware(), _breaker_events(), _make_track(), _owner(), datetime, v23: NO_OUTPUT is spotdl swallowing a real AudioProviderError internally (see, v40.1, the production wedge: the streak used to survive the trip, so after every, v44: the stats page's breaker history is written at the trip point itself, in th (+24 more)
 
 ### Community 60 - "Proxy Cooldown Backoff"
 Cohesion: 0.06
@@ -656,16 +641,16 @@ Cohesion: 0.16
 Nodes (24): acquire_realdl(), dc(), die(), disable_env_database(), export_compose_env(), load_e2e_credentials(), lock_slot(), main() (+16 more)
 
 ### Community 65 - "library.py"
-Cohesion: 0.14
-Nodes (27): get_settings(), _address_bucket(), _bucket_address(), _count(), hit_job_create(), hit_link_resolve(), hit_login(), _key_check_bucket() (+19 more)
+Cohesion: 0.13
+Nodes (29): get_settings(), _address_bucket(), _bucket_address(), client_address(), _count(), hit_job_create(), hit_link_resolve(), hit_login() (+21 more)
 
 ### Community 66 - "v03 — Authentication"
-Cohesion: 0.09
-Nodes (47): ADMIN_GETS, clearSlate(), globalSetup(), login(), seedJob(), globalTeardown(), E2E_DIR, ENV_FILE (+39 more)
+Cohesion: 0.07
+Nodes (44): ADMIN_GETS, Note, clearSlate(), globalSetup(), seedJob(), globalTeardown(), E2E_DIR, ENV_FILE (+36 more)
 
 ### Community 67 - "v06 — Retry Engine"
-Cohesion: 0.13
-Nodes (29): cancel_track(), download_track_file(), get_track(), _get_track_or_404(), list_track_attempts(), datetime, Response, Session (+21 more)
+Cohesion: 0.12
+Nodes (32): cancel_track(), download_track_file(), get_track(), _get_track_or_404(), list_track_attempts(), list_tracks(), datetime, JobSourceType (+24 more)
 
 ### Community 68 - "v14 — Master v1 Implementation Audit"
 Cohesion: 0.15
@@ -701,11 +686,11 @@ Nodes (18): breaker_active(), breaker_tripped(), classify_error(), get_worker_st
 
 ### Community 76 - "test_events.py"
 Cohesion: 0.04
-Nodes (88): LibrarySortRun, Single-row table (v28) tracking the admin-triggered library sort & move sweep --, One row per `download_track` invocation (v24) -- what it tried (direct vs. which, TrackAttempt, download_one(), Song, Must be called from a plain sync context — search_and_download raises     Downlo, blocked_or_done() (+80 more)
+Nodes (65): download_one(), Song, Must be called from a plain sync context — search_and_download raises     Downlo, blocked_or_done(), Gate, InterleavingBroke, lock_waiters(), Real-concurrency helpers for tests on Postgres (v51).  A race needs two real ses (+57 more)
 
 ### Community 77 - "v05 — Downloader"
-Cohesion: 0.11
-Nodes (21): field(), textLang(), $lib/shareTarget, linkInField(), parseShortLink(), parseSpotifyLink(), sharedLink, ShareParams (+13 more)
+Cohesion: 0.12
+Nodes (19): $lib/shareTarget, linkInField(), parseShortLink(), parseSpotifyLink(), sharedLink, ShareParams, SHORT_HOSTS, SpotifyType (+11 more)
 
 ### Community 78 - "v07 — Proxy Rotation"
 Cohesion: 0.18
@@ -716,24 +701,24 @@ Cohesion: 0.17
 Nodes (23): _alert_sweep_finished(), _cancel_requested(), describe_conflict(), _finish(), _get_run(), _mark_in_place(), _publish_progress(), LibrarySortRun (+15 more)
 
 ### Community 80 - "library.py"
-Cohesion: 0.06
-Nodes (45): AdminStats, BreakerEvent, MyStats, RecordedWindow, StatsWindow, $lib/components/stats/CompletedColumns.svelte, flip, $lib/components/stats/FailureChannels.svelte (+37 more)
+Cohesion: 0.07
+Nodes (50): AdminStats, BreakerEvent, MyStats, RecordedWindow, StatsWindow, $lib/attempts, attemptCount(), AttemptGroup (+42 more)
 
 ### Community 81 - "v10 — Queue Controls"
 Cohesion: 0.11
 Nodes (11): Response, v65: Spotify short links (`spotify.link/<code>`) and `POST /api/links/resolve`,, _redirect(), test_a_hop_is_asked_as_validated(), test_resolve_endpoint_answers_a_short_links_target(), test_resolve_endpoint_is_rate_limited_per_user(), test_resolve_endpoint_refuses_an_api_key(), test_resolve_follows_one_hop_to_the_link_services_own_host() (+3 more)
 
 ### Community 82 - "alerts.py"
-Cohesion: 0.19
-Nodes (19): AlertsNotConfigured, _config_values(), _errcode(), format_body(), log_startup_state(), matrix_config(), MatrixConfig, missing_config_vars() (+11 more)
+Cohesion: 0.15
+Nodes (22): AlertsNotConfigured, _config_values(), _errcode(), format_body(), log_startup_state(), matrix_config(), MatrixConfig, missing_config_vars() (+14 more)
 
 ### Community 83 - "test_stream.py"
 Cohesion: 0.17
 Nodes (6): AlertSendError, `read()`'s value, or None with the outage noted when Redis is unreachable., Carries only a redacted, token-free description of what went wrong, and a 429's, v59 (O5): a Redis outage's log lines, throttled. The first failed check logs one, RedisOutageLog, Logger
 
 ### Community 84 - "v13 — Settings UI (Final)"
-Cohesion: 0.10
-Nodes (5): _cred_url(), A credentialed test URL, assembled so a secret scanner doesn't read the fake, v44, the owner's rule: one connection target, one credential. Scheme, credential, test_create_proxy_rejects_a_second_credential_for_the_same_target(), test_enabling_a_proxy_refuses_when_its_target_is_already_live()
+Cohesion: 0.09
+Nodes (7): _cred_url(), A credentialed test URL, assembled so a secret scanner doesn't read the fake, v44, the owner's rule: one connection target, one credential. Scheme, credential, v56 (A4, owner's decision): 202 and `deleting`, never picked again, PATCH refuse, test_create_proxy_rejects_a_second_credential_for_the_same_target(), test_deleting_a_proxy_a_download_is_using_waits_for_it(), test_enabling_a_proxy_refuses_when_its_target_is_already_live()
 
 ### Community 85 - "archive_jobs"
 Cohesion: 0.15
@@ -744,8 +729,8 @@ Cohesion: 0.14
 Nodes (10): Homeserver, The sending process dying mid-send: not an Exception, so nothing in it catches i, Every PUT the code makes, answered from a script (`answer(...)`; 200 once it run, WorkerKilled, The request's send hangs past its lease, a delivery pass sends the row meanwhile, test_a_delivered_test_alert_is_a_success_even_if_its_record_fails(), test_a_pass_s_success_overrides_a_test_request_s_recorded_failure(), test_a_sender_killed_mid_send_doesnt_post_twice() (+2 more)
 
 ### Community 107 - "$lib/stores/progressCache"
-Cohesion: 0.12
-Nodes (23): checkAttemptHistory(), expectView(), viewButton(), viewGroup(), Note, ADMIN_STATE, cancelUnlessSettled(), expectedAttemptVia() (+15 more)
+Cohesion: 0.15
+Nodes (23): armLeakWatch(), watchForLeaks(), checkAttemptHistory(), expectView(), viewButton(), viewGroup(), ADMIN_STATE, cancelUnlessSettled() (+15 more)
 
 ### Community 125 - "test_app_settings.py"
 Cohesion: 0.09
@@ -753,7 +738,7 @@ Nodes (15): check_not_production_database(), get_settings() runs at import in ev
 
 ### Community 126 - "conftest.py"
 Cohesion: 0.11
-Nodes (35): _admin(), _held(), _job(), _list(), _one_queued_track(), UUID, v69: what a removal does to the person's downloads, on real commits (`committed_, A held job's still-queued track, reclaimed by the stale sweep before its message (+27 more)
+Nodes (37): _admin(), _held(), _job(), _list(), _one_queued_track(), UUID, v69: what a removal does to the person's downloads, on real commits (`committed_, A held job's still-queued track, reclaimed by the stale sweep before its message (+29 more)
 
 ### Community 127 - "README.md"
 Cohesion: 0.17
@@ -768,8 +753,8 @@ Cohesion: 0.11
 Nodes (6): _aware(), v31: the exact-substring guard this replaces only caught a leak when the message, test_pick_proxy_stamps_last_used_at_on_selection(), test_record_proxy_result_failure_reads_ladder_before_incrementing(), test_record_proxy_result_failure_sets_cooldown_and_increments(), test_redact_text_strips_a_credentialed_url_embedded_in_other_text()
 
 ### Community 130 - "stream"
-Cohesion: 0.10
-Nodes (14): Accessibility & Inclusion, Brand Commitments, Capabilities and Constraints, Evidence on Hand, Operating Context, Platform, Positioning, Product (+6 more)
+Cohesion: 0.18
+Nodes (11): Accessibility & Inclusion, Brand Commitments, Capabilities and Constraints, Evidence on Hand, Operating Context, Platform, Positioning, Product (+3 more)
 
 ### Community 131 - "Base"
 Cohesion: 0.13
@@ -784,8 +769,8 @@ Cohesion: 0.14
 Nodes (16): _FakeSettings, _NonClosingSession, datetime, Wraps db_session so sync_from_file's db.close() doesn't detach objects the test, v44: the first line for a host:port wins; a later one is skipped, and a row it, A new credential for a target whose old line left the file is the same proxy:, The exact URL is still taken (proxies.url is unique) until the finalizer removes, test_sync_from_file_adds_new_and_disables_removed() (+8 more)
 
 ### Community 134 - "conftest.py"
-Cohesion: 0.09
-Nodes (27): v73: a whole sign-in through the real start and callback, the upstream's token e, sign_in_as(), test_a_removed_address_cant_sign_in(), test_an_added_address_signs_in_on_its_next_attempt(), test_re_adding_restores_the_same_user(), _admin_answers(), v73: "Sign in with vb2007.hu" through the router: `/api/auth/login/start` and `/, Start, the upstream's token call (mocked at the transport, answering the nonce t (+19 more)
+Cohesion: 0.07
+Nodes (28): binding(), TestClient, v73: signing a test client in through the real `/api/auth/login/start` and `/cal, What the state store holds for `state`, read without spending it or checking a b, The client's binding cookie for the sign-in `state` names., v73: a whole sign-in through the real start and callback, the upstream's token e, sign_in_as(), stored() (+20 more)
 
 ### Community 135 - "auth.py"
 Cohesion: 0.10
@@ -796,12 +781,12 @@ Cohesion: 0.12
 Nodes (16): BreakerEvent, One row per circuit-breaker transition (v44), the history behind the admin stats, Review round 1: a trip from before the window whose scheduled pause reaches into, test_a_straddling_trip_released_before_the_window_comes_with_its_release(), v40.1: a release used to keep the streak, so the first failure after it re-tripp, v44: the admin's button ends a running pause and records it as a manual release., v56 (A7): the client gets "active, N seconds left" decided on the server's clock, beat records an expired trip's release on its next tick (v44); until then the (+8 more)
 
 ### Community 137 - "_ensure_spotify_client"
-Cohesion: 0.11
-Nodes (24): focusRowByKeys(), HELD_TRACKS, method(), overlayEntries(), sent(), typeSearch(), url(), openByKeyboard() (+16 more)
+Cohesion: 0.10
+Nodes (26): focusRowByKeys(), HELD_TRACKS, method(), overlayEntries(), sent(), typeSearch(), url(), openByKeyboard() (+18 more)
 
 ### Community 138 - "README.md"
-Cohesion: 0.12
-Nodes (22): CascadeAmbiguous, CascadeInvalid, CascadeNotFound, CascadeUnavailable, is_short_link(), parse(), Spotify URL allowlist, normalization and server-side cascades (v53).  `parse` ac, The cascade doesn't apply to this kind of link (an album's album, a playlist's a (+14 more)
+Cohesion: 0.11
+Nodes (24): CascadeAmbiguous, CascadeInvalid, CascadeNotFound, CascadeUnavailable, is_short_link(), parse(), Spotify URL allowlist, normalization and server-side cascades (v53).  `parse` ac, The cascade doesn't apply to this kind of link (an album's album, a playlist's a (+16 more)
 
 ### Community 139 - "test_rollup.py"
 Cohesion: 0.25
@@ -813,7 +798,7 @@ Nodes (16): AlertOutbox, One row per alert raised (v59), the durable record of w
 
 ### Community 141 - "spotdl-web — Master Plan v3"
 Cohesion: 0.12
-Nodes (20): _answer(), _install(), `an-entry-short`: two addresses asked, one answered. A missing entry isn't "dele, Not an httpx.HTTPError (review round 1): still no verdict, never an escaped exce, A streak's keys outlive a pause (the sync off, no users): a failure that long af, The write is conditional on the name this run read, like the admin flag (review, Review round 4: the alerted flag never outlives an alert that wasn't recorded., _status() (+12 more)
+Nodes (10): $lib/components/stats/CompletedColumns.svelte, flip, $lib/components/stats/FailureChannels.svelte, breakerLine, heldSeconds, mono, reading, shown (+2 more)
 
 ### Community 142 - "v28 — Library Sort & Move"
 Cohesion: 0.11
@@ -828,8 +813,8 @@ Cohesion: 0.11
 Nodes (18): Architecture, Development environments, graphify, Invariants — break these and things fail silently, Job rollup status (v2) — two derived axes, never one stored flag, Locked decisions (settled — don't re-litigate without asking), Maintaining this file, Master v2 additions (+10 more)
 
 ### Community 145 - "v23 — Download Reliability & Live-View Correctness"
-Cohesion: 0.09
-Nodes (59): create_session(), _keeper(), _pending_job(), Job, v74: the upstream status sync. `upstream_auth.account_status` against API-3's do, The login never reads an off-list identity's `isSuperuser`; the sync mustn't eit, A deleted account is no superuser (owner's decision): kept, it would stay always, An upstream that knows `accounts` (address -> its fields; None or absent: no acc (+51 more)
+Cohesion: 0.06
+Nodes (82): create_session(), _answer(), _install(), _keeper(), _NonClosing, _pending_job(), Job, v74: the upstream status sync. `upstream_auth.account_status` against API-3's do (+74 more)
 
 ### Community 146 - "worker.py"
 Cohesion: 0.26
@@ -852,27 +837,27 @@ Cohesion: 0.15
 Nodes (14): _FakeSongTracker, The whole enforcement mechanism (v17): a call site that forgets the owner fails, A call site with no song metadata to offer (job-level actions, tests) must not, v62 (F10): the run a downloading event belongs to, as ISO text., v62 (F1): prev_status absent (unknown) is not the same as null (a new job)., test_make_progress_callback_publishes_downloading_progress(), test_publish_job_event_shape(), test_publish_job_status_event_shape() (+6 more)
 
 ### Community 151 - "v26 — ID3 Tag Integrity"
-Cohesion: 0.11
-Nodes (17): 1. World and thesis, 2. Palette, 3. Type system, 4. Spacing scale, 5. Motion, 7. Accessibility (confirmed hard requirement, PRODUCT.md), 8. Known, accepted gaps (do not silently "fix" without re-reading this section first), 9. Sidecar (+9 more)
+Cohesion: 0.17
+Nodes (11): 1. World and thesis, 3. Type system, 4. Spacing scale, 5. Motion, 7. Accessibility (confirmed hard requirement, PRODUCT.md), 8. Known, accepted gaps (do not silently "fix" without re-reading this section first), 9. Sidecar, Control height (v47) (+3 more)
 
 ### Community 152 - "Job"
-Cohesion: 0.17
-Nodes (5): FakeRedis, _Pipeline, The few commands services/rate_limit.py and (v73) the sign-in state store use, w, v75: the key-check limit's refund., v73: the sign-in state store's `SET ... EX`.
+Cohesion: 0.10
+Nodes (11): fake_redis(), FakeRedis, _Pipeline, Shared v53 test helpers: an in-memory stand-in for the rate limiter's Redis, a b, v75: vb2007.hu's `POST /oauth/introspect` (API-2's documented answers), for keys, A key of `email`'s holding spotdl's scope (or `scopes`); `[]` is a key without i, The few commands services/rate_limit.py and (v73) the sign-in state store use, w, v75: only the key-check limit's refund script (rate_limit._REFUND): DECR a live (+3 more)
 
 ### Community 153 - "v27 — Direct File Downloads"
-Cohesion: 0.08
-Nodes (32): $lib/components/JobRow.svelte, failed, handleCheckNow(), handleExport(), handleRetryFailed(), handleRetryNotFound(), handleUnarchive(), handleWatch() (+24 more)
+Cohesion: 0.09
+Nodes (31): $lib/components/JobRow.svelte, failed, handleCheckNow(), handleExport(), handleRetryFailed(), handleRetryNotFound(), handleUnarchive(), handleWatch() (+23 more)
 
 ### Community 154 - "test_events.py"
-Cohesion: 0.12
-Nodes (23): latest_attempt_number(), previous_was_transport_failure(), _proxy_label(), datetime, NetworkPath, Proxy, Session, TrackErrorType (+15 more)
+Cohesion: 0.13
+Nodes (21): latest_attempt_number(), previous_was_transport_failure(), _proxy_label(), datetime, NetworkPath, Proxy, Session, TrackErrorType (+13 more)
 
 ### Community 155 - "c1a9f0e2b3d4_add_no_output_track_error_type.py"
-Cohesion: 0.06
-Nodes (52): @fontsource/ibm-plex-sans/400.css, @fontsource/ibm-plex-sans/500.css, @fontsource/ibm-plex-sans/600.css, TrackState, $lib/components/AdminOnlyNotice.svelte, $lib/components/AmbientField.svelte, $lib/components/ConfirmDialog.svelte, $lib/components/Countdown.svelte (+44 more)
+Cohesion: 0.05
+Nodes (50): @fontsource/ibm-plex-sans/400.css, @fontsource/ibm-plex-sans/500.css, @fontsource/ibm-plex-sans/600.css, TrackState, workerStatus, $lib/components/AdminOnlyNotice.svelte, $lib/components/AmbientField.svelte, $lib/components/Countdown.svelte (+42 more)
 
 ### Community 156 - "track_counts"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (17): 1. Download and register the runner (already done), 2. Install OS-level runner dependencies, 3. Run it as a persistent service, not an interactive session, 4. Verify registration, 5. Project test dependencies, 6. What the workflows actually run, 7. Caching across runs — already automatic, no workflow change needed, 8. Human-readable test reports (+9 more)
 
 ### Community 157 - "a1c7f4d8e2b0_add_username_to_users.py"
@@ -905,11 +890,11 @@ Nodes (14): Architecture, Auth API — verified findings, Context, Locked decisi
 
 ### Community 164 - "archive_jobs"
 Cohesion: 0.07
-Nodes (35): recordingContext(), JobStatusEvent, $lib/notifications, adopt(), checkOwnStream(), connectOwnStream(), decided, isSettle() (+27 more)
+Nodes (35): recordingContext(), resolve(), $lib/notifications, adopt(), checkOwnStream(), connectOwnStream(), decided, isSettle() (+27 more)
 
 ### Community 165 - "_get_or_create_run"
-Cohesion: 0.17
-Nodes (24): $lib/attempts, attemptCount(), AttemptGroup, attemptPath, attemptVia(), formatCountdown(), formatDuration(), groupAttempts() (+16 more)
+Cohesion: 0.21
+Nodes (15): v56 (A6): for an admin action whose path names no id (settings, worker controls,, require_admin(), _admin_routes(), _all_routes(), _api_routes(), _depends_on(), _methods(), APIRoute (+7 more)
 
 ### Community 166 - "list_jobs"
 Cohesion: 0.27
@@ -948,8 +933,8 @@ Cohesion: 0.23
 Nodes (11): _make_job(), v18's `GET /api/jobs` -- every parameter tested in combination, not one at a tim, The plan's own "Done when" standard, taken literally: search + status filter +, test_counts_by_status_reflects_other_filters_but_not_the_status_filter_itself(), test_include_archived_toggle_composes_with_search(), test_job_listing_embeds_owner_username_when_set(), test_scope_track_all_users_flag_from_non_admin_is_ignored(), test_scope_track_on_jobs_endpoint_matches_get_tracks_endpoint() (+3 more)
 
 ### Community 175 - "_event_stream"
-Cohesion: 0.33
-Nodes (7): login_start(), `frontend/src/lib/nextPath.ts`'s `safeNext`, server-side: where a sign-in may go, A start that can't send the browser on: back to /login, which says why (a JSON e, v73: "Sign in with vb2007.hu". Keeps the sign-in's state, PKCE verifier, nonce a, safe_next(), _to_login_page(), RedirectResponse
+Cohesion: 0.20
+Nodes (9): connection_target(), _probe_reachable(), Best-effort TCP connect so an obviously dead entry isn't picked: at sync time fo, Run once on worker-meta boot (see celery_app.py). Upserts proxies.txt's URLs as, The host:port a proxy URL dials, whatever its scheme or credentials (v44, the, sync_from_file(), _reconcile_disk_on_boot(), _sync_proxies_on_boot() (+1 more)
 
 ### Community 176 - "force_family"
 Cohesion: 0.21
@@ -968,8 +953,8 @@ Cohesion: 0.26
 Nodes (12): _aware(), breaker_released(), due_backlog(), _hhmm(), last_consumed(), datetime, The trip's pause is over and nothing else holds downloads: a manual pause still, (oldest due time, how many) over the tracks that should be with worker-dl by now (+4 more)
 
 ### Community 180 - "proxies.py"
-Cohesion: 0.20
-Nodes (3): v56 (A5): 1..36500 (the /account form's own bound), else 422. Before v56 only a, test_retention_settings_are_isolated_per_user(), test_update_retention_settings_rejects_a_value_out_of_range()
+Cohesion: 0.17
+Nodes (5): v56 (A5): 1..36500 (the /account form's own bound), else 422. Before v56 only a, v56 (A5): `retention_days=10**9` used to be stored, and the hourly sweep's     `, test_a_huge_retention_value_no_longer_breaks_the_archive_sweep(), test_retention_settings_are_isolated_per_user(), test_update_retention_settings_rejects_a_value_out_of_range()
 
 ### Community 181 - "Upgrading an existing deployment (manual fallback)"
 Cohesion: 0.13
@@ -1028,12 +1013,12 @@ Cohesion: 0.44
 Nodes (9): _format(), _make_record(), LogRecord, Structured JSON logging (v12). The one contract that matters most here: a creden, test_credentialed_url_in_exception_traceback_is_redacted(), test_credentialed_url_in_message_is_redacted(), test_no_task_context_outside_a_running_task(), test_plain_message_passes_through_unchanged() (+1 more)
 
 ### Community 195 - "$lib/components/IncomingJobs.svelte"
-Cohesion: 0.05
-Nodes (63): onFocusIn(), onFocusOut(), $lib/keyboard/lists, actionsOf(), applyTabOrder(), awaitFallback(), awaitingFocus, collapseFocused() (+55 more)
+Cohesion: 0.06
+Nodes (61): $lib/keyboard/lists, actionsOf(), applyTabOrder(), awaitFallback(), awaitingFocus, collapseFocused(), currentRowId(), focusCurrent() (+53 more)
 
 ### Community 196 - "v41 — Dashboard Redesign"
-Cohesion: 0.11
-Nodes (8): _login(), v46: the per-user interface language and time format., Owner's answer on PR #68: a saved language can be cleared, and the browser decid, Owner's rule: the browser decides until the user picks a language on /account; s, v73: a sign-in whose callback body carries `extra` too., test_language_goes_back_to_automatic(), test_me_reports_no_language_without_creating_a_settings_row(), test_signing_in_saves_no_language()
+Cohesion: 0.33
+Nodes (7): _make_job(), v18's cursor (keyset) pagination -- the specific failure mode it exists to avoid, The concrete failure offset pagination has: mutating rows *before* the still-, test_malformed_cursor_returns_400_not_500(), test_nullable_sort_key_keeps_nulls_last_regardless_of_direction(), test_pages_stay_correct_when_a_row_is_archived_between_fetches(), test_paging_forward_through_every_job_visits_each_exactly_once()
 
 ### Community 197 - "v42 — Secondary Surfaces Redesign"
 Cohesion: 0.20
@@ -1044,8 +1029,8 @@ Cohesion: 0.20
 Nodes (9): Deploy notes, Done when, Files owned, Out of scope, Scope, Target layout, Tasks, v49 — CI Workflow Chain: Run Only What Has Work to Do (+1 more)
 
 ### Community 199 - "v46 — UI Polish & Design-System Record"
-Cohesion: 0.11
-Nodes (22): logout(), resolve(), handlePause(), handleRelease(), apiErrorText(), $lib/session, announceSession(), leavingSession() (+14 more)
+Cohesion: 0.07
+Nodes (35): logout(), $lib/components/ConfirmDialog.svelte, $lib/components/IncomingJobs.svelte, confirmCancelTuning(), confirmCancelTuningFlow(), dismissButtons(), handleCancel(), handleRetry() (+27 more)
 
 ### Community 200 - "v47 — Master v4 Hardening & Close"
 Cohesion: 0.36
@@ -1060,8 +1045,8 @@ Cohesion: 0.22
 Nodes (9): _downloading_through(), A cancel leaves the download running to its end (cancel's semantics), so a proxy, v56 (A4) on v55 (E3): beat's stale reclaim sets a `downloading` track `waiting`, An earlier attempt's proxy on a track now `waiting` (its attempt failed and ende, test_a_proxy_behind_a_cancelled_download_still_running_is_in_use(), test_a_proxy_behind_a_reclaimed_download_still_running_is_in_use(), test_a_waiting_tracks_old_proxy_isnt_in_use(), test_finalize_deletes_a_waiting_proxy_only_once_its_download_is_done() (+1 more)
 
 ### Community 203 - "b35d4e2a9c10_track_attempt_warning_message.py"
-Cohesion: 0.08
-Nodes (35): Row created on first successful login (v17). The allowlist (v69: the `allowed_em, User, get_output_options(), The real, live set of format/bitrate values the installed spotdl accepts --, channel_for(), control_channel_for(), v72: closed without `session.revoked` (that would log the page out); the page re, The safety net: no control message arrives at all, and the periodic re-check end (+27 more)
+Cohesion: 0.06
+Nodes (55): channel_for(), control_channel_for(), _get_client(), job_status_event(), make_progress_callback(), publish(), publish_batch(), publish_control() (+47 more)
 
 ### Community 204 - "download_track"
 Cohesion: 0.24
@@ -1088,8 +1073,8 @@ Cohesion: 0.36
 Nodes (7): add_to_allowlist(), AllowlistAdd, list_allowlist(), Response, Session, The login allowlist, managed by the admin (v69): `/users` reads and edits it her, remove_from_allowlist()
 
 ### Community 210 - "test_worker_busy_reflects_any_users_downloading_track"
-Cohesion: 0.07
-Nodes (39): _age_out(), cache(), _me(), v75: a Bearer key is a vb2007.hu `vbk_` key with spotdl's app scope, checked by, As a login: the allowlist is read before any `users` row is made., For /account's "Create a key on vb2007.hu" link: `<client id>:submit`., Review round 1: before v75 only a login made a row; now a key may have made it f, The in-memory Redis upstream_auth uses (conftest), so the key cache can be read (+31 more)
+Cohesion: 0.06
+Nodes (42): _age_out(), cache(), _me(), v75: a Bearer key is a vb2007.hu `vbk_` key with spotdl's app scope, checked by, As a login: the allowlist is read before any `users` row is made., For /account's "Create a key on vb2007.hu" link: `<client id>:submit`., Review round 1: before v75 only a login made a row; now a key may have made it f, The in-memory Redis upstream_auth uses (conftest), so the key cache can be read (+34 more)
 
 ### Community 211 - "_NonClosing"
 Cohesion: 0.39
@@ -1112,8 +1097,8 @@ Cohesion: 0.25
 Nodes (7): Design notes, Done when, Endpoints, Job rollup status (the model from the master plan), Killing the N+1 properly, Scope, v18 — Job-Centric API
 
 ### Community 217 - "Upgrading an existing deployment (manual fallback)"
-Cohesion: 0.33
-Nodes (3): _NonClosing, The task on the test's session, switched on, its control publishes recorded., sync()
+Cohesion: 0.25
+Nodes (3): spotdl-web, Status, Where to read next
 
 ### Community 218 - "test_app_settings.py"
 Cohesion: 0.25
@@ -1196,8 +1181,8 @@ Cohesion: 0.29
 Nodes (6): Audience and job, Constraints, Direction (owner-approved, 2026-10-17), Resolved (v67, 2026-11-02), Scope and mode, v66: their own (owner-approved, 2026-10-30)
 
 ### Community 239 - "list_tracks"
-Cohesion: 0.12
-Nodes (26): admin_client(), admin_user(), authenticated_client(), client(), _drop(), _ipv6_routable(), _login(), _maintenance_engine() (+18 more)
+Cohesion: 0.07
+Nodes (37): admin_client(), admin_user(), authenticated_client(), client(), _Collect, db_session(), _drop(), _end_other_sessions() (+29 more)
 
 ### Community 240 - "spotdl-web — Accumulated Gotchas (master v1, v01–v13)"
 Cohesion: 0.29
@@ -1228,20 +1213,20 @@ Cohesion: 0.29
 Nodes (6): Done when, Host pre-flight (one-time, done as part of this slice — see `docs/RELEASE_PIPELINE.md`), Out of scope, flagged for later, Scope, v21 — Release Automation, Why
 
 ### Community 247 - "Architecture"
-Cohesion: 0.12
-Nodes (29): CANCEL_TRACKS, confirmPerforms(), expectCancelDoesNothing(), Guarded, SUBMISSION_TRACKS, keysSection(), dropFixture(), Fixture (+21 more)
+Cohesion: 0.11
+Nodes (33): CANCEL_TRACKS, confirmPerforms(), expectCancelDoesNothing(), Guarded, SUBMISSION_TRACKS, keysSection(), dropFixture(), Fixture (+25 more)
 
 ### Community 248 - "_NonClosingSession"
-Cohesion: 0.20
-Nodes (10): binding(), TestClient, v73: signing a test client in through the real `/api/auth/login/start` and `/cal, What the state store holds for `state`, read without spending it or checking a b, The client's binding cookie for the sign-in `state` names., stored(), v73: the `SPOTDL_LOGIN` cookie belongs to the host the start ran on, so the call, test_a_next_off_the_share_page_is_dropped() (+2 more)
+Cohesion: 0.33
+Nodes (6): v73: the token exchange answers the allowed identity; returns, per exchange, the, Review round 1 (M1), v73: counted at the start, before the upstream is ever aske, A state or code no one can have (a lone surrogate, a NUL) is refused before it r, _signs_in_as_allowed(), test_a_callback_counts_before_the_upstream_is_asked(), test_an_impossible_callback_is_refused_not_a_500()
 
 ### Community 249 - "BreakerEvent"
 Cohesion: 0.70
 Nodes (4): base32(), freshTotp(), lastStep(), totp()
 
 ### Community 250 - "start_login"
-Cohesion: 0.19
-Nodes (22): v73: `GET /api/auth/login/start` (its `SPOTDL_LOGIN_<state hash>` cookie lands i, start_login(), _answer_bytes(), _assert_refused(), _exchange_answers(), _off_list_reference(), Login CSRF: a callback URL carrying someone else's state and code never signs th, v73: the address limit counts each start (a sign-in costs one: its callback does (+14 more)
+Cohesion: 0.11
+Nodes (38): v73: `GET /api/auth/login/start` (its `SPOTDL_LOGIN_<state hash>` cookie lands i, start_login(), _answer_bytes(), _assert_refused(), _exchange_answers(), _login_cookie_cleared(), _off_list_reference(), v73: "Sign in with vb2007.hu" through the router: `/api/auth/login/start` and `/ (+30 more)
 
 ### Community 251 - "v70 — Master v5 Hardening & Close"
 Cohesion: 0.29
@@ -1345,7 +1330,7 @@ Nodes (7): Deploy notes, Done when, Files owned, Out of scope, Scope, Tasks, v72
 
 ### Community 276 - "b6dde562e77a_add_trigram_search_indexes.py"
 Cohesion: 0.33
-Nodes (3): _NonClosingSession, Wraps db_session so download_track's db.close() doesn't detach objects the test, test_download_track_unknown_track_is_a_noop()
+Nodes (6): 2. Palette, Amber on chrome: the v40 decision (v39 F10, amendment A5), Chassis / ground, Focus, Signal-condition colors — the semantic core of the system, Text
 
 ### Community 277 - "TrackAttempt"
 Cohesion: 0.33
@@ -1460,8 +1445,8 @@ Cohesion: 0.33
 Nodes (5): Done when, Out of scope, Scope, Tasks, v70 — Master v5 Hardening & Close
 
 ### Community 305 - "serializers.py"
-Cohesion: 0.12
-Nodes (22): InvalidListParams, list_jobs(), JobSourceType, Session, Paginated/filtered/sorted/searchable job listing (v18) -- `GET /api/jobs` (scope, _sort_key(), _sort_value(), job_to_dict() (+14 more)
+Cohesion: 0.17
+Nodes (15): job_to_dict(), _proxy_label(), Job, Session, UUID, Shared REST projections for Job/Track — deliberate projections rather than expos, proxies.redact() raises on a malformed port (urlsplit's .port), and sync_from_fi, `proxy_label` is the `proxies.redact()` form stored with the row (v56, A4: it ou (+7 more)
 
 ### Community 306 - "Response"
 Cohesion: 0.50
@@ -1472,8 +1457,8 @@ Cohesion: 0.25
 Nodes (7): Deploy notes, Done when, Files owned, Out of scope, Scope, Tasks, v73 — Sign in with vb2007.hu
 
 ### Community 308 - "Response"
-Cohesion: 0.10
-Nodes (26): _classify_source_type(), list_jobs(), JobSourceType, `scope=track` (the master plan's job/track toggle, "Tracks" position) delegates, _event_stream(), StreamingResponse, `ok`, `revoked` (the owner's address is off the allowlist) or `ended` (the sessi, _session_status() (+18 more)
+Cohesion: 0.07
+Nodes (41): _event_stream(), StreamingResponse, `ok`, `revoked` (the owner's address is off the allowlist) or `ended` (the sessi, _session_status(), stream(), InvalidListParams, list_jobs(), JobSourceType (+33 more)
 
 ### Community 309 - "__init__.py"
 Cohesion: 0.40
@@ -1508,8 +1493,8 @@ Cohesion: 0.40
 Nodes (4): Audience and job, Constraints, Direction, Scope and mode
 
 ### Community 317 - "Response"
-Cohesion: 0.17
-Nodes (18): _ClosingStreamingResponse, _count_headers(), export_playlist(), export_zip(), _plan(), Response, Session, UUID (+10 more)
+Cohesion: 0.12
+Nodes (23): Admin-only, answering a non-admin exactly like a route that doesn't exist (v44's, require_admin_hidden(), v56 (A6): for an admin route whose path names an id (a job's priority or bump, o, require_admin_hidden(), _ClosingStreamingResponse, _count_headers(), export_playlist(), export_zip() (+15 more)
 
 ### Community 318 - "Session"
 Cohesion: 0.40
@@ -1540,8 +1525,8 @@ Cohesion: 0.25
 Nodes (4): _FakeMarkers, markers(), The two commands watch.py's run marker uses, with real expiry., test_cancelling_a_watched_job_ends_its_watch()
 
 ### Community 329 - "Session"
-Cohesion: 0.18
-Nodes (11): v57 (L2): a library saved before v57 inside the downloads dir is refused at the, Owner decision (2026-10-27): a quarantine dir saved before the rule, outside the, v57 (L1): the flag only; the sweep stops at its next file boundary., _stub_sort_library(), test_cancel_sort_flags_the_running_sweep(), test_start_sort_allowed_again_once_previous_run_is_idle(), test_start_sort_clears_the_previous_sweeps_cancel(), test_start_sort_enqueues_the_task_and_marks_running() (+3 more)
+Cohesion: 0.16
+Nodes (13): LibrarySortRun, Single-row table (v28) tracking the admin-triggered library sort & move sweep --, v57 (L2): a library saved before v57 inside the downloads dir is refused at the, Owner decision (2026-10-27): a quarantine dir saved before the rule, outside the, v57 (L1): the flag only; the sweep stops at its next file boundary., _stub_sort_library(), test_cancel_sort_flags_the_running_sweep(), test_start_sort_allowed_again_once_previous_run_is_idle() (+5 more)
 
 ### Community 330 - "my_stats"
 Cohesion: 0.16
@@ -1551,14 +1536,6 @@ Nodes (15): _bucket_starts(), contributed_files(), epoch_bucket, _failure_series
 Cohesion: 0.24
 Nodes (5): BeforeInstallPromptEvent, installHint(), installPrompt(), promptInstall(), Window
 
-### Community 333 - "exchange"
-Cohesion: 0.14
-Nodes (16): AccountUnavailable, _body(), exchange(), Identity, Response, RateLimited, `POST /oauth/token` with the code, the verifier and spotdl's client credentials,, What the token exchange told a login. `username` None: none, or not a usable str (+8 more)
-
-### Community 349 - "is_proxy_transport_error"
-Cohesion: 0.23
-Nodes (16): apply_cursor(), cursor_for_row(), decode_cursor(), _decode_value(), encode_cursor(), _encode_value(), InvalidCursor, _non_nullable_where() (+8 more)
-
 ### Community 350 - "sent"
 Cohesion: 0.46
 Nodes (7): firstItemLink(), identify(), linkItem(), mount(), parseItem(), text(), last
@@ -1567,21 +1544,9 @@ Nodes (7): firstItemLink(), identify(), linkItem(), mount(), parseItem(), text()
 Cohesion: 0.29
 Nodes (12): cancel_sort(), check_library_paths(), _get_or_create_run(), LibrarySortRun, Session, v57 (L1): asks the running sweep to stop. It stops between files, never mid-file, v57 (L2): 422 `library_path_not_absolute` for a relative library or quarantine d, Progress while running, the last finished sweep's report once it's IDLE again -- (+4 more)
 
-### Community 363 - "$lib/components/IncomingJobs.svelte"
-Cohesion: 0.28
-Nodes (9): $lib/components/IncomingJobs.svelte, confirmCancelTuning(), confirmCancelTuningFlow(), dismissButtons(), handleCancel(), handleRetry(), keepFocus(), restoreFocus() (+1 more)
-
-### Community 366 - "Path"
-Cohesion: 0.20
-Nodes (6): fake_redis(), Shared v53 test helpers: an in-memory stand-in for the rate limiter's Redis, a b, v75: vb2007.hu's `POST /oauth/introspect` (API-2's documented answers), for keys, A key of `email`'s holding spotdl's scope (or `scopes`); `[]` is a key without i, upstream_keys(), UpstreamKeys
-
 ### Community 374 - "get_downloader"
 Cohesion: 0.22
 Nodes (8): get_downloader(), get_supported_output_options(), NetworkPath, The format/bitrate values the settings UI offers and the API accepts (v54.2): on, The output formats and qualities this app offers (v54.2).  YouTube (and YouTube, What to hand spotdl for `bitrate`. "best" is ours, not spotdl's: "disable" makes, spotdl_bitrate(), Downloader
-
-### Community 395 - "PendingLogin"
-Cohesion: 0.32
-Nodes (7): _pending(), PendingLogin, The sign-in `state` names, if this browser started it (`binding`, its cookie's v, A started sign-in, read back once by its `state`. The verifier and nonce stay ou, Whether this browser started it: its binding cookie hashes to the stored one., take(), test_a_pending_sign_ins_repr_never_shows_its_secrets()
 
 ### Community 401 - "_ensure_spotify_client"
 Cohesion: 0.29
@@ -1595,14 +1560,6 @@ Nodes (9): _is_busy(), pause_worker(), Session, `worker-dl` runs `--concurrency=
 Cohesion: 0.29
 Nodes (8): _make_job_with_tracks(), v18's rollup status -- both derivations (`rollup.derive_rollup`, used by the sin, Same branches, proven through the real single-job HTTP response (`GET     /api/j, Same branches again, this time through `GET /api/jobs?status=...` -- the SQL, test_bare_settled_status_filter_matches_both_outcomes(), test_derive_rollup_matches_every_named_branch(), test_job_to_dict_status_field_matches_every_named_branch(), test_list_jobs_status_filter_matches_every_named_branch_via_sql()
 
-### Community 405 - "_NonClosingSession"
-Cohesion: 0.29
-Nodes (4): _ledger_reads_on_the_test_session(), _NonClosingSession, db_session for the stream's own short read: its close() would detach the test's, The export's own short ledger reads (a file that moved before its stat or mid-st
-
-### Community 406 - "_track"
-Cohesion: 0.43
-Nodes (7): _attempt(), v40.1: a dead proxy pool fails attempts back to back as `other`, which says noth, test_lookup_failures_never_make_a_spike(), test_proxy_transport_failures_never_make_a_spike(), test_spike_fires_on_n_consecutive_same_type_failures(), test_spike_needs_one_error_type_and_the_window(), _track()
-
 ### Community 408 - "v72.1 — Worker Boot Memory (a booting worker fits its limit without swap)"
 Cohesion: 0.25
 Nodes (7): Deploy notes, Done when, Files owned, Out of scope, Scope, Tasks, v72.1 — Worker Boot Memory (a booting worker fits its limit without swap)
@@ -1610,18 +1567,6 @@ Nodes (7): Deploy notes, Done when, Files owned, Out of scope, Scope, Tasks, v72
 ### Community 409 - "Upgrading an existing deployment (manual fallback)"
 Cohesion: 0.29
 Nodes (7): 1. Pull the merged code, 2. Update `.env`, 3. Migrate the downloads directory (one-time, before first boot with the new bind mount), 4. Bring up the stack with the production overlay, 5. Configure the Cloudflare Tunnel (Zero Trust dashboard), 6. Verify, Upgrading an existing deployment (manual fallback)
-
-### Community 410 - "_sessions"
-Cohesion: 0.33
-Nodes (7): _login_cookie_cleared(), Each sign-in has its own binding cookie: two tabs signing in at once (or a start, v73 (review round 1): a refusal of this browser's own sign-in answers its `next`, _sessions(), test_a_refused_sign_in_says_where_it_was_for(), test_a_sign_in_sets_the_session_and_me_returns_the_identity(), test_two_sign_ins_in_one_browser_both_finish()
-
-### Community 413 - "_NonClosingSession"
-Cohesion: 0.29
-Nodes (4): _NonClosingSession, Same wrapper test_download_task.py uses -- db.close() inside the task must not, A crash outside the per-row loop entirely (e.g. loading library settings) must, test_sort_library_resets_to_idle_when_settings_load_raises()
-
-### Community 414 - "db_session"
-Cohesion: 0.33
-Nodes (6): db_session(), _end_other_sessions(), _ignore_isolation_level(), `app.db.begin_snapshot` switches its session to REPEATABLE READ, which Postgres, One outer transaction per test, rolled back at the end. The code under test comm, Terminates every other session on the run's database: one a failed test left ope
 
 ### Community 415 - "_imported_addresses"
 Cohesion: 0.50
@@ -1636,20 +1581,12 @@ Cohesion: 0.40
 Nodes (5): test_download_one_reraises_a_search_miss_spotdl_swallowed(), test_download_one_restores_the_cached_downloaders_progress_handler(), test_classify_error_maps_known_exception_types(), test_is_proxy_transport_error_walks_the_chain(), LookupError
 
 ### Community 419 - "celery_app.py"
-Cohesion: 0.14
-Nodes (9): AlertWatchdogStep, v36: same explicit-env-var-gate convention -- the alert watchdog (beat heartbeat, _reconcile_disk_on_boot(), _sync_proxies_on_boot(), test_watchdog_step_respawns_a_dead_watchdog(), test_watchdog_step_survives_a_failed_spawn(), Review round 5: one host holds a whole /64 and could rotate through it., test_an_ipv6_host_shares_one_login_bucket_across_its_64() (+1 more)
+Cohesion: 0.20
+Nodes (6): AlertWatchdogStep, v36: same explicit-env-var-gate convention -- the alert watchdog (beat heartbeat, test_watchdog_step_respawns_a_dead_watchdog(), test_watchdog_step_survives_a_failed_spawn(), Review round 5: one host holds a whole /64 and could rotate through it., test_an_ipv6_host_shares_one_login_bucket_across_its_64()
 
 ### Community 420 - "offending_flags"
 Cohesion: 0.47
 Nodes (5): main(), offending_flags(), Why a healthcheck `test` is refused, or [] when it is fine., The celery CLI defaults set in a service's rendered environment., refused_environment()
-
-### Community 421 - "spawn_watchdog"
-Cohesion: 0.67
-Nodes (3): Popen, Starts app/services/alert_watchdog.py as a child of the calling process (worker-, spawn_watchdog()
-
-### Community 422 - "_login_state_in_memory"
-Cohesion: 0.67
-Nodes (3): _login_state_in_memory(), FakeRedis, v73: a started sign-in's state lives in an in-memory Redis, never a real one.
 
 ### Community 441 - "test_beat_gets_grace_after_a_redis_outage"
 Cohesion: 0.83
@@ -1660,8 +1597,8 @@ Cohesion: 0.33
 Nodes (5): en, hu, root, sources(), usedKeys()
 
 ### Community 558 - "errors.py"
-Cohesion: 0.07
-Nodes (33): begin_snapshot(), get_db(), Session, Ends `db`'s current transaction and starts a REPEATABLE READ one, so every state, api_error_handler(), Any, Exception, v46: user-facing API errors carry a stable machine `code` beside the English `de (+25 more)
+Cohesion: 0.08
+Nodes (29): begin_snapshot(), get_db(), Session, Ends `db`'s current transaction and starts a REPEATABLE READ one, so every state, api_error_handler(), Any, Exception, v46: user-facing API errors carry a stable machine `code` beside the English `de (+21 more)
 
 ## Ambiguous Edges - Review These
 - `favicon.svg (Svelte default logo)` → `Instrument-panel THESIS (Operate mode)`  [AMBIGUOUS]
@@ -1670,19 +1607,19 @@ Nodes (33): begin_snapshot(), get_db(), Session, Ends `db`'s current transaction
 ## Knowledge Gaps
 - **2240 isolated node(s):** `spotdl-web-backend`, `CASCADES`, `deps`, `remembering`, `manifest_version` (+2235 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **89 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **86 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **What is the exact relationship between `favicon.svg (Svelte default logo)` and `Instrument-panel THESIS (Operate mode)`?**
   _Edge tagged AMBIGUOUS (relation: semantically_similar_to) - confidence is low._
-- **Why does `View` connect `Response` to `serializers.py`, `Frontend API Client`, `CI Workflow Jobs`?**
+- **Why does `View` connect `Response` to `Stream Router Tests`, `v06 — Retry Engine`, `spawn_watchdog`, `Frontend API Client`?**
   _High betweenness centrality (0.100) - this node is a cross-community bridge._
-- **Why does `$lib/api` connect `Frontend API Client` to `CI Workflow Jobs`, `v03 — Authentication`, `Cancelled Job Migration`, `Output Dir Drop Migration`, `archive_jobs`, `_get_or_create_run`, `v46 — UI Polish & Design-System Record`, `_ensure_spotify_client`, `$lib/stores/progressCache`, `$lib/components/IncomingJobs.svelte`, `v05 — Downloader`, `library.py`, `Response`, `Architecture`, `v27 — Direct File Downloads`, `c1a9f0e2b3d4_add_no_output_track_error_type.py`?**
-  _High betweenness centrality (0.096) - this node is a cross-community bridge._
-- **Why does `Track` connect `record_attempt` to `Deploying spotdl-web to the Debian 12 host`, `Track Model & Beat Tests`, `track_song_meta`, `conftest.py`, `Frontend Lint Tooling`, `Proxy Service Tests`, `SSE Event Publishing`, `v23 — Download Reliability & Live-View Correctness`, `Proxy Router Tests`, `TypeScript Config`, `test_rollup.py`, `test_settings_retention.py`, `_track`, `Settings Router Tests`, `Worker Status UI`, `test_events.py`, `Spotify Client Tests`, `Auth Router Tests`, `Stream Router Tests`, `App Settings Migration`, `Upgrading an existing deployment (manual fallback)`, `Initial Schema Migration`, `test_network_path.py`, `Postgres Backup Script`, `v31 — Production Hardening & Close`, `Backend Package Init`, `Response`, `Downloader Version Doc`, `Queue Controls Version Doc`, `v43 — Admin Stats Page`, `v06 — Retry Engine`, `v14 — Master v1 Implementation Audit`, `Issues found for master v4 planning`, `my_stats`, `a35c0e1f7b21_track_attempt_sequence_and_counters.py`, `test_events.py`, `v07 — Proxy Rotation`, `v08 — Live Progress (SSE)`, `archive_jobs`, `conftest.py`?**
-  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+- **Why does `$lib/api` connect `Frontend API Client` to `CI Workflow Jobs`, `v03 — Authentication`, `Cancelled Job Migration`, `Output Dir Drop Migration`, `archive_jobs`, `v46 — UI Polish & Design-System Record`, `_ensure_spotify_client`, `$lib/stores/progressCache`, `spawn_watchdog`, `spotdl-web — Master Plan v3`, `v05 — Downloader`, `library.py`, `Response`, `Architecture`, `v27 — Direct File Downloads`, `c1a9f0e2b3d4_add_no_output_track_error_type.py`?**
+  _High betweenness centrality (0.087) - this node is a cross-community bridge._
+- **Why does `Track` connect `record_attempt` to `Deploying spotdl-web to the Debian 12 host`, `Track Model & Beat Tests`, `track_song_meta`, `conftest.py`, `Frontend Lint Tooling`, `Proxy Service Tests`, `SSE Event Publishing`, `Track Router Tests`, `v23 — Download Reliability & Live-View Correctness`, `Proxy Router Tests`, `TypeScript Config`, `test_rollup.py`, `test_settings_retention.py`, `Settings Router Tests`, `Worker Status UI`, `test_events.py`, `Spotify Client Tests`, `Auth Router Tests`, `Stream Router Tests`, `App Settings Migration`, `Upgrading an existing deployment (manual fallback)`, `Initial Schema Migration`, `test_network_path.py`, `Postgres Backup Script`, `v31 — Production Hardening & Close`, `Backend Package Init`, `Response`, `proxies.py`, `Auth Version Doc`, `Downloader Version Doc`, `Queue Controls Version Doc`, `v43 — Admin Stats Page`, `v06 — Retry Engine`, `v41 — Dashboard Redesign`, `v14 — Master v1 Implementation Audit`, `Issues found for master v4 planning`, `my_stats`, `a35c0e1f7b21_track_attempt_sequence_and_counters.py`, `test_events.py`, `v07 — Proxy Rotation`, `v08 — Live Progress (SSE)`, `v13 — Settings UI (Final)`, `archive_jobs`, `conftest.py`?**
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
 - **Are the 201 inferred relationships involving `Track` (e.g. with `Base` and `cancel_job()`) actually correct?**
   _`Track` has 201 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 50 inferred relationships involving `User` (e.g. with `Base` and `require_session_or_api_key()`) actually correct?**
