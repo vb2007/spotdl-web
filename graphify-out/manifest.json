@@ -155,8 +155,8 @@
     "semantic_hash": ""
   },
   "docs/DEPLOYMENT.md": {
-    "mtime": 1796253789.9838958,
-    "ast_hash": "ac9e92c073d2785c155570f23d165026",
+    "mtime": 1796290280.903659,
+    "ast_hash": "b78770b1b72e68db3cafa77c1230bd0c",
     "semantic_hash": ""
   },
   "docs/LOCAL_DEV.md": {
@@ -300,8 +300,8 @@
     "semantic_hash": ""
   },
   "backend/app/tasks/beat.py": {
-    "mtime": 1796255652.4219763,
-    "ast_hash": "e823a50005caa9967e8c8bef52b1cdcb",
+    "mtime": 1796290165.52531,
+    "ast_hash": "0901abcc8b25a20eb0691d12cce0ecc0",
     "semantic_hash": ""
   },
   "backend/tests/test_beat_task.py": {
@@ -625,8 +625,8 @@
     "semantic_hash": ""
   },
   "docs/GOTCHAS.md": {
-    "mtime": 1796255933.040789,
-    "ast_hash": "af9d06a69cb6af5efcd855ef07101448",
+    "mtime": 1796290280.9078112,
+    "ast_hash": "182a033802b7b21579a917c800c91d81",
     "semantic_hash": ""
   },
   "plan/master-v2/v14-audit-report.md": {
@@ -2475,8 +2475,8 @@
     "semantic_hash": ""
   },
   "plan/master-v6/00-master-plan.md": {
-    "mtime": 1796255933.0413492,
-    "ast_hash": "3c11d4e3bb0fc7a4f160590cd7f60159",
+    "mtime": 1796290280.9084196,
+    "ast_hash": "98101547e4349d302335bdc676bb5d22",
     "semantic_hash": ""
   },
   "plan/master-v6/IMPLEMENTATION_PROMPT.md": {
@@ -2550,8 +2550,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_status_sync.py": {
-    "mtime": 1796255668.2343254,
-    "ast_hash": "2cead6698e358d55b67d0788f21b7da3",
+    "mtime": 1796290220.5755491,
+    "ast_hash": "6085b6159e998932945ab31b3e557d8e",
     "semantic_hash": ""
   },
   "frontend/project.inlang/cache/paraglide-js/ea7d26374915fee1.json": {
