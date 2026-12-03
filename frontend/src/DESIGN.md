@@ -1042,15 +1042,14 @@ The form vocabulary lives in `app.css` so the routes can't drift:
   checked first, with a `.field-hint` saying so. Each group ends in the same `role="status"` line:
   "Saving…", then "Saved at 14:03"; "Unsaved changes" only while a typed value isn't committed
   yet. Leaving for another page commits a valid one, as leaving the field does; the unsaved-edits
-  guard asks only about what can't be saved (an invalid value, a choice whose save failed, a key
-  name not yet created), and on a reload or close about anything not saved yet. An in-app exit
+  guard asks only about what can't be saved (an invalid value, a choice whose save failed), and on a reload or close about anything not saved yet. An in-app exit
   waits for the save and stays, showing the failure, if it fails. In every group a choice made
   while one is saving is saved right after it (the last one wins; no control is disabled for a
   save), and a choice whose save failed counts as unsaved. A consequence of saving on
   choice: pressing "automatically" saves the days shown (30 by default) at once, before any
   number is typed. Never a save button on `/account`, and
-  never a mixed page. Actions (an API key's create and revoke) take effect on their press and
-  report on the same line.
+  never a mixed page. The browser extension's keys are made on vb2007.hu (v75): the keys section is
+  a hint and a `.btn` link to vb2007.hu's pre-filled key form, like the vb2007.hu account section.
 - Validation mirrors the backend's rules (alert bounds, the proxy pattern, non-blank paths and
   templates) and answers inline before any request; the backend stays the real check.
 

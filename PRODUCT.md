@@ -91,7 +91,7 @@ retention setting) has shipped since v09/v20 — deployed and in real use at `sp
 - Confirmed (master v5, v53–v69): a **Firefox extension** puts a download icon beside tracks,
   albums, artists and playlists on `open.spotify.com`; a click queues the item, a right-click
   offers its album or artist (resolved by the server). It signs in with the browser's own app
-  session, or a per-user API key from `/account` that can only submit and read its own jobs,
+  session, or a vb2007.hu API key with spotdl's scope (v75; `/account` links to its form) that can only submit and read its own jobs,
   never anything admin. A playlist or artist job can be **watched**, re-expanded on a schedule
   for new tracks only; any job can re-run its expansion or retry its failed tracks. A job
   **exports** as a streamed zip of its files or an `.m3u8`. The app **installs** as a PWA whose

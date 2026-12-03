@@ -301,7 +301,7 @@ def _login_state_in_memory(monkeypatch) -> FakeRedis:
 @pytest.fixture(autouse=True)
 def _upstream_offline(monkeypatch):
     """v71: no test reaches a real `vb2007.hu-api` (its default is the live one): an unfaked token
-    exchange gets a connection error here. A test giving its own transport keeps it."""
+    exchange (or, v75, key check) gets a connection error here. A test giving its own transport keeps it."""
     import httpx
 
     real = httpx.AsyncClient
@@ -314,6 +314,13 @@ def _upstream_offline(monkeypatch):
         return real(*args, **kwargs)
 
     monkeypatch.setattr(httpx, "AsyncClient", offline)
+
+    def post_offline(url, *args, **kwargs):
+        # v75: the key check's `httpx.post` (a test of it fakes the upstream: extension_support's
+        # `upstream_keys`).
+        raise httpx.ConnectError("upstream offline in tests", request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", post_offline)
 
 
 @pytest.fixture(autouse=True)

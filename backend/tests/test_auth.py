@@ -65,6 +65,8 @@ def test_a_sign_in_sets_the_session_and_me_returns_the_identity(client, monkeypa
         "language": None,
         "clock": None,
         "job_notifications": False,
+        # v75: the scope a vb2007.hu key needs here (the test client's id, `spotdl-dev`).
+        "api_key_scope": upstream_auth.key_scope(),
     }
 
 

@@ -10,11 +10,11 @@ from types import SimpleNamespace
 
 import pytest
 import redis.asyncio as aioredis
-from extension_support import bearer, fake_redis  # noqa: F401 (fixture)
+from extension_support import bearer, fake_redis, upstream_keys  # noqa: F401 (fixtures)
 from login_support import sign_in_as
 from sqlalchemy import select
 
-from app.models import AllowedEmail, ApiKey, User, UserSession
+from app.models import AllowedEmail, User, UserSession
 from app.routers import auth as auth_router
 from app.routers import stream as stream_router
 from app.services import allowlist, events, job_status
@@ -267,8 +267,8 @@ def test_a_non_admin_gets_the_a6_answer_on_every_method(authenticated_client):
     assert (response.status_code, response.json()) == (404, {"detail": "Not Found"})
 
 
-def test_an_admins_api_key_is_refused_on_every_method(admin_client, client, db_session):
-    raw = admin_client.post("/api/account/api-keys", json={"label": "ext"}).json()["key"]
+def test_an_admins_api_key_is_refused_on_every_method(admin_client, client, db_session, upstream_keys):
+    raw = upstream_keys.mint("admin@example.com")
     client.cookies.clear()
     for method, path, body in (
         ("GET", "/api/admin/allowlist", None),
@@ -303,10 +303,10 @@ def test_an_added_address_signs_in_on_its_next_attempt(admin_client, client, mon
 # --- removal ----------------------------------------------------------------------------
 
 
-def test_removal_ends_sessions_revokes_keys_and_tells_the_stream(
-    authenticated_client, owner, client, db_session, session_cookie, published
+def test_removal_ends_sessions_refuses_keys_and_tells_the_stream(
+    authenticated_client, owner, client, db_session, session_cookie, published, upstream_keys
 ):
-    raw = authenticated_client.post("/api/account/api-keys", json={"label": "ext"}).json()["key"]
+    raw = upstream_keys.mint("allowed@example.com")
     second = session_cookie("allowed@example.com")
     admin = session_cookie("admin@example.com", is_admin=True)
 
@@ -314,14 +314,14 @@ def test_removal_ends_sessions_revokes_keys_and_tells_the_stream(
     assert response.status_code == 204
 
     assert db_session.query(UserSession).filter(UserSession.user_id == owner.id).count() == 0
-    assert all(key.revoked_at is not None for key in db_session.query(ApiKey).filter(ApiKey.user_id == owner.id))
     # The user's next request, from either session, and their key: all 401. v69 (live round 1):
     # a removed session says so (`access_removed`), so every tab of theirs can say why.
     gone = client.get("/api/auth/me", cookies=second)
     assert (gone.status_code, gone.json()["code"]) == (401, "access_removed")
     assert client.get("/api/jobs", cookies=second).json()["code"] == "access_removed"
     client.cookies.clear()
-    assert client.get("/api/auth/me", headers=bearer(raw)).status_code == 401
+    # v75: the vb2007.hu key itself still answers active upstream: the allowlist refuses it.
+    assert client.get("/api/auth/me", headers=bearer(raw)).json()["code"] == "api_key_invalid"
     assert published.control == [(owner.id, events.CONTROL_REVOKED)]
     # The admin's own session is untouched.
     assert client.get("/api/auth/me", cookies=admin).status_code == 200
@@ -551,16 +551,6 @@ def test_removing_an_unstorable_address_is_404(admin_client):
     response = admin_client.delete("/api/admin/allowlist/a%00b@example.com")
     assert response.status_code == 404
     assert response.json()["code"] == "allowed_email_not_found"
-
-
-def test_a_key_create_rechecks_the_allowlist(authenticated_client, db_session):
-    """Review round 2: a key created during a removal (after its session check) outlived the
-    removal's revoke and worked again once the address came back."""
-    db_session.query(AllowedEmail).filter(AllowedEmail.email == "allowed@example.com").delete()
-    db_session.flush()
-    response = authenticated_client.post("/api/account/api-keys", json={"label": "late"})
-    assert response.status_code == 401
-    assert db_session.query(ApiKey).count() == 0
 
 
 def test_check_now_on_a_removed_owners_job_is_refused(admin_client, db_session, make_user, monkeypatch):

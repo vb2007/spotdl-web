@@ -10,7 +10,6 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.models import (
     AllowedEmail,
-    ApiKey,
     Job,
     JobState,
     Track,
@@ -471,7 +470,7 @@ def _is_listed(db, email: str) -> bool:
 
 def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     """Acts on one complete answer, user by user: (the counts, how many users failed). Suspended or
-    deleted: sessions, streams and keys end (v69's path, jobs not held). A username or superuser
+    deleted: sessions and streams end (v69's path, jobs not held). A username or superuser
     flag that differs is written by the login's rules: a truthy name only, a known flag only (a
     deleted account is no superuser), never the dev ADMIN_EMAIL override's row, and admin granted
     only to an address on the allowlist (the login never reads an off-list identity's `isSuperuser`)."""
@@ -483,9 +482,9 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     idle_since = datetime.now(timezone.utc) - SESSION_IDLE_TIMEOUT
     reachable = set(
         db.execute(
-            select(UserSession.user_id)
-            .where(UserSession.last_seen_at > idle_since)
-            .union(select(ApiKey.user_id).where(ApiKey.revoked_at.is_(None)))
+            # v75 (owner): sessions only. Keys are vb2007.hu's now, and it refuses a suspended or
+            # deleted account's keys itself.
+            select(UserSession.user_id).where(UserSession.last_seen_at > idle_since)
         ).scalars()
     )
     db.commit()
@@ -550,8 +549,8 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
 
 def _last_admin_kept(users, statuses, dev_admin, gone, granted):
     """Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
-    applies the upstream's answer, as v72's login does, and they keep their access (sessions and keys)
-    until then, or a sole admin whose vb2007.hu address changed couldn't list the new one. When this
+    applies the upstream's answer, as v72's login does, and they keep their access (sessions; a key while vb2007.hu
+    still names their address) until then, or a sole admin whose vb2007.hu address changed couldn't list the new one. When this
     answer would leave no admin, the
     one kept is decided here, before any write, never by row order (live review round 3): an admin
     still there upstream before a deleted or suspended one, then by id. None: someone stays admin

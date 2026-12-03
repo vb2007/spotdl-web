@@ -1,7 +1,7 @@
 // The options page: the app's address, the optional API key, and a connection test. Network
 // I/O goes through the background script (`me`); this page only touches storage and
 // permissions, which need the user's own click.
-import { DEFAULT_ORIGIN, KEYS, looksLikeApiKey, normalizeOrigin, originPattern, readSettings } from '../shared/config.js';
+import { DEFAULT_ORIGIN, KEYS, keyLink, looksLikeApiKey, normalizeOrigin, originPattern, readSettings } from '../shared/config.js';
 import { connectionText, localize, t } from '../shared/i18n.js';
 
 const SPOTIFY = 'https://open.spotify.com/*';
@@ -41,14 +41,14 @@ async function test() {
 }
 
 async function showSettings({ address = true } = {}) {
-	const { origin, apiKey } = await readSettings(browser.storage);
+	const { origin, apiKey, oldKey } = await readSettings(browser.storage);
 	// Not when coming back to the tab: an address being typed stays.
 	if (address) $('app-origin').value = origin;
-	$('account-link').href = `${origin}/account`;
+	$('key-link').href = keyLink(origin, t('optionsKeyName'));
 	setStatus(
 		$('key-status'),
-		apiKey ? t('optionsKeyStored', [apiKey.slice(-4)]) : t('optionsKeyNone'),
-		apiKey ? 'ok' : null,
+		oldKey ? t('optionsKeyOld') : apiKey ? t('optionsKeyStored', [apiKey.slice(-4)]) : t('optionsKeyNone'),
+		oldKey ? 'error' : apiKey ? 'ok' : null,
 	);
 	const granted = await browser.permissions.contains({ origins: [SPOTIFY] });
 	setStatus($('spotify-status'), t(granted ? 'optionsSpotifyGranted' : 'optionsSpotifyMissing'), granted ? 'ok' : 'error');
@@ -56,7 +56,8 @@ async function showSettings({ address = true } = {}) {
 }
 
 // The answers that come from a spotdl app (signed in or not): an address worth saving.
-const FROM_AN_APP = new Set(['login_required', 'key_invalid']);
+// v75: vb2007.hu not answering a key check is the app's answer too.
+const FROM_AN_APP = new Set(['login_required', 'key_invalid', 'upstream_unavailable']);
 
 // permissions.request must run inside the click's own handler, before any await, or Firefox
 // refuses it as not user-initiated: everything it needs is computed synchronously first.

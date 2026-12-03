@@ -245,8 +245,8 @@ describe('plurals and numbers', () => {
 
 // Every code the web UI can meet from backend/app/errors.py's ApiErrors
 // (tests/test_api_error_codes.py reaches each one), plus the ones api.ts assigns itself. v53's
-// extension-only codes (api_key_invalid, cascade_*) never reach the web UI: it sends no key and
-// no cascade. v65's /share does send `X-Spotdl-Client: share` and resolves short links, so
+// extension-only codes (api_key_invalid, cascade_*; v75's upstream_unavailable) never reach the web
+// UI: it sends no key and no cascade. v75 removed v53's key-management codes with its routes. v65's /share does send `X-Spotdl-Client: share` and resolves short links, so
 // url_not_spotify and the short link codes do.
 const BACKEND_CODES = [
 	// v65
@@ -284,9 +284,6 @@ const BACKEND_CODES = [
 	'retention_out_of_range',
 	// v53
 	'rate_limited',
-	'api_key_label_invalid',
-	'api_key_limit_reached',
-	'api_key_not_found',
 	'queue_unavailable',
 	'submit_too_long',
 	// v56

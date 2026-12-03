@@ -138,14 +138,8 @@ const BY_CODE: Record<string, (params: Params) => string> = {
 			min: formatNumber(Number(p.min)),
 			max: formatNumber(Number(p.max))
 		}),
-	// v53: keys (/account) and the limits on sign-in and submitting.
+	// v53: the limits on sign-in and submitting.
 	rate_limited: (p) => m.error_rate_limited(counted(Number(p.retry_after ?? 0))),
-	api_key_label_invalid: (p) =>
-		p.reason === 'character'
-			? m.error_api_key_label_characters()
-			: m.error_api_key_label_invalid({ max: formatNumber(Number(p.max)) }),
-	api_key_limit_reached: (p) => m.error_api_key_limit_reached({ max: formatNumber(Number(p.max)) }),
-	api_key_not_found: () => m.error_api_key_not_found(),
 	queue_unavailable: () => m.error_queue_unavailable(),
 	submit_too_long: (p) => m.error_submit_too_long({ max: formatNumber(Number(p.max)) }),
 	// v65: a link from a share that the server's allowlist refused, or a short link it couldn't resolve.

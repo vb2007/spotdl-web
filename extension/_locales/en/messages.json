@@ -211,7 +211,7 @@
 		"message": "The extension uses your spotdl sign-in in this Firefox: log in to the app in any tab, and the icon just works."
 	},
 	"optionsAuthKey": {
-		"message": "Where that sign-in doesn't reach (a private window, cookies cleared on close), give it an API key from the app's account page. It's kept in this browser only, never synced."
+		"message": "Where that sign-in doesn't reach (a private window, cookies cleared on close), give it a vb2007.hu API key with spotdl's permission. It's kept in this browser only, never synced."
 	},
 	"optionsKeyLabel": {
 		"message": "API key (optional)"
@@ -223,7 +223,7 @@
 		"message": "remove key"
 	},
 	"optionsKeyInvalid": {
-		"message": "A key starts with sdw_. Copy the whole key from the app's account page."
+		"message": "A key starts with vbk_. Copy the whole key vb2007.hu showed when you created it."
 	},
 	"optionsKeySaved": {
 		"message": "Key saved (ending …$END$).",
@@ -248,9 +248,6 @@
 	},
 	"optionsKeyNone": {
 		"message": "No key saved."
-	},
-	"optionsAccountLink": {
-		"message": "open the account page"
 	},
 	"optionsTestHeading": {
 		"message": "Connection"
@@ -399,6 +396,21 @@
 		"message": "the app address changed while the key was being checked. Save it again"
 	},
 	"statusKeyInvalid": {
-		"message": "spotdl refused this API key (mistyped, or revoked in the app)"
+		"message": "spotdl refused this API key (mistyped, revoked or expired on vb2007.hu, or without spotdl's permission)"
+	},
+	"errorUpstreamUnavailable": {
+		"message": "vb2007.hu can't check the API key right now. Try again shortly"
+	},
+	"optionsKeyCreateLink": {
+		"message": "create a key on vb2007.hu",
+		"description": "Opens vb2007.hu's key form with spotdl's permission ticked (another app address: that app's account page)."
+	},
+	"optionsKeyName": {
+		"message": "spotdl-web Firefox extension",
+		"description": "The name vb2007.hu's key form is filled in with."
+	},
+	"optionsKeyOld": {
+		"message": "The saved key is an old spotdl key, which no longer works: create a key on vb2007.hu and save it here.",
+		"description": "An sdw_ key saved by an extension before 1.1.0; it's never sent."
 	}
 }

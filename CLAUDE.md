@@ -94,8 +94,8 @@ name and role; never copy one's into another.
 
 | Area | Decision |
 |---|---|
-| User identity | Real `users` table, row created on first successful login. The `allowed_emails` table (v69, managed by the admin on `/users`; `ALLOWED_EMAILS` only seeds it once) gates *who may log in*; `users` governs *what they own and may do*. Removal ends sessions, streams and API keys at once and holds unstarted jobs |
-| Admin | `is_admin`, always allowed to sign in and unremovable from the allowlist (v69). Source (v72): upstream `isSuperuser`, read at each login (`false` revokes, a failed read never changes it); `ADMIN_EMAIL` is a dev-only override under `SPOTDL_ENV=dev`. Upstream state (v74): beat's `sync_upstream_status` reads suspensions/deletions/usernames/`isSuperuser` by client-authenticated status (API-3, never an `admin:read` key); suspended or deleted ends sessions, streams and keys and pauses watches but holds no job (a demoted no-row admin's are held, as at login; more than half at once: nobody, and an alert); admin granted only to a listed address, never the last admin demoted; no verdict changes nothing; off when `UPSTREAM_STATUS_SYNC_SECONDS=0` (the dev default) |
+| User identity | Real `users` table, row created on first successful login (or, v75, a key's first use). The `allowed_emails` table (v69, managed by the admin on `/users`; `ALLOWED_EMAILS` only seeds it once) gates *who may log in*; `users` governs *what they own and may do*. Removal ends sessions and streams at once (a key is refused on its next request: the allowlist is read every time) and holds unstarted jobs |
+| Admin | `is_admin`, always allowed to sign in and unremovable from the allowlist (v69). Source (v72): upstream `isSuperuser`, read at each login (`false` revokes, a failed read never changes it); `ADMIN_EMAIL` is a dev-only override under `SPOTDL_ENV=dev`. Upstream state (v74): beat's `sync_upstream_status` reads suspensions/deletions/usernames/`isSuperuser` by client-authenticated status (API-3, never an `admin:read` key); suspended or deleted ends sessions and streams (vb2007.hu refuses its keys itself, v75) and pauses watches but holds no job (a demoted no-row admin's are held, as at login; more than half at once: nobody, and an alert); admin granted only to a listed address, never the last admin demoted; no verdict changes nothing; off when `UPSTREAM_STATUS_SYNC_SECONDS=0` (the dev default) |
 | Data separation | **DB-level only.** Jobs/tracks are per-user; downloaded files stay in one shared library |
 | Dedup under multi-user | Stays global — a track another user already downloaded resolves instantly as `skipped_duplicate`. Never re-fetch the same audio per user |
 | Ownership column | On `jobs` only; tracks inherit via `job_id`. A denormalized copy would be a second source of truth that can drift |
@@ -124,7 +124,7 @@ name and role; never copy one's into another.
 | Area | Decision |
 |---|---|
 | Parallel agents | ≤4 per wave, own worktree + compose project + **local Postgres container** each (never the LAN DB); `worker-dl` only under the host-wide realdl lock; owner merges a wave in slice order; version must rise |
-| Firefox extension | `extension/`, MV3, own semver (`manifest.json`), AMO-signed unlisted XPI; session cookie first, per-user API key fallback (`sdw_` until v75, then upstream `vbk_` keys with the spotdl scope, checked by client-authenticated introspection cached ~60 s); a key reaches only submit, its own jobs' read-back and `me`, never admin (deny-by-default, `test_key_boundary.py`); Spotify-URL allowlist, cascades resolved server-side |
+| Firefox extension | `extension/`, MV3, own semver (`manifest.json`), AMO-signed unlisted XPI; session cookie first, API key fallback: a vb2007.hu `vbk_` key with the app scope `<client id>:submit`, made on vb2007.hu (`/account` deep-links its form), checked by client-authenticated introspection cached ~60 s under the token's hash, an outage `503 upstream_unavailable` (v75; v53's own `sdw_` keys and table dropped); a key reaches only submit, its own jobs' read-back and `me`, never admin (deny-by-default, `test_key_boundary.py`); Spotify-URL allowlist, cascades resolved server-side |
 | Admin scope | `view = mine \| all \| others` (admin only; `all_users` = alias of `all`) |
 
 ## Architecture
@@ -238,7 +238,7 @@ with 1 `LookupError` is "Done — 9 of 10", never "failed" or a bare green tick.
 ## Version roadmap
 
 Masters v1–v5 (v00–v70) are complete. Master v6 is open: v71 (upstream login, ships first) and v72 (identity) need no upstream
-change; v73–v75 wait on their upstream issues (v73's, API-1 and VUE-1, are deployed since 2026-11-29; v74's API-3 since 2026-11-26). Slices live in `plan/master-vN/` (Amendments); findings in `docs/GOTCHAS.md`.
+change; v73–v75 consumed their upstream issues (API-1/VUE-1 for v73, API-3 for v74, API-2/VUE-2 for v75). Slices live in `plan/master-vN/` (Amendments); findings in `docs/GOTCHAS.md`.
 
 ## Maintaining this file
 

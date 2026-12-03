@@ -53,7 +53,7 @@ Open the extension's settings (the toolbar popup's *settings*, or `about:addons`
 | Setting | What it does |
 |---|---|
 | **App address** | Where your spotdl-web runs. Default `https://spotdl.vb2007.hu`. Any `https://` address works; plain `http://` only on `localhost`/`127.0.0.1` (a dev or agent stack). Saving another address asks Firefox for access to that host (the default's is declared up front). The address is checked with `GET /api/auth/me` first, and saved only if it answers like a spotdl app (signed in or not). |
-| **API key** (optional) | A key from the app's `/account` page (*Browser extension keys*). Checked on its own (no cookie) against the *saved* app address before it's kept, so save the address first. Kept in `storage.local` only, never synced, and tied to the app address it was saved for: it's never sent anywhere else, and saving another address removes it. |
+| **API key** (optional) | A vb2007.hu API key (`vbk_…`) holding spotdl's app scope (v75; v53–v74's own `sdw_` keys are gone). *create a key on vb2007.hu* opens vb2007.hu's key form with the name filled in and `spotdl:submit` ticked; for another app address it opens that app's `/account`, whose *Create a key on vb2007.hu* button carries that app's scope (a dev stack's client is `spotdl-dev`). Checked on its own (no cookie) against the *saved* app address before it's kept, so save the address first. Kept in `storage.local` only, never synced, and tied to the app address it was saved for: it's never sent anywhere else, and saving another address removes it. |
 | **Connection** | *test connection* says who you're signed in as, and whether through your browser sign-in or the key. |
 | **open.spotify.com** | Whether the extension may add its icons there, with a button to allow it. |
 
@@ -73,6 +73,13 @@ Every request carries `X-Spotdl-Client: extension/<version>`, so the app applies
 allowlist (v53): only `open.spotify.com` track, album, artist and playlist links are accepted.
 A key can only queue such links, read its own jobs and say whose it is. It never opens an admin
 page, even when its user is an admin.
+
+The app checks a key with vb2007.hu's introspection (v75) and keeps the answer about a minute, so a
+key revoked, expired or rotated on vb2007.hu (or its account suspended) stops working within that
+minute. Keys are listed and revoked on vb2007.hu, never in the app. While vb2007.hu can't answer, a
+key request gets *vb2007.hu can't check the API key right now* (`503 upstream_unavailable`); your
+browser sign-in keeps working. A key saved by an extension before 1.1.0 (`sdw_…`) is never sent:
+the settings say it's an old key.
 
 ## Using it
 

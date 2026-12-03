@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { checkKey, history, me, remember, submit } from '../background/api.js';
-import { DEFAULT_ORIGIN, normalizeOrigin, originPattern } from '../shared/config.js';
+import { DEFAULT_ORIGIN, keyLink, looksLikeApiKey, normalizeOrigin, originPattern } from '../shared/config.js';
 
 const TRACK = 'https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV';
 const ALBUM = 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy';
@@ -69,13 +69,13 @@ describe('cookie first, then the key', () => {
 	it('cookie refused, key saved: retried with Bearer and no cookie', async () => {
 		const { deps, calls } = setup({
 			answers: [json(401, { code: 'not_authenticated' }), created()],
-			stored: { apiKey: 'sdw_abcdefgh_secret' },
+			stored: { apiKey: 'vbk_secret0000000000000000000000000000000000000' },
 		});
 		const result = await submit(deps, { url: TRACK, cascade: 'album' });
 		assert.equal(result.outcome, 'queued');
 		assert.equal(result.via, 'key');
 		assert.equal(calls.length, 2);
-		assert.equal(calls[1].init.headers.Authorization, 'Bearer sdw_abcdefgh_secret');
+		assert.equal(calls[1].init.headers.Authorization, 'Bearer vbk_secret0000000000000000000000000000000000000');
 		assert.equal(calls[1].init.credentials, 'omit');
 		assert.equal(calls[1].init.headers['X-Spotdl-Client'], 'extension/1.0.0');
 		assert.deepEqual(JSON.parse(calls[1].init.body), { url: TRACK, cascade: 'album' });
@@ -91,7 +91,7 @@ describe('cookie first, then the key', () => {
 	it('the key refused too: key_invalid', async () => {
 		const { deps } = setup({
 			answers: [json(401, { code: 'not_authenticated' }), json(401, { code: 'api_key_invalid' })],
-			stored: { apiKey: 'sdw_abcdefgh_revoked' },
+			stored: { apiKey: 'vbk_revoked000000000000000000000000000000000000' },
 		});
 		assert.equal((await submit(deps, { url: TRACK })).code, 'key_invalid');
 	});
@@ -99,7 +99,7 @@ describe('cookie first, then the key', () => {
 	it('me answers who, and through what', async () => {
 		const { deps, calls } = setup({
 			answers: [json(401, { code: 'not_authenticated' }), json(200, { email: 'a@example.com', username: 'a', is_admin: true })],
-			stored: { apiKey: 'sdw_abcdefgh_secret' },
+			stored: { apiKey: 'vbk_secret0000000000000000000000000000000000000' },
 		});
 		const result = await me(deps);
 		assert.deepEqual(result, {
@@ -222,7 +222,7 @@ describe('settings', () => {
 	it('a key saved for one app is never sent to another address', async () => {
 		const { deps, calls } = setup({
 			answers: [json(401, { code: 'not_authenticated' })],
-			stored: { appOrigin: 'https://other.example', apiKey: 'sdw_abcdefgh_prodkey', apiKeyOrigin: DEFAULT_ORIGIN },
+			stored: { appOrigin: 'https://other.example', apiKey: 'vbk_prodkey000000000000000000000000000000000000', apiKeyOrigin: DEFAULT_ORIGIN },
 		});
 		assert.equal((await submit(deps, { url: TRACK })).code, 'login_required');
 		assert.equal(calls.length, 1);
@@ -232,7 +232,7 @@ describe('settings', () => {
 	it('me can check an address before it is saved, without the saved key', async () => {
 		const { deps, calls } = setup({
 			answers: [json(401, { code: 'not_authenticated' })],
-			stored: { apiKey: 'sdw_abcdefgh_prodkey', apiKeyOrigin: DEFAULT_ORIGIN },
+			stored: { apiKey: 'vbk_prodkey000000000000000000000000000000000000', apiKeyOrigin: DEFAULT_ORIGIN },
 		});
 		const result = await me(deps, { origin: 'http://127.0.0.1:5177' });
 		assert.equal(result.code, 'login_required');
@@ -246,18 +246,21 @@ describe('settings', () => {
 
 	it('checkKey tries the key alone (no cookie) before it is saved', async () => {
 		const ok = setup({ answers: [json(200, { email: 'a@example.com', username: 'a', is_admin: false })] });
-		const result = await checkKey(ok.deps, 'sdw_abcdefgh_newkey');
+		const result = await checkKey(ok.deps, 'vbk_newkey0000000000000000000000000000000000000');
 		assert.equal(result.outcome, 'signed_in');
 		assert.equal(result.via, 'key');
 		assert.equal(ok.calls.length, 1);
 		assert.equal(ok.calls[0].init.credentials, 'omit');
-		assert.equal(ok.calls[0].init.headers.Authorization, 'Bearer sdw_abcdefgh_newkey');
+		assert.equal(ok.calls[0].init.headers.Authorization, 'Bearer vbk_newkey0000000000000000000000000000000000000');
 		const refused = setup({ answers: [json(401, { code: 'api_key_invalid' })] });
-		assert.equal((await checkKey(refused.deps, 'sdw_abcdefgh_revoked')).code, 'key_invalid');
+		assert.equal((await checkKey(refused.deps, 'vbk_revoked000000000000000000000000000000000000')).code, 'key_invalid');
 		const down = setup({ answers: [new Response('<html>502 Bad Gateway</html>', { status: 502 })] });
-		assert.equal((await checkKey(down.deps, 'sdw_abcdefgh_newkey')).code, 'unreachable');
+		assert.equal((await checkKey(down.deps, 'vbk_newkey0000000000000000000000000000000000000')).code, 'unreachable');
 		const malformed = setup();
 		assert.equal((await checkKey(malformed.deps, 'not a key')).code, 'key_invalid');
+		// v75: an old spotdl key (`sdw_`) is no vb2007.hu key: refused here, never sent.
+		assert.equal((await checkKey(malformed.deps, 'sdw_abcdefgh_' + 'x'.repeat(43))).code, 'key_invalid');
+		assert.equal((await checkKey(malformed.deps, 'vbk_' + 'x'.repeat(42))).code, 'key_invalid');
 		assert.equal(malformed.calls.length, 0);
 	});
 
@@ -274,5 +277,48 @@ describe('settings', () => {
 		assert.equal(list.length, 10);
 		assert.equal(list[0].url, 'u11');
 		assert.equal(list[9].url, 'u2');
+	});
+});
+
+describe('v75: vb2007.hu keys', () => {
+	it('the key link opens vb2007.hu\'s form with spotdl\'s scope for the default app, else that app\'s account page', () => {
+		const link = new URL(keyLink(DEFAULT_ORIGIN, 'spotdl-web Firefox extension'));
+		assert.equal(`${link.origin}${link.pathname}`, 'https://vb2007.hu/account/api-keys');
+		assert.deepEqual(Object.fromEntries(link.searchParams), {
+			newApiKey: '1',
+			name: 'spotdl-web Firefox extension',
+			scopes: 'spotdl:submit',
+		});
+		assert.equal(keyLink('http://127.0.0.1:5176', 'x'), 'http://127.0.0.1:5176/account');
+	});
+
+	it('only a vbk_ key of the documented length looks like a key', () => {
+		assert.equal(looksLikeApiKey(` vbk_${'A-_9'.repeat(10)}abc `), true);
+		for (const value of ['sdw_abcdefgh_secret', `vbk_${'a'.repeat(42)}`, `vbk_${'a'.repeat(44)}`, `vbk_${'a'.repeat(42)}!`, null]) {
+			assert.equal(looksLikeApiKey(value), false, String(value));
+		}
+	});
+
+	it('an upstream outage on the key is its own error, not a refused key or a missing app', async () => {
+		const { deps } = setup({
+			answers: [json(401, { code: 'not_authenticated' }), json(503, { code: 'upstream_unavailable', detail: 'x' })],
+			stored: { apiKey: `vbk_${'a'.repeat(43)}` },
+		});
+		const result = await submit(deps, { url: TRACK });
+		assert.equal(result.outcome, 'error');
+		assert.equal(result.code, 'upstream_unavailable');
+	});
+});
+
+describe('v75: review round 2', () => {
+	it('an old sdw_ key saved before 1.1.0 is never sent', async () => {
+		const { deps, calls } = setup({
+			answers: [json(401, { code: 'not_authenticated' })],
+			stored: { apiKey: `sdw_abcdefgh_${'q'.repeat(43)}` },
+		});
+		const result = await submit(deps, { url: TRACK });
+		assert.equal(result.code, 'login_required');
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0].init.headers.Authorization, undefined);
 	});
 });

@@ -25,6 +25,7 @@ const ERROR_KEYS = {
 	cascade_unavailable: 'errorCascadeUnavailable',
 	cascade_invalid: 'errorCascadeInvalid',
 	queue_unavailable: 'errorQueueUnavailable',
+	upstream_unavailable: 'errorUpstreamUnavailable',
 	server_error: 'errorServer',
 };
 
@@ -63,6 +64,7 @@ export function connectionText(result) {
 		case 'unreachable':
 		case 'not_an_app':
 		case 'server_error':
+		case 'upstream_unavailable':
 			return errorText(result);
 		default:
 			return t('statusFailed');

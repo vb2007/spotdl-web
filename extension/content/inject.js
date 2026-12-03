@@ -53,6 +53,7 @@ globalThis.spotdlInject = (() => {
 		cascade_unavailable: 'errorCascadeUnavailable',
 		cascade_invalid: 'errorCascadeInvalid',
 		queue_unavailable: 'errorQueueUnavailable',
+		upstream_unavailable: 'errorUpstreamUnavailable',
 		server_error: 'errorServer',
 		not_an_app: 'toastNotAnApp',
 	};

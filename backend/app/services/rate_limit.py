@@ -126,7 +126,7 @@ def hit_login(address: str) -> None:
     raise rate_limited(ttl if ttl > 0 else 1)
 
 
-def hit_job_create(user_id: uuid.UUID, api_key_id: uuid.UUID | None) -> None:
+def hit_job_create(user_id: uuid.UUID, api_key_id: str | None) -> None:
     """Counts one job create against the user and, for a key-authenticated request, the key
     too; raises 429 `rate_limited` when either is over JOB_CREATE_RATE_LIMIT in its window. A
     refused create counts as well (its window still ends when it would have). With one limit for

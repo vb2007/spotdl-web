@@ -302,6 +302,17 @@ needed" claim — rather than silently deleted.
   as deleted, like a deleted account (spotdl keys users by e-mail) → *v74*
 - The sync never demotes the last admin, and pauses a gone account's watches through
   `users.upstream_unavailable_at` (set by the sync, cleared by it or a sign-in) → *v74*
+- A key's app scope is `<client id>:submit`: production's `spotdl:submit` never works on a dev stack
+  (`spotdl-dev:submit`), and vb2007.hu's key form offers an app scope only through the deep link → *v75*
+- The key check caches inactive answers too, never a no-verdict one, and refuses a token not shaped
+  like a key before asking; the upstream limits only inactive checks (an active key is always
+  answered), and at most 16 checks wait on it per process → *v75*
+- The key check is a sync `httpx.post`: conftest's offline guard patches it, and tests fake the
+  upstream with `extension_support.upstream_keys` → *v75*
+- A removal revokes no key any more (keys are vb2007.hu's): the allowlist is read on every key
+  request, and v74's mass-cut-off guard counts sessions only → *v75*
+- `compose up -d <service>` re-runs `migrate`, which re-applies the head after a manual
+  `downgrade -1`; an expired key needs a day (`expiresInDays` ≥ 1) → *v75*
 - Admin routes: 404 (`require_admin_hidden`) where the path names an id, 403 elsewhere → *v56*
 - A `failed` job's cancel is the incoming overlay's "dismiss": a cancel rule must keep it → *v56*
 - A Firefox MV3 extension's background fetch carries the session cookie (loopback HTTP and HTTPS
@@ -8675,3 +8686,54 @@ independently-found production bug from the same conversation)
   now says whether it committed a row, so an outbox hiccup at the hour mark doesn't lose the streak's
   only alert.
 
+### v75 upstream-api-keys gotchas (learned replacing spotdl's `sdw_` keys with vb2007.hu's `vbk_` keys)
+
+- **The scope is per client.** API-2 names app scopes `<client id>:<scope>`, and introspection
+  reports only the calling client's. Production's client is `spotdl` (`spotdl:submit`), the dev one
+  `spotdl-dev` (`spotdl-dev:submit`, "spotdl-web (dev)"), so a key made for one never works on the
+  other. `upstream_auth.key_scope()` derives it from `UPSTREAM_OAUTH_CLIENT_ID`, and the cookie's
+  `me` carries it (`api_key_scope`) for `/account`'s link. vb2007.hu's key form offers an app scope
+  only when a deep link names it (vb2007.hu-vue PR #397, for issue #361): `/account/api-keys?newApiKey=1&name=…&scopes=…`.
+  The extension can't know a custom origin's client, so its link goes to vb2007.hu only for the
+  default app and to that app's `/account` otherwise (owner's choice).
+- **What is cached, and what isn't.** An answer is cached 60 s under `spotdl:api-key:<sha256>`:
+  `{"email", "username"}` or `{}`, inactive too, so one bad key costs one check a minute. A
+  no-verdict (unreachable, `401`/`429`/`5xx`, an answer off the documented shape) is never cached
+  and answers `503 upstream_unavailable`, never `api_key_invalid`. A token not shaped like
+  `vbk_` + 43 characters (an old `sdw_` key included) is refused before any request, as API-2 asks:
+  the upstream counts 1000 inactive checks per client per 15 minutes, then answers `429`. The
+  allowlist is never cached: it's read on every key request, before any `users` row is made (an
+  off-list key holder leaves none), and a key use touches no existing row (a key use is no login).
+  A revoked key on the real upstream kept working for 60 s, then didn't (evidence in the PR).
+- **The upstream limits only inactive checks** (verified in vb2007.hu-api's `introspectApiKey`,
+  2026-12-03): `limitInactiveIntrospections` (1000 per client per 15 minutes) runs on the inactive
+  branch alone, so an active key is always answered. Made-up keys can't lock real keys out: an
+  exhausted budget only turns made-up and revoked keys' `401` into `503`. Review round 1 assumed the
+  opposite, and rounds 1-4 built a per-address limiter in `rate_limit.py` on it; the owner had it
+  cut back (the plan's shape check and inactive caching are enough). Read the upstream's source
+  before designing against a limit's consequences.
+- **At most 16 checks wait on the upstream per process** (`_IN_FLIGHT`), and the check times out in
+  3 s: a stalled upstream with one address's flood of made-up keys filled the 40-worker threadpool,
+  and the cookie `me` took ~3 s (live review round 3); with the cap, 0.009 s. One more check answers
+  `503` at once.
+- **The check is synchronous.** `require_session_or_api_key` is a sync dependency (threadpool), so
+  `introspect` uses `httpx.post`, and commits the cookie lookup's transaction before the network
+  call (v31's idle-in-transaction rule). conftest's `_upstream_offline` patched only
+  `httpx.AsyncClient`; an unfaked key check would have reached the live API with a `vbk_`-shaped
+  token, so it now patches `httpx.post` too. Tests mint keys with
+  `extension_support.upstream_keys` (a fake of the introspection answer per token).
+- **A removal revokes nothing now.** `allowlist.cut_off` lost its `api_keys` update; the
+  per-request allowlist read is what refuses a removed user's key. vb2007.hu refuses a suspended or
+  deleted account's keys itself, so v74's sync needs nothing either, and its mass-cut-off guard
+  counts users with a live session only (owner's choice: a user whose only access is a key is
+  invisible to spotdl now).
+- **`test_key_boundary.py`'s pins moved.** KEY_NAMES lists the upstream check's own names
+  (`introspect`, `key_id`, `_key_entry`, ...), KEY_INVENTORY where they're used, and KEY_READERS
+  pins `introspect`, `_ask`, `_key_entry`, `_cache_seconds`, `key_id` and `_key_user` beside the
+  bearer parse. The old
+  "names the key service defines" pass went with the service.
+- **Slot quirks met.** `compose up -d <service>` re-runs `migrate`, which re-applies the head after
+  a manual `alembic downgrade -1` (do the "before" screenshots without recreating anything). The
+  worktree `.env` copied from the main checkout pointed `UPSTREAM_AUTH_BASE_URL` at a local upstream;
+  `up` rewrites `.env.agent` from it, so fix it in `.env`. An expired-key check needs a day: the
+  upstream's shortest lifetime is `expiresInDays: 1`.

@@ -45,9 +45,22 @@ export function originPattern(origin) {
 	return `${url.protocol}//${url.hostname}/*`;
 }
 
-/** An API key's shape (v53: `sdw_<prefix>_<secret>`); the app is the judge of the rest. */
+/** v75: a vb2007.hu API key's shape (`vbk_` and 43 characters); the app is the judge of the rest. */
+export const API_KEY_RE = /^vbk_[A-Za-z0-9_-]{43}$/;
+
 export function looksLikeApiKey(value) {
-	return typeof value === 'string' && /^sdw_[A-Za-z0-9_-]{8,}$/.test(value.trim());
+	return typeof value === 'string' && API_KEY_RE.test(value.trim());
+}
+
+/**
+ * v75: where to create a key. For the default app, vb2007.hu's key form with spotdl's app scope
+ * (`spotdl:submit`, the production client's) ticked and `name` filled in. Another address's
+ * client, and so its scope, isn't known here: its own account page, whose button carries it.
+ */
+export function keyLink(origin, name) {
+	if (origin !== DEFAULT_ORIGIN) return `${origin}/account`;
+	const query = new URLSearchParams({ newApiKey: '1', name, scopes: 'spotdl:submit' });
+	return `https://vb2007.hu/account/api-keys?${query}`;
 }
 
 /**
@@ -60,5 +73,7 @@ export async function readSettings(storage, origin = null) {
 	const target = origin ?? normalizeOrigin(stored[KEYS.origin] ?? '') ?? DEFAULT_ORIGIN;
 	const key = typeof stored[KEYS.apiKey] === 'string' && stored[KEYS.apiKey] !== '' ? stored[KEYS.apiKey] : null;
 	const keyOrigin = normalizeOrigin(stored[KEYS.apiKeyOrigin] ?? '') ?? DEFAULT_ORIGIN;
-	return { origin: target, apiKey: key && keyOrigin === target ? key : null, storedKey: key, keyOrigin };
+	// v75: an old spotdl key (`sdw_`, before 1.1.0) no longer works anywhere: never sent.
+	const usable = key && keyOrigin === target && looksLikeApiKey(key) ? key.trim() : null;
+	return { origin: target, apiKey: usable, storedKey: key, keyOrigin, oldKey: Boolean(key) && !looksLikeApiKey(key) };
 }

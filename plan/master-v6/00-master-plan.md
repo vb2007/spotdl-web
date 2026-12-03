@@ -406,3 +406,27 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   `AlertHistory.svelte` and `api.ts`'s `AlertCategory`): outside Files owned, a few lines, so an admin
   never sees the raw `upstream_sync`.
 
+
+### 2026-12-03 (v75, owner-directed during the slice)
+
+- **Slot 3 reuses slot 1's live identities** (no new registrations), as v74's slot 2 did.
+- **v74's mass-cut-off guard counts sessions only** (owner): keys are vb2007.hu's, so spotdl can't
+  see who holds one, and vb2007.hu refuses a suspended or deleted account's keys itself.
+  `allowlist.cut_off` revokes no key (a removed user's key is refused by the per-request allowlist
+  read). `tasks/beat.py` and `services/allowlist.py` are touched outside Files owned for it.
+- **The extension's "create a key" link** goes to vb2007.hu's key form with `spotdl:submit` only for
+  the default app; for any other address, to that app's `/account` (owner): a scope is per client
+  (`spotdl-dev:submit` on dev stacks) and the extension can't know another address's client.
+  `/account` learns its scope from the cookie's `me` (`api_key_scope`).
+- **The expired-key evidence waits a day** (owner): the upstream's shortest key lifetime is one day.
+- **No per-address limit on key checks** (owner, after review round 4): rounds 1-4 had added one to
+  `services/rate_limit.py`, on the premise that made-up keys could exhaust the upstream's per-client
+  inactive budget and lock out real keys. The upstream's source shows only inactive checks are
+  limited (an active key is always answered), so it was cut back to the plan's shape check and
+  inactive caching; the 3 s timeout and a cap of 16 checks waiting on the upstream per process stay
+  (a reproduced threadpool stall). `rate_limit.py` keeps only `hit_job_create`'s key id annotation.
+- **Also outside Files owned:** `routers/auth.py`'s login tail (`_complete_login`) makes its row in a
+  savepoint off the event loop, since a key's first use can now make it first; `me` gains
+  `api_key_scope`.
+- **Not a change, a reading:** task 1's "the `users` row ... then the allowlist check" is done in the
+  login tail's order (allowlist first, then the row), so an off-list key holder leaves no row.

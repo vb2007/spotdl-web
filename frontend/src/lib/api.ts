@@ -483,6 +483,9 @@ export interface SessionInfo {
 	clock?: Clock | null;
 	/** v66: announce the user's own jobs settling as browser notifications. Only `me()`. */
 	job_notifications?: boolean;
+	/** v75: the vb2007.hu app scope a key for this app needs (`spotdl:submit`, or the dev
+	 * client's), for /account's "create a key" link. Only `me()` through the cookie. */
+	api_key_scope?: string;
 }
 
 /** v46: the interface languages there are message files for. */
@@ -817,22 +820,6 @@ export function resolveLink(url: string): Promise<ResolvedLink> {
 	});
 }
 
-/** v53: a per-user API key, the browser extension's fallback when the session cookie doesn't
- * reach the API. Only `prefix` is ever shown again; the whole key exists once, in `create`'s
- * answer. */
-export interface ApiKey {
-	id: string;
-	label: string;
-	prefix: string;
-	created_at: string;
-	last_used_at: string | null;
-}
-
-export interface ApiKeyList {
-	keys: ApiKey[];
-	max_active: number;
-}
-
 /** v69: one login allowlist row (`/users`, admin only). `last_login_at` null: never signed
  * in (no account yet); `added_by` null: imported from the old env list (`added_at` is then the
  * import's time, or null for an admin with no row at all). `is_admin_email` marks the admin (v72:
@@ -857,21 +844,6 @@ export function addAllowedEmail(email: string): Promise<AllowlistRow & { resumed
 
 export function removeAllowedEmail(email: string): Promise<void> {
 	return request(`/api/admin/allowlist/${encodeURIComponent(email)}`, { method: 'DELETE' });
-}
-
-export function listApiKeys(): Promise<ApiKeyList> {
-	return request('/api/account/api-keys');
-}
-
-export function createApiKey(label: string): Promise<ApiKey & { key: string }> {
-	return request('/api/account/api-keys', {
-		method: 'POST',
-		body: JSON.stringify({ label })
-	});
-}
-
-export function revokeApiKey(keyId: string): Promise<ApiKey> {
-	return request(`/api/account/api-keys/${encodeURIComponent(keyId)}`, { method: 'DELETE' });
 }
 
 export function listJobsPage(params: ListJobsParams = {}): Promise<JobsPage> {
