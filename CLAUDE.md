@@ -124,7 +124,7 @@ name and role; never copy one's into another.
 | Area | Decision |
 |---|---|
 | Parallel agents | ≤4 per wave, own worktree + compose project + **local Postgres container** each (never the LAN DB); `worker-dl` only under the host-wide realdl lock; owner merges a wave in slice order; version must rise |
-| Firefox extension | `extension/`, MV3, own semver (`manifest.json`), AMO-signed unlisted XPI; session cookie first, per-user API key fallback (`sdw_` until v75, then upstream `vbk_` keys with the spotdl scope, checked by client-authenticated introspection cached ~60 s); a key reaches only submit, its own jobs' read-back and `me`, never admin (deny-by-default, `test_key_boundary.py`); Spotify-URL allowlist, cascades resolved server-side |
+| Firefox extension | `extension/`, MV3, own semver (`manifest.json`), AMO-signed unlisted XPI; session cookie first, API key fallback: a vb2007.hu `vbk_` key with the app scope `<client id>:submit`, made on vb2007.hu (`/account` deep-links its form), checked by client-authenticated introspection cached ~60 s under the token's hash, an outage `503 upstream_unavailable` (v75; v53's own `sdw_` keys and table dropped); a key reaches only submit, its own jobs' read-back and `me`, never admin (deny-by-default, `test_key_boundary.py`); Spotify-URL allowlist, cascades resolved server-side |
 | Admin scope | `view = mine \| all \| others` (admin only; `all_users` = alias of `all`) |
 
 ## Architecture
@@ -238,7 +238,7 @@ with 1 `LookupError` is "Done — 9 of 10", never "failed" or a bare green tick.
 ## Version roadmap
 
 Masters v1–v5 (v00–v70) are complete. Master v6 is open: v71 (upstream login, ships first) and v72 (identity) need no upstream
-change; v73–v75 wait on their upstream issues (v73's, API-1 and VUE-1, are deployed since 2026-11-29; v74's API-3 since 2026-11-26). Slices live in `plan/master-vN/` (Amendments); findings in `docs/GOTCHAS.md`.
+change; v73–v75 consumed their upstream issues (API-1/VUE-1 for v73, API-3 for v74, API-2/VUE-2 for v75). Slices live in `plan/master-vN/` (Amendments); findings in `docs/GOTCHAS.md`.
 
 ## Maintaining this file
 
