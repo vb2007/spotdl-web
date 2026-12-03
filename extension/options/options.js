@@ -1,7 +1,7 @@
 // The options page: the app's address, the optional API key, and a connection test. Network
 // I/O goes through the background script (`me`); this page only touches storage and
 // permissions, which need the user's own click.
-import { DEFAULT_ORIGIN, KEYS, looksLikeApiKey, normalizeOrigin, originPattern, readSettings } from '../shared/config.js';
+import { DEFAULT_ORIGIN, KEYS, keyLink, looksLikeApiKey, normalizeOrigin, originPattern, readSettings } from '../shared/config.js';
 import { connectionText, localize, t } from '../shared/i18n.js';
 
 const SPOTIFY = 'https://open.spotify.com/*';
@@ -44,7 +44,7 @@ async function showSettings({ address = true } = {}) {
 	const { origin, apiKey } = await readSettings(browser.storage);
 	// Not when coming back to the tab: an address being typed stays.
 	if (address) $('app-origin').value = origin;
-	$('account-link').href = `${origin}/account`;
+	$('key-link').href = keyLink(origin, t('optionsKeyName'));
 	setStatus(
 		$('key-status'),
 		apiKey ? t('optionsKeyStored', [apiKey.slice(-4)]) : t('optionsKeyNone'),

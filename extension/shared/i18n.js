@@ -25,6 +25,7 @@ const ERROR_KEYS = {
 	cascade_unavailable: 'errorCascadeUnavailable',
 	cascade_invalid: 'errorCascadeInvalid',
 	queue_unavailable: 'errorQueueUnavailable',
+	upstream_unavailable: 'errorUpstreamUnavailable',
 	server_error: 'errorServer',
 };
 

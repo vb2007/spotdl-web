@@ -211,7 +211,7 @@
 		"message": "A bővítmény a spotdl-bejelentkezésedet használja ebben a Firefoxban: lépj be az alkalmazásba bármelyik lapon, és az ikon működik."
 	},
 	"optionsAuthKey": {
-		"message": "Ahová ez a bejelentkezés nem ér el (privát ablak, bezáráskor törölt sütik), adj neki egy API-kulcsot az alkalmazás fiókoldaláról. Csak ebben a böngészőben marad, sosem szinkronizálódik."
+		"message": "Ahová ez a bejelentkezés nem ér el (privát ablak, bezáráskor törölt sütik), adj neki egy vb2007.hu-s API-kulcsot spotdl-engedéllyel. Csak ebben a böngészőben marad, sosem szinkronizálódik."
 	},
 	"optionsKeyLabel": {
 		"message": "API-kulcs (nem kötelező)"
@@ -223,7 +223,7 @@
 		"message": "kulcs törlése"
 	},
 	"optionsKeyInvalid": {
-		"message": "A kulcs így kezdődik: sdw_. Másold ki a teljes kulcsot az alkalmazás fiókoldaláról."
+		"message": "A kulcs így kezdődik: vbk_. Másold ki a teljes kulcsot, amelyet a vb2007.hu a létrehozáskor mutatott."
 	},
 	"optionsKeySaved": {
 		"message": "Kulcs elmentve (vége: …$END$).",
@@ -248,9 +248,6 @@
 	},
 	"optionsKeyNone": {
 		"message": "Nincs mentett kulcs."
-	},
-	"optionsAccountLink": {
-		"message": "a fiókoldal megnyitása"
 	},
 	"optionsTestHeading": {
 		"message": "Kapcsolat"
@@ -399,6 +396,15 @@
 		"message": "az alkalmazás címe megváltozott, miközben a kulcsot ellenőriztem. Mentsd el újra"
 	},
 	"statusKeyInvalid": {
-		"message": "A spotdl nem fogadta el ezt az API-kulcsot (elgépelt, vagy visszavonták az alkalmazásban)"
+		"message": "A spotdl nem fogadta el ezt az API-kulcsot (elgépelt, visszavonták vagy lejárt a vb2007.hu-n, vagy nincs spotdl-engedélye)"
+	},
+	"errorUpstreamUnavailable": {
+		"message": "A vb2007.hu most nem tudja ellenőrizni az API-kulcsot. Próbáld újra kicsit később"
+	},
+	"optionsKeyCreateLink": {
+		"message": "kulcs létrehozása a vb2007.hu-n"
+	},
+	"optionsKeyName": {
+		"message": "spotdl-web Firefox-bővítmény"
 	}
 }

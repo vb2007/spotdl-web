@@ -7,12 +7,13 @@
 //
 // Plain functions over injected `deps` ({fetch, storage, permissions, version}), so the
 // tests run them against a fake fetch.
-import { HISTORY_LIMIT, KEYS, originPattern, readSettings } from '../shared/config.js';
+import { API_KEY_RE, HISTORY_LIMIT, KEYS, originPattern, readSettings } from '../shared/config.js';
 
 const ITEM_URL = /^https:\/\/open\.spotify\.com\/(track|album|artist|playlist)\/[A-Za-z0-9]{22}$/;
 const CASCADES = { track: ['album', 'artist'], album: ['artist'], artist: [], playlist: [] };
 const TIMEOUT_MS = 30000;
-// What the app's own 401s carry (v53: no session; a key it doesn't know or that was revoked).
+// What the app's own 401s carry (v53: no session; a key it doesn't know or that was revoked;
+// v75: or that vb2007.hu calls inactive, expired or without spotdl's scope).
 const APP_401_CODES = new Set(['not_authenticated', 'api_key_invalid']);
 const GATEWAY_DOWN = new Set([502, 503, 504]);
 
@@ -162,7 +163,7 @@ export async function me(deps, { origin: asked = null, key = null } = {}) {
  * until the day it's needed.
  */
 export async function checkKey(deps, key) {
-	if (typeof key !== 'string' || !/^sdw_[A-Za-z0-9_-]{8,}$/.test(key)) return fail('key_invalid');
+	if (typeof key !== 'string' || !API_KEY_RE.test(key)) return fail('key_invalid');
 	return me(deps, { key });
 }
 
