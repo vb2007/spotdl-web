@@ -562,7 +562,7 @@ def test_the_mass_cut_off_guard(db_session, monkeypatch, sync, configured, sessi
     assert sync == []
     assert any("mass cut-off guard" in r.message for r in caplog.records)
     (alert,) = db_session.scalars(select(AlertOutbox)).all()
-    assert alert.category == "upstream_sync" and "3 of 3" in alert.body
+    assert alert.category == "upstream_sync" and "2 of 3" in alert.body  # the kept admin isn't counted
 
 
 def test_one_of_two_is_not_a_mass_cut_off(db_session, monkeypatch, sync):
@@ -954,3 +954,23 @@ def test_a_guarded_answer_resumes_no_watch(db_session, monkeypatch, sync):
     assert beat_task.sync_upstream_status()["cut_off"] == 0
     db_session.refresh(marked)
     assert marked.upstream_unavailable_at is not None
+
+
+def test_the_kept_last_admin_keeps_their_access(db_session, monkeypatch, sync):
+    """Owner: the sole admin answered "no account" (their vb2007.hu address changed, say) keeps
+    admin and their session and key, so they can still list the new address; others are handled."""
+    boss = _user(db_session, "boss@example.com", is_admin=True)
+    create_session(db_session, boss.id)
+    api_keys.create_key(db_session, boss.id, "ext")
+    gone = _user(db_session, "gone@example.com")
+    create_session(db_session, gone.id)
+    stays = [_user(db_session, f"s{n}@example.com") for n in range(2)]
+    for user in stays:
+        create_session(db_session, user.id)
+    db_session.commit()
+    _upstream(monkeypatch, {"s0@example.com": {}, "s1@example.com": {}})
+    counts = beat_task.sync_upstream_status()
+    assert (counts["cut_off"], counts["admin_lost"]) == (1, 0)
+    db_session.refresh(boss)
+    assert boss.is_admin is True and _sessions(db_session, boss) == 1 and _live_keys(db_session, boss) == 1
+    assert _sessions(db_session, gone) == 0

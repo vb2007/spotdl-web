@@ -525,7 +525,7 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
         and (isinstance(statuses.get(email), upstream_auth.Missing) or getattr(statuses.get(email), "is_superuser", None) is False)
     }
     active = reachable | admins
-    affected = (gone & reachable) | would_demote
+    affected = ((gone & reachable) - {protected}) | would_demote
     guarded = len(affected) > 1 and 2 * len(affected) > len(active)
     if guarded:
         _mass_cut_off_held(len(affected), len(active))
@@ -550,7 +550,9 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
 
 def _last_admin_kept(users, statuses, dev_admin, gone, granted):
     """Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
-    applies the upstream's answer, as v72's login does. When this answer would leave no admin, the
+    applies the upstream's answer, as v72's login does, and they keep their access (sessions and keys)
+    until then, or a sole admin whose vb2007.hu address changed couldn't list the new one. When this
+    answer would leave no admin, the
     one kept is decided here, before any write, never by row order (live review round 3): an admin
     still there upstream before a deleted or suspended one, then by id. None: someone stays admin
     who can sign in (a suspended one can't: round 5), or this run grants one (`granted`)."""
@@ -585,7 +587,9 @@ def _log_last_admin(user_id) -> None:
 def _apply_one(db, counts, user_id, email, username, is_admin, status, dev_admin, reachable, guarded, protected) -> None:
     missing = isinstance(status, upstream_auth.Missing)
     unavailable = missing or status.suspended
-    end = unavailable and user_id in reachable and not guarded
+    # The kept last admin keeps their access too (owner): an address changed upstream answers "no
+    # account", and with no admin left signed in, nobody could list the new one.
+    end = unavailable and user_id in reachable and not guarded and user_id != protected
     # Their watches pause while the account is gone, and resume when it's back (neither on a guarded
     # answer, which can't be trusted either way: review round 5).
     if unavailable and not guarded:
