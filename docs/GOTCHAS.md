@@ -306,7 +306,7 @@ needed" claim — rather than silently deleted.
   (`spotdl-dev:submit`), and vb2007.hu's key form offers an app scope only through the deep link → *v75*
 - The key check caches inactive answers too, never a no-verdict one, and refuses a token not shaped
   like a key before asking; a check that asks is counted per address first and refunded unless
-  inactive (never below 0), and at most 8 wait on the upstream per process → *v75*
+  inactive (never below 0), and at most 16 wait on the upstream per process → *v75*
 - The key check is a sync `httpx.post`: conftest's offline guard patches it, and tests fake the
   upstream with `extension_support.upstream_keys` → *v75*
 - A removal revokes no key any more (keys are vb2007.hu's): the allowlist is read on every key
@@ -8721,7 +8721,7 @@ independently-found production bug from the same conversation)
     each minute) and a token not shaped like a key never count, so junk, an old `sdw_` build or a
     neighbour behind the same NAT don't lock out a key in use. A never-seen valid key from an
     address over the limit does wait.
-  - At most 8 checks wait on the upstream per process (`_IN_FLIGHT`); one more answers `503` at
+  - At most 16 checks wait on the upstream per process (`_IN_FLIGHT`); one more answers `503` at
     once. Without it, one address's 50 checks against a stalled upstream filled the 40-worker
     threadpool and the cookie `me` took ~3 s (live round 3).
   - Still open: senders spread over many addresses can spend the client's budget (the upstream's

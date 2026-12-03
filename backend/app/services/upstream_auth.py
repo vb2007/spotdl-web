@@ -420,7 +420,7 @@ _INTROSPECT_TIMEOUT = 3.0
 # Review round 3: at most this many checks wait on the upstream at once in a process, so a stalled
 # upstream never fills the threadpool (40 workers, shared with every sync route, the cookie
 # path included); one more answers no verdict at once.
-_IN_FLIGHT = threading.BoundedSemaphore(8)
+_IN_FLIGHT = threading.BoundedSemaphore(16)
 # A key active within this long counts against no address (review round 3): a known-good key
 # isn't locked out once its 60 s cache entry lapses. It's still asked every time, so a revocation
 # still lands within the cache's minute.
