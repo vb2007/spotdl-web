@@ -18,6 +18,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -400,3 +401,96 @@ async def account_status(emails: list[str]) -> dict[str, AccountStatus | Missing
                 raise StatusUnavailable(_STATUS_REASONS.get(response.status_code, f"answered {response.status_code}"))
             result.update(_statuses(batch, _body(response)))
     return result
+
+
+# --- API keys (v75) ----------------------------------------------------------------------------
+
+# A vb2007.hu API key, as API-2's `NewApiKey` documents it. Anything else is refused here, never
+# sent: an inactive check spends the client's budget (1000 per 15 minutes), so junk (an old
+# `sdw_` key included) mustn't.
+API_KEY_RE = re.compile(r"vbk_[\w-]{43}", re.ASCII)
+KEY_CACHE_PREFIX = "spotdl:api-key:"
+# API-2: "Apps may cache an answer for about a minute, so a revoked key stops working within that
+# time". Inactive answers too, so one bad key costs one check a minute.
+KEY_CACHE_SECONDS = 60
+_INTROSPECT_REASONS = {
+    401: "refused spotdl's client credentials (check UPSTREAM_OAUTH_CLIENT_ID/_SECRET)",
+    429: "rate-limited (too many inactive checks, or refused client credentials)",
+}
+
+
+@dataclass(frozen=True)
+class KeyOwner:
+    """The account an active key with spotdl's scope belongs to."""
+
+    email: str
+    username: str | None
+
+
+class IntrospectUnavailable(Exception):
+    """No verdict on a key: unreachable, refused, rate-limited, or not the documented answer. Its
+    text is a fixed reason, never the response's (nor the key)."""
+
+
+def key_scope() -> str:
+    """spotdl's app scope at the upstream: `<client id>:submit` (`spotdl:submit` in production,
+    `spotdl-dev:submit` for the dev client)."""
+    return f"{get_settings().upstream_oauth_client_id}:submit"
+
+
+def key_id(token: str) -> str:
+    """The key's name in spotdl: its SHA-256 (the cache key, the rate limit's per-key bucket)."""
+    return _sha256(token)
+
+
+def _key_entry(body: dict) -> dict:
+    """What's cached for an answer: `{"email", "username"}` for an active key holding spotdl's
+    scope, `{}` for any other verdict. Not the documented answer: IntrospectUnavailable."""
+    active = body.get("active")
+    if active is False:
+        return {}
+    email, scopes, username = body.get("email"), body.get("scopes"), body.get("username")
+    if active is not True or not isinstance(email, str) or not email or not isinstance(scopes, list):
+        raise IntrospectUnavailable("malformed answer")
+    if key_scope() not in scopes:
+        return {}
+    return {"email": email, "username": username if isinstance(username, str) and username else None}
+
+
+def introspect(token: str) -> KeyOwner | None:
+    """The account of an active key with spotdl's scope, None for any other key (malformed,
+    unknown, revoked, expired, suspended, without the scope). By API-2's client-authenticated
+    `POST /oauth/introspect`, cached KEY_CACHE_SECONDS under the token's hash (never the token).
+    Synchronous: its caller is a sync dependency, run in the threadpool. Raises
+    IntrospectUnavailable when the upstream gives no verdict; that is never cached."""
+    if not API_KEY_RE.fullmatch(token):
+        return None
+    cache_key = KEY_CACHE_PREFIX + key_id(token)
+    try:
+        cached = _redis().get(cache_key)
+    except redis.RedisError:
+        # Only the cache is lost: the check still asks the upstream.
+        logger.warning("api key check: cache unavailable")
+        cached = None
+    if cached is not None:
+        entry = json.loads(cached)
+    else:
+        settings = get_settings()
+        try:
+            response = httpx.post(
+                f"{settings.upstream_auth_base_url}/oauth/introspect",
+                json={"token": token},
+                auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()),
+                timeout=_TIMEOUT,
+            )
+        except Exception as exc:
+            # By type only: an httpx error's text can carry the request, the key in its body.
+            raise IntrospectUnavailable(f"unreachable ({type(exc).__name__})") from None
+        if response.status_code != 200:
+            raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f"answered {response.status_code}"))
+        entry = _key_entry(_body(response))
+        try:
+            _redis().set(cache_key, json.dumps(entry), ex=KEY_CACHE_SECONDS)
+        except redis.RedisError:
+            logger.warning("api key check: answer not cached, Redis unavailable")
+    return KeyOwner(email=entry["email"], username=entry["username"]) if entry else None

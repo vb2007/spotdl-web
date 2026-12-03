@@ -23,9 +23,13 @@ import re
 _EMBEDDED_CREDENTIALED_URL_RE = re.compile(
     r"(https?://)[^\s:@/]+:[^\s:@/]+@([\w.-]+)(?::(\d{1,5}))?"
 )
-# v53: an API key (`sdw_<8-hex prefix>_<secret>`, services/api_keys.py). The prefix is kept,
+# v53: an API key (`sdw_<8-hex prefix>_<secret>`, v53 to v74, gone since v75). The prefix is kept,
 # since it's what /account shows to tell keys apart; the secret never survives.
 _API_KEY_RE = re.compile(r"(sdw_[0-9A-Za-z]{8})_[A-Za-z0-9_-]+")
+# v75: a vb2007.hu API key (`vbk_<43 characters>`, services/upstream_auth.py), whole: nothing of it
+# is shown anywhere in spotdl. The old `sdw_` pattern stays for old extension builds still sending
+# one. A partial or longer token goes too: no length is required.
+_UPSTREAM_KEY_RE = re.compile(r"vbk_[A-Za-z0-9_-]+")
 # v71, v73: spotdl's sign-in binding cookies (`SPOTDL_LOGIN_<state hash>`), as a `Cookie`/`Set-Cookie` header carries it (v71's
 # upstream cookies went with the login proxy). No log line is known to hold one (the sign-in logs
 # statuses and exception types only); this is the net in case one ever does.
@@ -39,7 +43,7 @@ def redact_text(text: str) -> str:
     unchanged) -- apply this to any exception message before it's logged or persisted
     (`tracks.last_error`, `track_attempts.error_message`), the same way `redact()`
     already applies to a proxy URL that's being logged directly and in full. v53: an API
-    key's secret goes too (its display prefix stays)."""
+    key's secret goes too (its display prefix stays); v75: a vb2007.hu key entirely."""
 
     def _sub(match: "re.Match[str]") -> str:
         scheme, host, port = match.group(1), match.group(2), match.group(3)
@@ -57,4 +61,4 @@ def redact_secrets(text: str) -> str:
 def redact_api_keys(text: str) -> str:
     """Only the API-key half of `redact_text`: app/logging_config.py's formatter has its own
     credentialed-URL pattern and adds this one."""
-    return _API_KEY_RE.sub(r"\1_[redacted]", text)
+    return _UPSTREAM_KEY_RE.sub("vbk_[redacted]", _API_KEY_RE.sub(r"\1_[redacted]", text))

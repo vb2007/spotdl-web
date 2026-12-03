@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urlencode, urlsplit
@@ -7,15 +8,18 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.errors import ApiError
-from app.models import ApiKey, User, UserSession
-from app.services import allowlist, api_keys, events, rate_limit, upstream_auth, user_settings
+from app.models import User, UserSession
+from app.services import allowlist, events, rate_limit, upstream_auth, user_settings
 from app.services.sessions import SESSION_IDLE_TIMEOUT, create_session, delete_session, get_valid_session
 from app.services.spotify_urls import storable
 from app.services.users import get_or_create_user, normalize_email
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -126,13 +130,21 @@ def require_admin_hidden(user: User = Depends(require_session)) -> User:
     return user
 
 
+@dataclass(frozen=True)
+class ApiKeyRef:
+    """v75: the vb2007.hu API key a request authenticated with. `id` is its token's SHA-256
+    (`upstream_auth.key_id`), the rate limit's per-key bucket: never the token itself."""
+
+    id: str
+
+
 @dataclass
 class Principal:
     """Who a `require_session_or_api_key` route is acting for, and how they got in."""
 
     user: User
     # Set when the request authenticated with an API key rather than the session cookie.
-    api_key: ApiKey | None = None
+    api_key: ApiKeyRef | None = None
 
 
 def _bearer_token(request: Request) -> str | None:
@@ -143,11 +155,17 @@ def _bearer_token(request: Request) -> str | None:
 
 
 def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) -> Principal:
-    """v53: the session cookie first, then `Authorization: Bearer sdw_...` (the browser
+    """v53: the session cookie first, then `Authorization: Bearer <key>` (the browser
     extension's fallback when the cookie doesn't reach the API). Only job create,
     `GET /api/jobs/{id}` (a key: its own jobs only) and `GET /api/auth/me` depend on this. Every other route keeps `require_session` (cookie
     only), so a key can't reach it at all, and `require_admin` sits on top of that: an
-    admin's key is never admin."""
+    admin's key is never admin.
+
+    v75: the key is a vb2007.hu `vbk_` key holding spotdl's app scope, checked by the upstream's
+    introspection (`upstream_auth.introspect`, cached about a minute). Its account's address is
+    the user, read against the allowlist on every request (never cached) before any `users` row
+    is made, as a login does: an off-list key holder leaves no row. No verdict from the upstream
+    is `503 upstream_unavailable`, never `api_key_invalid`."""
     token = request.cookies.get(COOKIE_NAME)
     if token is not None:
         session = get_valid_session(db, token)
@@ -164,18 +182,39 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
     bearer = _bearer_token(request)
     if bearer is None:
         raise _no_session(db, request, token)
-    key = api_keys.authenticate(db, bearer)
-    user = db.get(User, key.user_id) if key is not None else None
-    # A key outlives a login, so it re-checks the allowlist a login checks. v69: a removal
-    # revokes the user's keys too; this stays as the second line (an address taken off the
-    # table by hand, say).
-    if user is not None and not allowlist.is_allowed(db, user.email):
-        user = None
+    # No transaction idles across the upstream call (v31). What the cookie lookup wrote (an
+    # expired session's delete) is kept, as before v75.
+    db.commit()
+    try:
+        owner = upstream_auth.introspect(bearer)
+    except upstream_auth.IntrospectUnavailable as exc:
+        logger.warning("api key check: no verdict from the upstream (%s)", exc)
+        raise ApiError(503, "upstream_unavailable", "vb2007.hu can't check the API key right now; try again later")
+    user = None
+    if owner is not None:
+        email = normalize_email(owner.email)
+        if allowlist.is_allowed(db, email):
+            user = _key_user(db, email, owner.username)
     if user is None:
         # Never echoes the key back, not even its prefix.
         raise ApiError(401, "api_key_invalid", "Invalid or revoked API key")
     db.commit()
-    return Principal(user, key)
+    return Principal(user, ApiKeyRef(upstream_auth.key_id(bearer)))
+
+
+def _key_user(db: Session, email: str, username: str | None) -> User:
+    """The allowed key holder's row, made on their first use like a login's (`username` from the
+    key's account; the superuser flag unknown, so a new row is no admin). An existing row isn't
+    touched: a key use is no login (`last_login_at`), and v74's sync owns the rest."""
+    user = db.query(User).filter(User.email == email).one_or_none()
+    if user is not None:
+        return user
+    try:
+        with db.begin_nested():
+            return get_or_create_user(db, email, username)
+    except IntegrityError:
+        # A concurrent first use (or login) made it meanwhile.
+        return db.query(User).filter(User.email == email).one()
 
 
 def require_session_for_streaming(request: Request) -> User:
@@ -453,4 +492,6 @@ def me(principal: Principal = Depends(require_session_or_api_key), db: Session =
         "language": user_settings.language_preference(db, user.id),
         "clock": user_settings.clock_preference(db, user.id),
         "job_notifications": user_settings.job_notifications_enabled(db, user.id),
+        # v75: the app scope a vb2007.hu key needs here, for /account's "create a key" link.
+        "api_key_scope": upstream_auth.key_scope(),
     }
