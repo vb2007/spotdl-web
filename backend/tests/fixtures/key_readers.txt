@@ -70,21 +70,28 @@ def introspect(token: str, *, spend=None, refund=None) -> KeyOwner | None:
         except ValueError:
             entry = None
     if not isinstance(entry, dict):
-        if spend is not None:
-            spend()
-        settings = get_settings()
+        good_key = KNOWN_GOOD_PREFIX + key_id(token)
         try:
-            response = httpx.post(f'{settings.upstream_auth_base_url}/oauth/introspect', json={'token': token}, auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()), timeout=_INTROSPECT_TIMEOUT)
-        except Exception as exc:
-            raise IntrospectUnavailable(f'unreachable ({type(exc).__name__})') from None
-        if response.status_code != 200:
-            raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f'answered {response.status_code}'))
-        body = _body(response)
-        entry = _key_entry(body)
-        if entry and refund is not None:
-            refund()
+            known_good = bool(_redis().exists(good_key))
+        except redis.RedisError:
+            known_good = False
+        spent = spend is not None and (not known_good)
+        if spent:
+            spend()
+        inactive = False
+        try:
+            body = _ask(token)
+            entry = _key_entry(body)
+            inactive = not entry
+        finally:
+            if spent and (not inactive) and (refund is not None):
+                refund()
         try:
             _redis().set(cache_key, json.dumps(entry), ex=_cache_seconds(body if entry else {}))
+            if entry:
+                _redis().set(good_key, '1', ex=KNOWN_GOOD_SECONDS)
+            else:
+                _redis().delete(good_key)
         except redis.RedisError:
             logger.warning('api key check: answer not cached, Redis unavailable')
     if not entry or not isinstance(entry.get('email'), str):
@@ -116,6 +123,22 @@ def _cache_seconds(body: dict) -> int:
         return KEY_CACHE_SECONDS
     return max(1, min(KEY_CACHE_SECONDS, left))
 
+# services/upstream_auth.py:_ask
+def _ask(token: str) -> dict:
+    if not _IN_FLIGHT.acquire(blocking=False):
+        raise IntrospectUnavailable('too many checks waiting on the upstream')
+    try:
+        settings = get_settings()
+        try:
+            response = httpx.post(f'{settings.upstream_auth_base_url}/oauth/introspect', json={'token': token}, auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()), timeout=_INTROSPECT_TIMEOUT)
+        except Exception as exc:
+            raise IntrospectUnavailable(f'unreachable ({type(exc).__name__})') from None
+    finally:
+        _IN_FLIGHT.release()
+    if response.status_code != 200:
+        raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f'answered {response.status_code}'))
+    return _body(response)
+
 # services/rate_limit.py:spend_key_check
 def spend_key_check(address: str) -> None:
     settings = get_settings()
@@ -130,14 +153,14 @@ def spend_key_check(address: str) -> None:
     except redis.RedisError:
         logger.warning('rate_limit: key check not counted, Redis unavailable')
         return
-    raise rate_limited(ttl if ttl > 0 else 1)
+    raise rate_limited(ttl if ttl > 0 else 1, 'key_checks_limited')
 
 # services/rate_limit.py:refund_key_check
 def refund_key_check(address: str) -> None:
     if get_settings().login_rate_limit_failures <= 0:
         return
     try:
-        _redis().decr(_key_check_bucket(address))
+        _redis().eval(_REFUND, 1, _key_check_bucket(address))
     except redis.RedisError:
         logger.warning('rate_limit: key check not refunded, Redis unavailable')
 

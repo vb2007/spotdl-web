@@ -41,6 +41,8 @@ export function errorText(result) {
 		case 'rate_limited':
 			// The popup reads it later: "try again in 42 s" would be long stale.
 			return t(result.later ? 'outcomeRateLimited' : 'errorRateLimited', [String(result.retryAfter ?? 60)]);
+		case 'key_checks_limited':
+			return t(result.later ? 'outcomeKeyChecksLimited' : 'errorKeyChecksLimited', [String(result.retryAfter ?? 60)]);
 		default:
 			return ERROR_KEYS[result.code] ? t(ERROR_KEYS[result.code]) : t('errorFailed');
 	}
@@ -66,6 +68,7 @@ export function connectionText(result) {
 		case 'server_error':
 		case 'upstream_unavailable':
 		case 'rate_limited':
+		case 'key_checks_limited':
 			return errorText(result);
 		default:
 			return t('statusFailed');

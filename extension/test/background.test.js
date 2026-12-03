@@ -323,13 +323,27 @@ describe('v75: review round 2', () => {
 	});
 
 	it('a rate-limited key check on me carries its Retry-After', async () => {
-		const answer = new Response(JSON.stringify({ code: 'rate_limited', detail: 'x' }), {
+		const answer = new Response(JSON.stringify({ code: 'key_checks_limited', detail: 'x' }), {
 			status: 429,
 			headers: { 'Content-Type': 'application/json', 'Retry-After': '42' },
 		});
 		const { deps } = setup({ answers: [answer] });
 		const result = await checkKey(deps, `vbk_${'a'.repeat(43)}`);
-		assert.equal(result.code, 'rate_limited');
+		assert.equal(result.code, 'key_checks_limited');
 		assert.equal(result.retryAfter, 42);
+	});
+
+	it('a submit refused by the key-check limit says so, not too many submissions', async () => {
+		const limited = new Response(JSON.stringify({ code: 'key_checks_limited', detail: 'x' }), {
+			status: 429,
+			headers: { 'Content-Type': 'application/json', 'Retry-After': '7' },
+		});
+		const { deps } = setup({
+			answers: [json(401, { code: 'not_authenticated' }), limited],
+			stored: { apiKey: `vbk_${'a'.repeat(43)}` },
+		});
+		const result = await submit(deps, { url: TRACK });
+		assert.equal(result.code, 'key_checks_limited');
+		assert.equal(result.retryAfter, 7);
 	});
 });

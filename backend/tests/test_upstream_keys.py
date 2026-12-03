@@ -147,7 +147,7 @@ def test_a_dead_cache_still_checks_the_key(authenticated_client, client, upstrea
         def get(self, *_, **__):
             raise redis.ConnectionError("down")
 
-        set = get
+        set = exists = delete = get
 
     monkeypatch.setattr(upstream_auth, "_redis", lambda: DeadRedis())
     client.cookies.clear()
@@ -206,8 +206,9 @@ def test_a_corrupt_cache_value_asks_the_upstream_again(authenticated_client, cli
 
 
 def test_key_checks_that_ask_the_upstream_are_limited_per_address(
-    authenticated_client, client, upstream_keys, monkeypatch, fake_redis
+    authenticated_client, client, upstream_keys, monkeypatch, fake_redis, cache
 ):
+    request_cache = lambda: cache  # noqa: E731
     """Review rounds 1-2: made-up well-formed keys would each spend one of the upstream's inactive
     checks, a budget shared by every user of this client. A check that asks the upstream is
     counted before it asks (a burst can't slip through) and refunded when the key is active; a
@@ -232,31 +233,66 @@ def test_key_checks_that_ask_the_upstream_are_limited_per_address(
     assert me(good).status_code == 200
     made_up = [upstream_keys.mint("nobody@example.com", scopes=[]) for _ in range(allowed + 1)]
     codes = [me(k).json()["code"] for k in made_up]
-    assert codes == ["api_key_invalid"] * allowed + ["rate_limited"]
+    assert codes == ["api_key_invalid"] * allowed + ["key_checks_limited"]
     # The one over the limit never reached the upstream.
     assert made_up[-1] not in upstream_keys.calls
     # A key whose active verdict is cached still gets in; a new one from here waits.
     assert me(good).status_code == 200
     over = me(fresh_good)
     assert over.status_code == 429 and int(over.headers["Retry-After"]) >= 1
+    # Round 3: a key active within the last 15 minutes isn't locked out when its cache entry lapses.
+    _age_out(request_cache())
+    assert me(good).status_code == 200
     assert me(fresh_good, {"CF-Connecting-IP": "198.51.100.4"}).status_code == 200
     # The bucket names the address by its hash only.
     assert not [k for k in fake_redis.values if "203.0.113.7" in k]
 
 
-def test_a_check_without_a_verdict_counts_too(client, upstream_keys, monkeypatch, fake_redis):
-    """A stalled or failing upstream: each check still holds a worker, so it counts."""
+def test_an_outage_never_turns_into_a_limit(authenticated_client, client, upstream_keys, monkeypatch, fake_redis):
+    """Review round 3: a check without a verdict is counted while it runs, then given back, so a
+    key retried through an outage isn't refused once the upstream is back."""
     from app.config import get_settings
     from app.services import rate_limit
 
     monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
     upstream_keys.offline = True
     here = {"CF-Connecting-IP": "203.0.113.9"}
-    codes = [
-        client.get("/api/auth/me", headers={**bearer(upstream_keys.mint("a@example.com")), **here}).json()["code"]
-        for _ in range(rate_limit.ADDRESS_LIMIT_FACTOR + 1)
-    ]
-    assert codes == ["upstream_unavailable"] * rate_limit.ADDRESS_LIMIT_FACTOR + ["rate_limited"]
+    raw = upstream_keys.mint("allowed@example.com")
+    client.cookies.clear()
+    for _ in range(rate_limit.ADDRESS_LIMIT_FACTOR * 3):
+        assert client.get("/api/auth/me", headers={**bearer(raw), **here}).json()["code"] == "upstream_unavailable"
+    upstream_keys.offline = False
+    assert client.get("/api/auth/me", headers={**bearer(raw), **here}).status_code == 200
+
+
+def test_a_refund_never_takes_a_bucket_below_zero(fake_redis, monkeypatch):
+    """Review round 3: a refund landing after its window ended made the bucket -1 with no expiry."""
+    from app.config import get_settings
+    from app.services import rate_limit
+
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 1)
+    rate_limit.refund_key_check("203.0.113.10")
+    assert fake_redis.values == {}
+    rate_limit.spend_key_check("203.0.113.10")
+    rate_limit.refund_key_check("203.0.113.10")
+    rate_limit.refund_key_check("203.0.113.10")
+    (bucket,) = fake_redis.values
+    assert fake_redis.values[bucket] == 0 and fake_redis.ttl(bucket) > 0
+
+
+def test_only_a_few_checks_wait_on_the_upstream_at_once(authenticated_client, client, upstream_keys, monkeypatch):
+    """Review round 3: a stalled upstream can't fill the threadpool the cookie path shares; past
+    the cap a check answers no verdict at once, and isn't counted against its address."""
+    import threading
+
+    monkeypatch.setattr(upstream_auth, "_IN_FLIGHT", threading.BoundedSemaphore(1))
+    assert upstream_auth._IN_FLIGHT.acquire(blocking=False)
+    client.cookies.clear()
+    response = _me(client, upstream_keys.mint("allowed@example.com"))
+    assert (response.status_code, response.json()["code"]) == (503, "upstream_unavailable")
+    assert upstream_keys.calls == []
+    upstream_auth._IN_FLIGHT.release()
+    assert _me(client, upstream_keys.mint("allowed@example.com")).status_code == 200
 
 
 def test_an_active_key_is_cached_no_longer_than_it_lives(authenticated_client, client, upstream_keys, cache):

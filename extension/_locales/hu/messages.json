@@ -409,5 +409,16 @@
 	},
 	"optionsKeyOld": {
 		"message": "A mentett kulcs egy régi spotdl-kulcs, amely már nem működik: hozz létre egy kulcsot a vb2007.hu-n, és mentsd el itt."
+	},
+	"errorKeyChecksLimited": {
+		"message": "Túl sok API-kulcs-ellenőrzés erről a hálózatról. Próbáld újra $SECONDS$ mp múlva",
+		"placeholders": {
+			"seconds": {
+				"content": "$1"
+			}
+		}
+	},
+	"outcomeKeyChecksLimited": {
+		"message": "Akkor túl sok volt az API-kulcs-ellenőrzés"
 	}
 }

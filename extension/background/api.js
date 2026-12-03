@@ -130,7 +130,9 @@ export async function submit(deps, { url, cascade = null }) {
 	}
 	if (answer.status === 429) {
 		const retryAfter = Number.parseInt(answer.headers.get('Retry-After') ?? '', 10);
-		return fail('rate_limited', { via, retryAfter: Number.isFinite(retryAfter) ? retryAfter : null });
+		// v75: the app also limits key checks per address: not "too many submissions".
+		const code = data.code === 'key_checks_limited' ? 'key_checks_limited' : 'rate_limited';
+		return fail(code, { via, retryAfter: Number.isFinite(retryAfter) ? retryAfter : null });
 	}
 	return fail(typeof data.code === 'string' ? data.code : `http_${answer.status}`, { via, status: answer.status, origin });
 }

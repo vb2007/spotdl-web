@@ -183,7 +183,7 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
     if bearer is None:
         raise _no_session(db, request, token)
     # No transaction idles across the upstream call (v31). What the cookie lookup wrote (an
-    # expired session's delete) is kept, as before v75.
+    # expired session's delete) is committed here, whatever the key's answer.
     db.commit()
     # Review rounds 1-2: the checks that ask the upstream are limited per address (spent before
     # the call, refunded on an active verdict), so made-up keys can't spend the upstream's
@@ -211,6 +211,15 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
         raise ApiError(401, "api_key_invalid", "Invalid or revoked API key")
     db.commit()
     return Principal(user, ApiKeyRef(upstream_auth.key_id(bearer)))
+
+
+def _login_user(db: Session, email: str, identity: upstream_auth.Identity) -> User:
+    try:
+        with db.begin_nested():
+            return get_or_create_user(db, email, identity.username, identity.is_superuser)
+    except IntegrityError:
+        # v75 (review round 1): a key's first use made the row meanwhile; this login updates it.
+        return get_or_create_user(db, email, identity.username, identity.is_superuser)
 
 
 def _key_user(db: Session, email: str, username: str | None) -> User:
@@ -303,12 +312,8 @@ async def _complete_login(db: Session, response: Response, email: str, identity:
         db.rollback()
         raise _not_allowed()
     was_admin = db.execute(select(User.is_admin).where(User.email == normalize_email(email))).scalar()
-    try:
-        with db.begin_nested():
-            user = get_or_create_user(db, email, identity.username, identity.is_superuser)
-    except IntegrityError:
-        # v75 (review round 1): a key's first use made the row meanwhile; this login updates it.
-        user = get_or_create_user(db, email, identity.username, identity.is_superuser)
+    # Off the event loop (review round 3): the insert may wait on a key's first use of the address.
+    user = await run_in_threadpool(_login_user, db, email, identity)
     if not user.is_admin and not allowlist.is_allowed(db, email):
         # v72: allowed above only as the admin, and the upstream just said it no longer is (an
         # admin with no row): the demotion is kept, they're cut off as a removal would (their

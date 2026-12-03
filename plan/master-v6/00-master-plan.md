@@ -419,5 +419,10 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   (`spotdl-dev:submit` on dev stacks) and the extension can't know another address's client.
   `/account` learns its scope from the cookie's `me` (`api_key_scope`).
 - **The expired-key evidence waits a day** (owner): the upstream's shortest key lifetime is one day.
+- **Also outside Files owned** (review rounds 1-3): `services/rate_limit.py` gains the per-address
+  limit on key checks that ask the upstream (`spend_key_check`/`refund_key_check`, answering
+  `429 key_checks_limited`), so made-up keys can't spend the upstream's per-client budget of
+  inactive checks; `routers/auth.py`'s login tail (`_complete_login`) makes its row in a savepoint
+  off the event loop, since a key's first use can now make it first; `me` gains `api_key_scope`.
 - **Not a change, a reading:** task 1's "the `users` row ... then the allowlist check" is done in the
   login tail's order (allowlist first, then the row), so an off-list key holder leaves no row.
