@@ -10,8 +10,8 @@ with `is_admin`, which follows the upstream's `isSuperuser`; under SPOTDL_ENV=de
 attempt, with no restart.
 
 **Removing an address cuts the person off at once** (`remove`, one transaction): their sessions
-are deleted, their API keys revoked, and their jobs that haven't started yet are held
-(`jobs.held_at`). After the commit their open live streams are told on their own control
+are deleted and their jobs that haven't started yet are held (`jobs.held_at`); their vb2007.hu
+API keys (v75) are refused by the per-request allowlist check. After the commit their open live streams are told on their own control
 channel (`events.publish_control`), and the stream's heartbeat re-check (routers/stream.py) is
 the safety net when that publish is lost. Their jobs and files stay, and so does their `users`
 row: adding the address again (`add`) restores the same account and resumes the held jobs.
@@ -40,7 +40,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.config import get_settings
 from app.errors import ApiError
-from app.models import AllowedEmail, ApiKey, Job, JobState, Track, TrackState, User, UserSession
+from app.models import AllowedEmail, Job, JobState, Track, TrackState, User, UserSession
 from app.services import events, job_status
 from app.services.spotify_urls import storable
 from app.services.sessions import SESSION_IDLE_TIMEOUT
@@ -248,7 +248,6 @@ class Removal:
     user_id: uuid.UUID | None
     held_job_ids: list[uuid.UUID] = field(default_factory=list)
     sessions_ended: int = 0
-    keys_revoked: int = 0
 
 
 def remove(db: Session, email: str) -> Removal:
@@ -284,7 +283,8 @@ def cut_off(
     db: Session, user_id: uuid.UUID | None, *, hold_jobs: bool = True, control: str = events.CONTROL_REVOKED
 ) -> Removal:
     """The rest of a removal, in the caller's transaction (committed here): the user's sessions
-    end, their keys are revoked and their unstarted jobs are held, then their streams are told.
+    end and their unstarted jobs are held, then their streams are told. v75: no key to revoke (keys
+    are vb2007.hu's): a key request re-reads the allowlist every time (`require_session_or_api_key`).
     v72: also a login that demotes an admin who was allowed only as the admin (no row).
     v74: `hold_jobs=False` for an upstream suspension or deletion (their row stays, so nothing,
     `add` included, would ever resume a hold: their jobs keep running), and `control` is what their
@@ -300,11 +300,6 @@ def cut_off(
             ).scalars()
         )
         removal.sessions_ended = len(ended_tokens)
-        removal.keys_revoked = db.execute(
-            update(ApiKey)
-            .where(ApiKey.user_id == user_id, ApiKey.revoked_at.is_(None))
-            .values(revoked_at=func.now())
-        ).rowcount
         # One UPDATE for every job, never a per-job loop. A new statement, so it sees every
         # commit that the lock above waited for (a track that moved to `downloading` first).
         removal.held_job_ids = [] if not hold_jobs else list(
@@ -327,10 +322,9 @@ def cut_off(
         )
     db.commit()
     logger.info(
-        "allowlist: user %s cut off (%d session(s) ended, %d key(s) revoked, %d job(s) held)",
+        "allowlist: user %s cut off (%d session(s) ended, %d job(s) held)",
         user_id,
         removal.sessions_ended,
-        removal.keys_revoked,
         len(removal.held_job_ids),
     )
     if user_id is not None:

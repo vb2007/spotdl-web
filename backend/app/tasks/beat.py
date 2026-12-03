@@ -10,7 +10,6 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.models import (
     AllowedEmail,
-    ApiKey,
     Job,
     JobState,
     Track,
@@ -471,7 +470,7 @@ def _is_listed(db, email: str) -> bool:
 
 def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     """Acts on one complete answer, user by user: (the counts, how many users failed). Suspended or
-    deleted: sessions, streams and keys end (v69's path, jobs not held). A username or superuser
+    deleted: sessions and streams end (v69's path, jobs not held). A username or superuser
     flag that differs is written by the login's rules: a truthy name only, a known flag only (a
     deleted account is no superuser), never the dev ADMIN_EMAIL override's row, and admin granted
     only to an address on the allowlist (the login never reads an off-list identity's `isSuperuser`)."""
@@ -483,9 +482,9 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
     idle_since = datetime.now(timezone.utc) - SESSION_IDLE_TIMEOUT
     reachable = set(
         db.execute(
-            select(UserSession.user_id)
-            .where(UserSession.last_seen_at > idle_since)
-            .union(select(ApiKey.user_id).where(ApiKey.revoked_at.is_(None)))
+            # v75 (owner): sessions only. Keys are vb2007.hu's now, and it refuses a suspended or
+            # deleted account's keys itself.
+            select(UserSession.user_id).where(UserSession.last_seen_at > idle_since)
         ).scalars()
     )
     db.commit()

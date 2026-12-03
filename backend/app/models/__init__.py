@@ -1,6 +1,5 @@
 from app.models.alert_outbox import AlertOutbox, AlertState
 from app.models.allowed_email import AllowedEmail
-from app.models.api_key import ApiKey
 from app.models.app_settings import AppSettings
 from app.models.breaker_event import BreakerEvent, BreakerEventKind
 from app.models.downloaded_track import DownloadedTrack
@@ -18,7 +17,6 @@ __all__ = [
     "AlertOutbox",
     "AlertState",
     "AllowedEmail",
-    "ApiKey",
     "AppSettings",
     "BreakerEvent",
     "BreakerEventKind",

@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.errors import ApiError, api_error_handler, validation_error_handler
 from app.routers import admin, auth, health, jobs, library, proxies, settings, stats, stream, tracks, worker
-from app.routers import account_keys, links
+from app.routers import links
 from app.routers import export  # v64
 from app.routers import admin_users  # v69
 
@@ -65,7 +65,6 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
-app.include_router(account_keys.router)
 app.include_router(admin.router)
 app.include_router(admin_users.router)  # v69: /api/admin/allowlist
 app.include_router(auth.router)
