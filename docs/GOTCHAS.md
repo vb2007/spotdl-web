@@ -8704,6 +8704,12 @@ independently-found production bug from the same conversation)
   allowlist is never cached: it's read on every key request, before any `users` row is made (an
   off-list key holder leaves none), and a key use touches no existing row (a key use is no login).
   A revoked key on the real upstream kept working for 60 s, then didn't (evidence in the PR).
+- **Made-up keys are limited per address** (review round 1). Each distinct well-formed `vbk_` key
+  is a cache miss the upstream answers inactive, and its budget of inactive checks is per client:
+  ~1000 random keys in 15 minutes would have made every real key answer `503` for everyone. A
+  refused key now counts against its client address (`rate_limit.hit_key_failure`, the sign-in
+  limit's numbers and IPv6 /64 bucketing), checked before the upstream is asked; a valid key is
+  never counted. The introspection timeout is 3 s, since a sync check holds a threadpool worker.
 - **The check is synchronous.** `require_session_or_api_key` is a sync dependency (threadpool), so
   `introspect` uses `httpx.post`, and commits the cookie lookup's transaction before the network
   call (v31's idle-in-transaction rule). conftest's `_upstream_offline` patched only

@@ -185,6 +185,10 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
     # No transaction idles across the upstream call (v31). What the cookie lookup wrote (an
     # expired session's delete) is kept, as before v75.
     db.commit()
+    # Review round 1: refused keys are limited per address before the upstream is asked, so
+    # made-up keys can't spend the upstream's per-client budget of inactive checks.
+    address = rate_limit.client_address(request)
+    rate_limit.check_key_failures(address)
     try:
         owner = upstream_auth.introspect(bearer)
     except upstream_auth.IntrospectUnavailable as exc:
@@ -193,9 +197,13 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
     user = None
     if owner is not None:
         email = normalize_email(owner.email)
-        if allowlist.is_allowed(db, email):
+        # Locked (FOR SHARE) until this request commits, as a login's: a removal meanwhile waits,
+        # so no row is made for an address it just took off (review round 1).
+        if allowlist.is_allowed(db, email, lock=True):
             user = _key_user(db, email, owner.username)
     if user is None:
+        db.rollback()
+        rate_limit.hit_key_failure(address)
         # Never echoes the key back, not even its prefix.
         raise ApiError(401, "api_key_invalid", "Invalid or revoked API key")
     db.commit()
@@ -203,15 +211,20 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
 
 
 def _key_user(db: Session, email: str, username: str | None) -> User:
-    """The allowed key holder's row, made on their first use like a login's (`username` from the
-    key's account; the superuser flag unknown, so a new row is no admin). An existing row isn't
-    touched: a key use is no login (`last_login_at`), and v74's sync owns the rest."""
+    """The allowed key holder's row, made on their first use (`username` from the key's account;
+    the superuser flag unknown, so no admin). Not `get_or_create_user`: a key use is no login, so it
+    applies none of a login's writes (the dev ADMIN_EMAIL override's demotions, an existing row's
+    `last_login_at`), and v74's sync owns the rest (review round 1). A new row's `last_login_at` is
+    its column's default (the column can't be empty), so /users shows the first use's time."""
     user = db.query(User).filter(User.email == email).one_or_none()
     if user is not None:
         return user
     try:
         with db.begin_nested():
-            return get_or_create_user(db, email, username)
+            user = User(email=email, username=username or None, is_admin=False)
+            db.add(user)
+            db.flush()
+            return user
     except IntegrityError:
         # A concurrent first use (or login) made it meanwhile.
         return db.query(User).filter(User.email == email).one()
@@ -287,7 +300,12 @@ async def _complete_login(db: Session, response: Response, email: str, identity:
         db.rollback()
         raise _not_allowed()
     was_admin = db.execute(select(User.is_admin).where(User.email == normalize_email(email))).scalar()
-    user = get_or_create_user(db, email, identity.username, identity.is_superuser)
+    try:
+        with db.begin_nested():
+            user = get_or_create_user(db, email, identity.username, identity.is_superuser)
+    except IntegrityError:
+        # v75 (review round 1): a key's first use made the row meanwhile; this login updates it.
+        user = get_or_create_user(db, email, identity.username, identity.is_superuser)
     if not user.is_admin and not allowlist.is_allowed(db, email):
         # v72: allowed above only as the admin, and the upstream just said it no longer is (an
         # admin with no row): the demotion is kept, they're cut off as a removal would (their

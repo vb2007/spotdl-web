@@ -778,8 +778,9 @@ superuser keeps admin until their next login or v74's next sync. To end it at on
 first (201 if they had no row, 409 if they had one; either way they now have one), then by hand
 `UPDATE users SET is_admin = false WHERE email = '<address>';` (their open views close within 15 s,
 the stream's re-check), and, to cut them off entirely, remove the address on `/users`, which ends
-their sessions, revokes their keys and holds their unstarted jobs. A bare `UPDATE` on an admin with
-no row would leave them off the list with their keys and pending downloads untouched.
+their sessions, holds their unstarted jobs and (v75) has their extension keys refused. A bare `UPDATE`
+on an admin with no row would leave them off the list with their pending downloads untouched (their
+keys are refused at their next use, the allowlist being read on every key request).
 
 **vb2007.hu's account state reaches spotdl (v74).** Every `UPSTREAM_STATUS_SYNC_SECONDS` (300 s by
 default), beat's `sync_upstream_status` (on worker-meta) asks vb2007.hu-api about every `users` row in one

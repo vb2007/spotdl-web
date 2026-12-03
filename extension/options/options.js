@@ -56,7 +56,8 @@ async function showSettings({ address = true } = {}) {
 }
 
 // The answers that come from a spotdl app (signed in or not): an address worth saving.
-const FROM_AN_APP = new Set(['login_required', 'key_invalid']);
+// v75: vb2007.hu not answering a key check is the app's answer too.
+const FROM_AN_APP = new Set(['login_required', 'key_invalid', 'upstream_unavailable']);
 
 // permissions.request must run inside the click's own handler, before any await, or Firefox
 // refuses it as not user-initiated: everything it needs is computed synchronously first.

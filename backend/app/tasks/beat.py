@@ -549,8 +549,8 @@ def _apply_statuses(db, users, statuses) -> tuple[dict[str, int], int]:
 
 def _last_admin_kept(users, statuses, dev_admin, gone, granted):
     """Owner's rule (review round 4): the sync never demotes the last admin; their own next sign-in
-    applies the upstream's answer, as v72's login does, and they keep their access (sessions and keys)
-    until then, or a sole admin whose vb2007.hu address changed couldn't list the new one. When this
+    applies the upstream's answer, as v72's login does, and they keep their access (sessions; a key while vb2007.hu
+    still names their address) until then, or a sole admin whose vb2007.hu address changed couldn't list the new one. When this
     answer would leave no admin, the
     one kept is decided here, before any write, never by row order (live review round 3): an admin
     still there upstream before a deleted or suspended one, then by id. None: someone stays admin

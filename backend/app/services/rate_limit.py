@@ -126,7 +126,45 @@ def hit_login(address: str) -> None:
     raise rate_limited(ttl if ttl > 0 else 1)
 
 
-def hit_job_create(user_id: uuid.UUID, api_key_id: uuid.UUID | None) -> None:
+def _key_failure_bucket(address: str) -> str:
+    return f"{KEY_PREFIX}key-failure:{_bucket_address(address)}"
+
+
+def check_key_failures(address: str) -> None:
+    """v75: raises 429 `rate_limited` while the client address has had more refused API keys
+    (`hit_key_failure`) than the sign-in limit allows an address (LOGIN_RATE_LIMIT_FAILURES times
+    ADDRESS_LIMIT_FACTOR per LOGIN_RATE_LIMIT_WINDOW_SECONDS), before the key is checked: each
+    distinct made-up `vbk_` key would otherwise cost one of the upstream's inactive checks, whose
+    budget is per client (1000 per 15 minutes), so an anonymous sender could spend it for every
+    user. A valid key is never counted. Fail open on a Redis error, as the other limits."""
+    settings = get_settings()
+    limit = settings.login_rate_limit_failures
+    if limit <= 0:
+        return
+    bucket = _key_failure_bucket(address)
+    try:
+        count = int(_redis().get(bucket) or 0)
+        if count < limit * ADDRESS_LIMIT_FACTOR:
+            return
+        ttl = _redis().ttl(bucket)
+    except redis.RedisError:
+        logger.warning("rate_limit: key check not limited, Redis unavailable")
+        return
+    raise rate_limited(ttl if ttl > 0 else 1)
+
+
+def hit_key_failure(address: str) -> None:
+    """v75: counts one refused API key (`api_key_invalid`) for the client address."""
+    settings = get_settings()
+    if settings.login_rate_limit_failures <= 0:
+        return
+    try:
+        _count(_key_failure_bucket(address), settings.login_rate_limit_window_seconds)
+    except redis.RedisError:
+        logger.warning("rate_limit: refused key not counted, Redis unavailable")
+
+
+def hit_job_create(user_id: uuid.UUID, api_key_id: str | None) -> None:
     """Counts one job create against the user and, for a key-authenticated request, the key
     too; raises 429 `rate_limited` when either is over JOB_CREATE_RATE_LIMIT in its window. A
     refused create counts as well (its window still ends when it would have). With one limit for

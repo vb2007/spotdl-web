@@ -413,6 +413,9 @@ KEY_CACHE_PREFIX = "spotdl:api-key:"
 # API-2: "Apps may cache an answer for about a minute, so a revoked key stops working within that
 # time". Inactive answers too, so one bad key costs one check a minute.
 KEY_CACHE_SECONDS = 60
+# Review round 1: short, since the check holds one of the threadpool's workers (shared with every
+# sync route) while it waits; a stalled upstream answers no verdict quickly.
+_INTROSPECT_TIMEOUT = 3.0
 _INTROSPECT_REASONS = {
     401: "refused spotdl's client credentials (check UPSTREAM_OAUTH_CLIENT_ID/_SECRET)",
     429: "rate-limited (too many inactive checks, or refused client credentials)",
@@ -472,16 +475,20 @@ def introspect(token: str) -> KeyOwner | None:
         # Only the cache is lost: the check still asks the upstream.
         logger.warning("api key check: cache unavailable")
         cached = None
+    entry = None
     if cached is not None:
-        entry = json.loads(cached)
-    else:
+        try:
+            entry = json.loads(cached)
+        except ValueError:
+            entry = None  # not ours (or truncated): ask again
+    if not isinstance(entry, dict):
         settings = get_settings()
         try:
             response = httpx.post(
                 f"{settings.upstream_auth_base_url}/oauth/introspect",
                 json={"token": token},
                 auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()),
-                timeout=_TIMEOUT,
+                timeout=_INTROSPECT_TIMEOUT,
             )
         except Exception as exc:
             # By type only: an httpx error's text can carry the request, the key in its body.
@@ -493,4 +500,6 @@ def introspect(token: str) -> KeyOwner | None:
             _redis().set(cache_key, json.dumps(entry), ex=KEY_CACHE_SECONDS)
         except redis.RedisError:
             logger.warning("api key check: answer not cached, Redis unavailable")
-    return KeyOwner(email=entry["email"], username=entry["username"]) if entry else None
+    if not entry or not isinstance(entry.get("email"), str):
+        return None
+    return KeyOwner(email=entry["email"], username=entry.get("username"))

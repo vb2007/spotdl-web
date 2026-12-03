@@ -182,3 +182,138 @@ def test_the_cookie_me_names_the_scope_a_key_needs(authenticated_client):
     """For /account's "Create a key on vb2007.hu" link: `<client id>:submit`."""
     assert authenticated_client.get("/api/auth/me").json()["api_key_scope"] == upstream_auth.key_scope()
     assert upstream_auth.key_scope().endswith(":submit")
+
+
+def test_a_first_login_after_a_keys_first_use_updates_the_row(client, db_session, upstream_keys, monkeypatch):
+    """Review round 1: before v75 only a login made a row; now a key may have made it first."""
+    from login_support import sign_in_as
+
+    db_session.add(AllowedEmail(email="newcomer@example.com"))
+    db_session.commit()
+    assert _me(client, upstream_keys.mint("newcomer@example.com")).status_code == 200
+    assert sign_in_as(client, monkeypatch, "newcomer@example.com").status_code == 200
+    user = db_session.query(User).filter(User.email == "newcomer@example.com").one()
+    db_session.refresh(user)
+    assert user.last_login_at is not None
+
+
+def test_a_corrupt_cache_value_asks_the_upstream_again(authenticated_client, client, upstream_keys, cache):
+    raw = upstream_keys.mint("allowed@example.com")
+    cache.set(upstream_auth.KEY_CACHE_PREFIX + hashlib.sha256(raw.encode()).hexdigest(), "{not json", ex=60)
+    client.cookies.clear()
+    assert _me(client, raw).status_code == 200
+    assert upstream_keys.calls == [raw]
+
+
+def test_refused_keys_are_limited_per_address_before_the_upstream_is_asked(
+    authenticated_client, client, upstream_keys, monkeypatch, fake_redis
+):
+    """Review round 1: made-up well-formed keys would each spend one of the upstream's inactive
+    checks, a budget shared by every user of this client. A valid key is never counted, and
+    another address isn't held back."""
+    from app.config import get_settings
+    from app.services import rate_limit
+
+    monkeypatch.setattr(get_settings(), "login_rate_limit_failures", 2)
+    allowed = 2 * rate_limit.ADDRESS_LIMIT_FACTOR
+    client.cookies.clear()
+    here = {"CF-Connecting-IP": "203.0.113.7"}
+    good = upstream_keys.mint("allowed@example.com")
+    for _ in range(3):
+        assert client.get("/api/auth/me", headers={**bearer(good), **here}).status_code == 200
+    made_up = [upstream_keys.mint("nobody@example.com", scopes=[]) for _ in range(allowed + 1)]
+    codes = [client.get("/api/auth/me", headers={**bearer(k), **here}).json()["code"] for k in made_up]
+    assert codes == ["api_key_invalid"] * allowed + ["rate_limited"]
+    # The one over the limit never reached the upstream.
+    assert made_up[-1] not in upstream_keys.calls
+    over = client.get("/api/auth/me", headers={**bearer(good), **here})
+    assert over.status_code == 429 and int(over.headers["Retry-After"]) >= 1
+    elsewhere = client.get("/api/auth/me", headers={**bearer(good), "CF-Connecting-IP": "198.51.100.4"})
+    assert elsewhere.status_code == 200
+
+
+# --- ported from v53's test_api_keys.py (review round 1) -----------------------------------------
+
+
+@pytest.fixture()
+def _more_identities(db_session):
+    for email in ("a@example.com", "b@example.com", "other@example.com"):
+        db_session.merge(AllowedEmail(email=email))
+    db_session.flush()
+
+
+@pytest.mark.usefixtures("_more_identities")
+def test_a_users_key_sees_only_their_own_jobs_through_create(client, upstream_keys, monkeypatch):
+    """A key's only read is the job it just created (or its own unfinished duplicate): B's key
+    re-submitting A's link gets a new job of B's own, never A's."""
+    from app.routers import jobs as jobs_router
+
+    monkeypatch.setattr(jobs_router.expand_job, "delay", lambda job_id: None)
+    url = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
+    key_a, key_b = upstream_keys.mint("a@example.com"), upstream_keys.mint("b@example.com")
+    client.cookies.clear()
+    job_a = client.post("/api/jobs", json={"url": url}, headers=bearer(key_a)).json()
+    job_b = client.post("/api/jobs", json={"url": url}, headers=bearer(key_b))
+    assert job_b.status_code == 201
+    assert job_b.json()["id"] != job_a["id"]
+    assert job_b.json()["owner_email"] == "b@example.com"
+    assert job_b.json()["hint"] is None
+    assert client.get("/api/jobs", headers=bearer(key_b)).status_code == 401
+    assert client.get(f"/api/jobs/{job_b.json()['id']}", headers=bearer(key_b)).status_code == 200
+    foreign = client.get(f"/api/jobs/{job_a['id']}", headers=bearer(key_b))
+    assert (foreign.status_code, foreign.json()["code"]) == (404, "job_not_found")
+    assert client.get(f"/api/jobs/{job_a['id']}", headers=bearer(key_a)).json()["id"] == job_a["id"]
+    assert client.get(f"/api/jobs/{job_b.json()['id']}/tracks", headers=bearer(key_b)).status_code == 401
+
+
+@pytest.mark.usefixtures("_more_identities")
+def test_cookie_is_tried_before_the_key(client, authenticated_client, session_cookie, upstream_keys):
+    other_raw = upstream_keys.mint("other@example.com")
+    client.cookies.clear()
+    response = client.get("/api/auth/me", headers=bearer(other_raw), cookies=session_cookie("allowed@example.com"))
+    assert response.json()["email"] == "allowed@example.com"
+    # The cookie path keeps its full answer, and never asked the upstream.
+    assert "keyboard_shortcuts" in response.json()
+    assert upstream_keys.calls == []
+
+
+def test_an_invalid_cookie_falls_back_to_the_key(client, authenticated_client, upstream_keys):
+    raw = upstream_keys.mint("allowed@example.com")
+    client.cookies.clear()
+    response = client.get("/api/auth/me", headers=bearer(raw), cookies={"SPOTDL_SESSION": "stale"})
+    assert (response.status_code, response.json()["email"]) == (200, "allowed@example.com")
+
+
+def test_a_nul_in_the_session_cookie_is_no_session_and_falls_back_to_the_key(client, authenticated_client, upstream_keys):
+    """Live review (v53): Starlette unquotes `"\\000"` in a quoted cookie into a NUL Postgres can't
+    compare; it was a 500 on every route."""
+    raw = upstream_keys.mint("allowed@example.com")
+    client.cookies.clear()
+    bad = {"Cookie": 'SPOTDL_SESSION="\\000abc"'}
+    assert client.get("/api/auth/me", headers=bad).status_code == 401
+    assert client.get("/api/jobs", headers=bad).status_code == 401
+    assert client.get("/api/auth/me", headers={**bad, **bearer(raw)}).json()["email"] == "allowed@example.com"
+
+
+def test_get_valid_session_never_queries_an_unstorable_token():
+    """Review round 5 (v53): Postgres raises on a NUL in a query parameter, so the guard must run
+    before any query."""
+    from app.services.sessions import get_valid_session
+
+    class NoQueries:
+        def query(self, *args, **kwargs):
+            raise AssertionError("queried")
+
+    assert get_valid_session(NoQueries(), "\x00abc") is None
+    assert get_valid_session(NoQueries(), "a\ud800") is None
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["Bearer sdw_00000000_notarealkey", "Bearer not-even-shaped-like-a-key", "Basic dXNlcjpwYXNz", "Bearer "],
+)
+def test_an_unknown_or_malformed_credential_is_401(client, upstream_keys, header):
+    client.cookies.clear()
+    response = client.get("/api/auth/me", headers={"Authorization": header})
+    assert response.status_code == 401
+    assert upstream_keys.calls == []

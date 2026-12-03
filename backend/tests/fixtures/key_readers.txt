@@ -22,6 +22,8 @@ def require_session_or_api_key(request: Request, db: Session=Depends(get_db)) ->
     if bearer is None:
         raise _no_session(db, request, token)
     db.commit()
+    address = rate_limit.client_address(request)
+    rate_limit.check_key_failures(address)
     try:
         owner = upstream_auth.introspect(bearer)
     except upstream_auth.IntrospectUnavailable as exc:
@@ -30,9 +32,11 @@ def require_session_or_api_key(request: Request, db: Session=Depends(get_db)) ->
     user = None
     if owner is not None:
         email = normalize_email(owner.email)
-        if allowlist.is_allowed(db, email):
+        if allowlist.is_allowed(db, email, lock=True):
             user = _key_user(db, email, owner.username)
     if user is None:
+        db.rollback()
+        rate_limit.hit_key_failure(address)
         raise ApiError(401, 'api_key_invalid', 'Invalid or revoked API key')
     db.commit()
     return Principal(user, ApiKeyRef(upstream_auth.key_id(bearer)))
@@ -44,7 +48,10 @@ def _key_user(db: Session, email: str, username: str | None) -> User:
         return user
     try:
         with db.begin_nested():
-            return get_or_create_user(db, email, username)
+            user = User(email=email, username=username or None, is_admin=False)
+            db.add(user)
+            db.flush()
+            return user
     except IntegrityError:
         return db.query(User).filter(User.email == email).one()
 
@@ -58,12 +65,16 @@ def introspect(token: str) -> KeyOwner | None:
     except redis.RedisError:
         logger.warning('api key check: cache unavailable')
         cached = None
+    entry = None
     if cached is not None:
-        entry = json.loads(cached)
-    else:
+        try:
+            entry = json.loads(cached)
+        except ValueError:
+            entry = None
+    if not isinstance(entry, dict):
         settings = get_settings()
         try:
-            response = httpx.post(f'{settings.upstream_auth_base_url}/oauth/introspect', json={'token': token}, auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()), timeout=_TIMEOUT)
+            response = httpx.post(f'{settings.upstream_auth_base_url}/oauth/introspect', json={'token': token}, auth=(settings.upstream_oauth_client_id, settings.upstream_oauth_client_secret.get_secret_value()), timeout=_INTROSPECT_TIMEOUT)
         except Exception as exc:
             raise IntrospectUnavailable(f'unreachable ({type(exc).__name__})') from None
         if response.status_code != 200:
@@ -73,7 +84,9 @@ def introspect(token: str) -> KeyOwner | None:
             _redis().set(cache_key, json.dumps(entry), ex=KEY_CACHE_SECONDS)
         except redis.RedisError:
             logger.warning('api key check: answer not cached, Redis unavailable')
-    return KeyOwner(email=entry['email'], username=entry['username']) if entry else None
+    if not entry or not isinstance(entry.get('email'), str):
+        return None
+    return KeyOwner(email=entry['email'], username=entry.get('username'))
 
 # services/upstream_auth.py:_key_entry
 def _key_entry(body: dict) -> dict:
