@@ -7,7 +7,7 @@ import pytest
 
 from app.services import spotify_urls
 from app.services.spotify_urls import SpotifyRef
-from extension_support import bearer, fake_redis  # noqa: F401 (fixtures)
+from extension_support import bearer, fake_redis, upstream_keys  # noqa: F401 (fixtures)
 
 ID = "432nsnOM9L55tkiOFnHbI2"
 # What spotify.link answered httpx's user agent for a real playlist share (2026-10-30).
@@ -238,12 +238,12 @@ def test_resolve_endpoint_needs_a_session(client, short_host):
     assert response.status_code == 401
 
 
-def test_resolve_endpoint_refuses_an_api_key(authenticated_client, short_host):
+def test_resolve_endpoint_refuses_an_api_key(authenticated_client, short_host, upstream_keys):
     # v53: a key submits and reads `me`, nothing else.
-    created = authenticated_client.post("/api/account/api-keys", json={"label": "phone"}).json()
+    raw = upstream_keys.mint("allowed@example.com")
     authenticated_client.cookies.clear()
     response = authenticated_client.post(
-        "/api/links/resolve", json={"url": f"https://open.spotify.com/track/{ID}"}, headers=bearer(created["key"])
+        "/api/links/resolve", json={"url": f"https://open.spotify.com/track/{ID}"}, headers=bearer(raw)
     )
     assert response.status_code == 401
 

@@ -16,8 +16,8 @@ from alert_support import configured, fake_redis, sessions  # noqa: F401
 from sqlalchemy import select
 
 from app.config import Settings, get_settings
-from app.models import AlertOutbox, AllowedEmail, ApiKey, Job, JobSourceType, JobState, Track, TrackState, User, UserSession
-from app.services import allowlist, api_keys, events, upstream_auth
+from app.models import AlertOutbox, AllowedEmail, Job, JobSourceType, JobState, Track, TrackState, User, UserSession
+from app.services import allowlist, events, upstream_auth
 from app.services.sessions import create_session
 from app.tasks import beat as beat_task
 
@@ -257,10 +257,6 @@ def _sessions(db_session, user) -> int:
     return db_session.query(UserSession).filter(UserSession.user_id == user.id).count()
 
 
-def _live_keys(db_session, user) -> int:
-    return db_session.query(ApiKey).filter(ApiKey.user_id == user.id, ApiKey.revoked_at.is_(None)).count()
-
-
 def test_a_run_where_nothing_changed_changes_nothing(db_session, monkeypatch, sync):
     a = _user(db_session, "a@example.com", username="alice")
     b = _user(db_session, "b@example.com", is_admin=True, username="bob")
@@ -275,13 +271,12 @@ def test_a_run_where_nothing_changed_changes_nothing(db_session, monkeypatch, sy
 
 
 @pytest.mark.parametrize("state", ["missing", "suspended"])
-def test_a_deleted_or_suspended_account_loses_its_sessions_streams_and_keys_only(db_session, monkeypatch, sync, state):
+def test_a_deleted_or_suspended_account_loses_its_sessions_and_streams_only(db_session, monkeypatch, sync, state):
     user = _user(db_session, "gone@example.com", username="gone")
     other = _user(db_session, "stays@example.com")
     create_session(db_session, user.id)
     create_session(db_session, user.id)
     create_session(db_session, other.id)
-    api_keys.create_key(db_session, user.id, "ext")
     job = _pending_job(db_session, user)
     accounts = {"stays@example.com": {}}
     if state == "suspended":
@@ -291,7 +286,8 @@ def test_a_deleted_or_suspended_account_loses_its_sessions_streams_and_keys_only
     counts = beat_task.sync_upstream_status()
 
     assert counts["cut_off"] == 1
-    assert _sessions(db_session, user) == 0 and _live_keys(db_session, user) == 0
+    # v75: their vb2007.hu keys are refused by the upstream itself (introspection: inactive).
+    assert _sessions(db_session, user) == 0
     # A suspension's page says the vb2007.hu account is suspended; a deletion's that access was removed.
     expected = events.CONTROL_ACCOUNT_UNAVAILABLE if state == "suspended" else events.CONTROL_REVOKED
     assert sync == [(user.id, expected)]
@@ -402,7 +398,6 @@ def test_no_verdict_changes_nothing(db_session, monkeypatch, sync, caplog, respo
     b = _user(db_session, "b@example.com", username="bob")
     create_session(db_session, a.id)
     create_session(db_session, b.id)
-    api_keys.create_key(db_session, b.id, "ext")
     db_session.commit()
     _answer(monkeypatch, response)
     with caplog.at_level(logging.WARNING, logger="app.tasks.beat"):
@@ -410,7 +405,7 @@ def test_no_verdict_changes_nothing(db_session, monkeypatch, sync, caplog, respo
     db_session.refresh(a)
     db_session.refresh(b)
     assert (a.is_admin, a.username, b.username) == (True, "alice", "bob")
-    assert _sessions(db_session, a) == 1 and _sessions(db_session, b) == 1 and _live_keys(db_session, b) == 1
+    assert _sessions(db_session, a) == 1 and _sessions(db_session, b) == 1
     assert sync == []
     assert [r.message for r in caplog.records if "no verdict" in r.message]
 
@@ -633,10 +628,11 @@ def test_the_guard_counts_the_users_it_could_hurt(db_session, monkeypatch, sync)
     """Review round 2: an admin with no session (allowed only as the admin) and one keyed user, both
     answered "no account", beside idle rows that dilute nothing. Round 2 guarded it; since round 5
     the sole admin is the one kept (never counted, never demoted), so only the keyed user is
-    affected, under the owner's "more than one": their key goes, the admin keeps admin."""
+    affected, under the owner's "more than one": their key goes, the admin keeps admin. v75: keys
+    are vb2007.hu's and count for nothing here (owner), so the "keyed" user has a session."""
     admin = _user(db_session, "boss@example.com", is_admin=True, listed=False)
     keyed = _user(db_session, "a@example.com")
-    api_keys.create_key(db_session, keyed.id, "ext")
+    create_session(db_session, keyed.id)
     for n in range(5):
         _user(db_session, f"idle{n}@example.com")
     db_session.commit()
@@ -644,7 +640,7 @@ def test_the_guard_counts_the_users_it_could_hurt(db_session, monkeypatch, sync)
     counts = beat_task.sync_upstream_status()
     assert (counts["cut_off"], counts["admin_lost"]) == (1, 0)
     db_session.refresh(admin)
-    assert admin.is_admin is True and _live_keys(db_session, keyed) == 0
+    assert admin.is_admin is True and _sessions(db_session, keyed) == 0
 
 
 @pytest.mark.parametrize("value", ["1", "59"])
@@ -961,7 +957,6 @@ def test_the_kept_last_admin_keeps_their_access(db_session, monkeypatch, sync):
     admin and their session and key, so they can still list the new address; others are handled."""
     boss = _user(db_session, "boss@example.com", is_admin=True)
     create_session(db_session, boss.id)
-    api_keys.create_key(db_session, boss.id, "ext")
     gone = _user(db_session, "gone@example.com")
     create_session(db_session, gone.id)
     stays = [_user(db_session, f"s{n}@example.com") for n in range(2)]
@@ -972,5 +967,5 @@ def test_the_kept_last_admin_keeps_their_access(db_session, monkeypatch, sync):
     counts = beat_task.sync_upstream_status()
     assert (counts["cut_off"], counts["admin_lost"]) == (1, 0)
     db_session.refresh(boss)
-    assert boss.is_admin is True and _sessions(db_session, boss) == 1 and _live_keys(db_session, boss) == 1
+    assert boss.is_admin is True and _sessions(db_session, boss) == 1
     assert _sessions(db_session, gone) == 0

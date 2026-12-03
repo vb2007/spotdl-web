@@ -12,7 +12,7 @@ from app.routers import auth as auth_router
 from app.routers import jobs as jobs_router
 from app.services import spotify_urls
 from app.services.redaction import redact_text
-from extension_support import bearer, fake_redis  # noqa: F401 (fixtures)
+from extension_support import bearer, fake_redis, upstream_keys  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.usefixtures("fake_redis")
 
@@ -30,10 +30,10 @@ def _no_expansion(monkeypatch):
 
 
 @pytest.fixture()
-def user_key(authenticated_client, client) -> str:
-    raw = authenticated_client.post("/api/account/api-keys", json={"label": "ext"}).json()["key"]
+def user_key(authenticated_client, client, upstream_keys) -> str:
+    """v75: a vb2007.hu key of the signed-in user's, with spotdl's scope; the cookie jar emptied."""
     client.cookies.clear()
-    return raw
+    return upstream_keys.mint("allowed@example.com")
 
 
 # --- allowlist ----------------------------------------------------------------------------
@@ -340,9 +340,9 @@ def test_create_limit_is_per_user(client, session_cookie, low_limits, db_session
     assert client.post("/api/jobs", json={"url": "b 1"}).status_code == 201
 
 
-def test_a_keys_creates_count_against_its_user_too(client, authenticated_client, low_limits):
+def test_a_keys_creates_count_against_its_user_too(client, authenticated_client, low_limits, upstream_keys):
     cookie = dict(authenticated_client.cookies)
-    raw = authenticated_client.post("/api/account/api-keys", json={"label": "k"}).json()["key"]
+    raw = upstream_keys.mint("allowed@example.com")
     client.cookies.clear()
     for i in range(3):
         url = f"https://open.spotify.com/album/{ALBUM_ID[:-1]}{i}"
@@ -430,16 +430,23 @@ def test_redact_text_strips_an_api_keys_secret_and_keeps_its_prefix():
     assert "u:p@" not in both and raw not in both
 
 
-def test_the_log_formatter_redacts_a_key_too():
+def test_redact_text_strips_a_vb2007_key_whole():
+    """v75: nothing of a vb2007.hu key survives, a truncated or overlong one included."""
+    raw = "vbk_" + "Q2xhdWRlLWtleS1zZWNyZXQtMDEyMzQ1Njc4OWFiY2-x"
+    assert redact_text(f"Bearer {raw}, again {raw[:20]}") == "Bearer vbk_[redacted], again vbk_[redacted]"
+    assert redact_text(f'{{"token": "{raw}xyz"}}') == '{"token": "vbk_[redacted]"}'
+
+
+@pytest.mark.parametrize(("raw", "kept"), [("sdw_0a1b2c3d_" + "A" * 43, "sdw_0a1b2c3d_[redacted]"), ("vbk_" + "A" * 43, "vbk_[redacted]")])
+def test_the_log_formatter_redacts_a_key_too(raw, kept):
     import logging
 
     from app.logging_config import JsonFormatter
 
-    raw = "sdw_0a1b2c3d_" + "A" * 43
     record = logging.LogRecord("t", logging.WARNING, __file__, 1, f"saw {raw}", None, None)
     line = JsonFormatter().format(record)
     assert raw not in line
-    assert "sdw_0a1b2c3d_[redacted]" in line
+    assert kept in line
 
 
 def test_a_callback_counts_before_the_upstream_is_asked(client, monkeypatch, low_limits, fake_redis):
@@ -483,8 +490,8 @@ def test_various_artists_is_never_a_candidate_beside_real_artists(client, user_k
 
 def test_a_key_stops_working_when_its_user_leaves_the_allowlist(client, user_key, db_session):
     """Review round 1 (L2): they can't sign in to revoke it, and no one else can see it. v69:
-    the allowlist is a table; a removal through /users also revokes the keys, and this is the
-    second line for a row deleted any other way."""
+    the allowlist is a table. v75: the key is vb2007.hu's, so this per-request check is the only
+    line: a removal through /users revokes nothing."""
     from app.models import AllowedEmail
 
     assert client.get("/api/auth/me", headers=bearer(user_key)).status_code == 200
@@ -541,13 +548,16 @@ def test_already_queued_is_decided_per_job(authenticated_client, db_session, own
     assert response.json()["hint"] is None
 
 
-def test_a_keys_own_bucket_answers_429_with_its_retry_after(client, authenticated_client, low_limits, fake_redis):
-    """Review round 2 (L5c): the key's bucket, not the user's, is the one over the limit."""
+def test_a_keys_own_bucket_answers_429_with_its_retry_after(client, authenticated_client, low_limits, fake_redis, upstream_keys):
+    """Review round 2 (L5c): the key's bucket, not the user's, is the one over the limit. v75: the
+    bucket is named by the token's hash, never the token."""
+    import hashlib
+
     from app.services import rate_limit
 
     cookie = dict(authenticated_client.cookies)
-    raw = authenticated_client.post("/api/account/api-keys", json={"label": "k"}).json()["key"]
-    key_id = authenticated_client.get("/api/account/api-keys").json()["keys"][0]["id"]
+    raw = upstream_keys.mint("allowed@example.com")
+    key_id = hashlib.sha256(raw.encode()).hexdigest()
     bucket = f"{rate_limit.KEY_PREFIX}create:key:{key_id}"
     fake_redis.values[bucket] = 3
     fake_redis.expires[bucket] = __import__("time").monotonic() + 42
@@ -627,7 +637,6 @@ def test_a_broker_error_fails_the_job_instead_of_leaving_it_expanding(client, us
         ("/api/auth/login/callback", {"state": {"x": "\ud800"}, "code": "SECRET-MARKER"}),
         ("/api/auth/login/callback", {"state": ["\ud800"], "code": "SECRET-MARKER"}),
         ("/api/jobs", {"url": ["\ud800"]}),
-        ("/api/account/api-keys", {"label": ["\ud800"]}),
     ],
 )
 def test_a_refused_body_is_422_request_invalid_and_never_echoed(authenticated_client, path, body, caplog):

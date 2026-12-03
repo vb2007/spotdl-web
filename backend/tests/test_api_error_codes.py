@@ -11,6 +11,7 @@ from app.models import Job, JobSourceType, Proxy, ProxySource, Track, TrackState
 from app.routers import library as library_router
 from app.routers import settings as settings_router
 from app.services import alerts, app_settings
+from extension_support import upstream_keys  # noqa: F401 (fixture)
 
 
 def _error(response, status: int, code: str) -> dict:
@@ -167,29 +168,22 @@ def test_proxy_errors_carry_codes_and_params(admin_client, db_session):
     assert "secretpw" not in str(body)
 
 
-# --- v53 ------------------------------------------------------------------------------------
+# --- v53, v75 ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
-def _keys_table(db_session):
-    from app.models import ApiKey
-
-    ApiKey.__table__.create(db_session.get_bind(), checkfirst=True)
-
-
-def test_api_key_errors_carry_codes(authenticated_client, _keys_table, monkeypatch):
-    from app.services import api_keys
-
-    _error(authenticated_client.post("/api/account/api-keys", json={"label": " "}), 422, "api_key_label_invalid")
-    _error(authenticated_client.delete(f"/api/account/api-keys/{uuid.uuid4()}"), 404, "api_key_not_found")
-    monkeypatch.setattr(api_keys, "MAX_ACTIVE_KEYS", 0)
-    body = _error(authenticated_client.post("/api/account/api-keys", json={"label": "k"}), 409, "api_key_limit_reached")
-    assert body["params"] == {"max": 0}
+def test_api_key_errors_carry_codes(authenticated_client, upstream_keys):
+    """v75: the key routes of v53 went with its keys; a key request still answers coded errors."""
     authenticated_client.cookies.clear()
     _error(
         authenticated_client.get("/api/auth/me", headers={"Authorization": "Bearer sdw_00000000_x"}),
         401,
         "api_key_invalid",
+    )
+    upstream_keys.offline = True
+    _error(
+        authenticated_client.get("/api/auth/me", headers={"Authorization": f"Bearer {upstream_keys.mint('allowed@example.com')}"}),
+        503,
+        "upstream_unavailable",
     )
 
 

@@ -1,6 +1,6 @@
 """v70: the API key boundary, deny-by-default (master v5's locked "Extension auth" decision).
 
-A key (`Authorization: Bearer sdw_...`, v53) may submit a job, read its own jobs back and ask
+A key (`Authorization: Bearer vbk_...`: v53's own `sdw_` keys until v75, vb2007.hu's since) may submit a job, read its own jobs back and ask
 who it is. Every other route must refuse it, and the key routes must treat it as the non-admin
 it always is, even when its user is the admin.
 
@@ -11,7 +11,8 @@ unless it refuses a key, and a route FastAPI's dependency system can't see (a pl
 `Route`, a `Mount`, a websocket) fails `test_no_route_escapes_the_walk` outright.
 
 Moved here from v53's `test_api_keys.py` and widened: v53 walked only `APIRoute`s and tried only
-an admin's key."""
+an admin's key. v75: keys are vb2007.hu's, minted by `extension_support.upstream_keys`'s fake of the
+upstream's introspection; the boundary is unchanged."""
 
 import re
 import uuid
@@ -23,9 +24,9 @@ from starlette.routing import Route
 
 from app.main import app
 from app.routers.auth import require_session_or_api_key
-from extension_support import bearer, fake_redis  # noqa: F401 (fixtures)
+from extension_support import bearer, fake_redis, upstream_keys  # noqa: F401 (fixtures)
 
-pytestmark = pytest.mark.usefixtures("fake_redis")
+pytestmark = pytest.mark.usefixtures("fake_redis", "upstream_keys")
 
 # The routes a key may use (v53, owner's decision: create, its own jobs read back for the
 # extension's "how is my submission doing", and `me`).
@@ -135,13 +136,12 @@ def _identities(db_session):
 
 
 def _key(request, holder: str) -> str:
-    """A working key of the admin's or of a plain user's, with the client's cookie jar emptied
-    afterwards, so the key is the request's only credential."""
+    """A working key of the admin's or of a plain user's (signed in first, so the admin's row is
+    admin), with the client's cookie jar emptied afterwards, so the key is the request's only
+    credential."""
     owner_client = request.getfixturevalue("admin_client" if holder == "admin" else "authenticated_client")
-    created = owner_client.post("/api/account/api-keys", json={"label": "Firefox"})
-    assert created.status_code == 201, created.text
     owner_client.cookies.clear()
-    raw = created.json()["key"]
+    raw = request.getfixturevalue("upstream_keys").mint("admin@example.com" if holder == "admin" else "allowed@example.com")
     me = owner_client.get("/api/auth/me", headers=bearer(raw))
     # The key works where a key may, so a 401 below is the route refusing it, not a dead key.
     assert me.status_code == 200, me.text
@@ -178,128 +178,51 @@ def test_no_router_is_included_with_a_prefix_or_dependencies():
     assert [i for i in included if i[1] or i[2]] == []
 
 
-# Every name the key machinery goes by: the model, its modules, its hash, the lookup, the bearer
-# parse and the dependency. Matched by spelling (a name, an attribute, an import and its module
-# path, a keyword, a string naming the table), whatever imports it. New code touching the
+# Every name the key machinery goes by: the old model and table (so they can't come back unseen),
+# the principal's key, the bearer parse, the dependency, and (v75) the upstream key check's own
+# names in services/upstream_auth.py. Matched by spelling (a name, an attribute, an import and its
+# module path, a keyword, a string naming the table), whatever imports it. New code touching the
 # machinery is meant to name one; a name hidden on purpose is the owner-accepted gap.
-KEY_NAMES = {"ApiKey", "api_keys", "api_key", "hash", "_hash", "authenticate", "_bearer_token", "require_session_or_api_key"}
+KEY_NAMES = {
+    "ApiKey", "api_keys", "api_key", "ApiKeyRef", "_bearer_token", "require_session_or_api_key", "_key_user",
+    "introspect", "IntrospectUnavailable", "KeyOwner", "key_id", "key_scope", "_key_entry", "API_KEY_RE",
+    "KEY_CACHE_PREFIX", "KEY_CACHE_SECONDS",
+}
 
-
-def _key_names() -> set[str]:
-    """KEY_NAMES plus every top-level name the key service defines (`create_key`, `key_to_dict`,
-    `KEY_PREFIX`, ...), read from the service itself, so a use of any of them is seen in a file
-    importing the service (review rounds 6 and 8)."""
-    import ast
-    from pathlib import Path
-
-    import app.services.api_keys as service
-
-    tree = ast.parse(Path(service.__file__).read_text())
-    defined = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
-    for node in tree.body:
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
-        defined.update(t.id for t in targets if isinstance(t, ast.Name))
-    return KEY_NAMES | defined
-
-# Where `app/` names any of them (or the key service's own names, `_key_names`) today, as
+# Where `app/` names any of them today, as
 # (file, scope, name). The scope is the enclosing
 # function or class, dotted when nested ("<module>" at top level); a definition's decorators,
 # defaults and annotations count as its own.
 KEY_INVENTORY = {
-    ('models/__init__.py', '<module>', 'ApiKey'),
-    ('models/__init__.py', '<module>', 'api_key'),
-    ('models/__init__.py', '<module>', 'string naming ApiKey'),
-    ('models/api_key.py', 'ApiKey', 'hash'),
-    ('models/api_key.py', 'ApiKey', 'string naming api_keys'),
-    ('routers/account_keys.py', '<module>', 'api_keys'),
-    ('routers/account_keys.py', 'create_api_key', 'ApiKeyLimitReached'),
-    ('routers/account_keys.py', 'create_api_key', 'LABEL_MAX_LENGTH'),
-    ('routers/account_keys.py', 'create_api_key', 'LabelInvalid'),
-    ('routers/account_keys.py', 'create_api_key', 'MAX_ACTIVE_KEYS'),
-    ('routers/account_keys.py', 'create_api_key', 'api_keys'),
-    ('routers/account_keys.py', 'create_api_key', 'create_key'),
-    ('routers/account_keys.py', 'create_api_key', 'key_to_dict'),
-    ('routers/account_keys.py', 'create_api_key', 'normalize_label'),
-    ('routers/account_keys.py', 'list_api_keys', 'MAX_ACTIVE_KEYS'),
-    ('routers/account_keys.py', 'list_api_keys', 'active_keys'),
-    ('routers/account_keys.py', 'list_api_keys', 'api_keys'),
-    ('routers/account_keys.py', 'list_api_keys', 'key_to_dict'),
-    ('routers/account_keys.py', 'revoke_api_key', 'api_keys'),
-    ('routers/account_keys.py', 'revoke_api_key', 'key_to_dict'),
-    ('routers/account_keys.py', 'revoke_api_key', 'revoke_key'),
-    ('routers/auth.py', '<module>', 'ApiKey'),
-    ('routers/auth.py', '<module>', 'api_keys'),
-    ('routers/auth.py', 'Principal', 'ApiKey'),
+    ('routers/auth.py', 'Principal', 'ApiKeyRef'),
     ('routers/auth.py', 'Principal', 'api_key'),
     ('routers/auth.py', 'me', 'api_key'),
+    ('routers/auth.py', 'me', 'key_scope'),  # v75: /account's "create a key" link, a cookie answer only
     ('routers/auth.py', 'me', 'require_session_or_api_key'),
+    ('routers/auth.py', 'require_session_or_api_key', 'ApiKeyRef'),
+    ('routers/auth.py', 'require_session_or_api_key', 'IntrospectUnavailable'),
     ('routers/auth.py', 'require_session_or_api_key', '_bearer_token'),
-    ('routers/auth.py', 'require_session_or_api_key', 'api_keys'),
-    ('routers/auth.py', 'require_session_or_api_key', 'authenticate'),
+    ('routers/auth.py', 'require_session_or_api_key', '_key_user'),
+    ('routers/auth.py', 'require_session_or_api_key', 'introspect'),
+    ('routers/auth.py', 'require_session_or_api_key', 'key_id'),
     ('routers/jobs.py', '<module>', 'require_session_or_api_key'),
     ('routers/jobs.py', 'create_job', 'api_key'),
     ('routers/jobs.py', 'create_job', 'require_session_or_api_key'),
     ('routers/jobs.py', 'get_job', 'api_key'),
     ('routers/jobs.py', 'get_job', 'require_session_or_api_key'),
-    ('services/allowlist.py', '<module>', 'ApiKey'),
-    ('services/allowlist.py', 'cut_off', 'ApiKey'),  # v72: remove's revoke, shared with a demoting login
-    ('services/api_keys.py', '<module>', 'ApiKey'),
-    ('services/api_keys.py', '<module>', 'KEY_PREFIX'),
-    ('services/api_keys.py', '<module>', 'LABEL_MAX_LENGTH'),
-    ('services/api_keys.py', '<module>', 'LAST_USED_RESOLUTION'),
-    ('services/api_keys.py', '<module>', 'MAX_ACTIVE_KEYS'),
-    ('services/api_keys.py', '<module>', 'MAX_IGNORABLES'),
-    ('services/api_keys.py', '<module>', '_BLANK'),
-    ('services/api_keys.py', '<module>', '_DEFAULT_IGNORABLE'),
-    ('services/api_keys.py', '<module>', '_EMOJI_SELECTORS'),
-    ('services/api_keys.py', '<module>', '_FLAG_PLACEHOLDER'),
-    ('services/api_keys.py', '<module>', '_JOINERS'),
-    ('services/api_keys.py', '<module>', '_JOINING_SCRIPTS'),
-    ('services/api_keys.py', '<module>', '_KEYCAP_BASES'),
-    ('services/api_keys.py', '<module>', '_SKIN_TONES'),
-    ('services/api_keys.py', '<module>', '_SUBDIVISION_FLAG'),
-    ('services/api_keys.py', '<module>', '_VISIBLE_FORMAT'),
-    ('services/api_keys.py', '_allowed_ignorable', '_EMOJI_SELECTORS'),
-    ('services/api_keys.py', '_allowed_ignorable', '_JOINERS'),
-    ('services/api_keys.py', '_allowed_ignorable', '_KEYCAP_BASES'),
-    ('services/api_keys.py', '_allowed_ignorable', '_SKIN_TONES'),
-    ('services/api_keys.py', '_allowed_ignorable', '_emoji_like'),
-    ('services/api_keys.py', '_allowed_ignorable', '_is_cjk'),
-    ('services/api_keys.py', '_allowed_ignorable', '_is_mongolian'),
-    ('services/api_keys.py', '_allowed_ignorable', '_is_virama'),
-    ('services/api_keys.py', '_allowed_ignorable', '_joining_letter'),
-    ('services/api_keys.py', '_generate', 'KEY_PREFIX'),
-    ('services/api_keys.py', '_ignorable', '_DEFAULT_IGNORABLE'),
-    ('services/api_keys.py', '_joining_letter', '_JOINING_SCRIPTS'),
-    ('services/api_keys.py', 'active_keys', 'ApiKey'),
-    ('services/api_keys.py', 'authenticate', 'ApiKey'),
-    ('services/api_keys.py', 'authenticate', 'LAST_USED_RESOLUTION'),
-    ('services/api_keys.py', 'authenticate', '_hash'),
-    ('services/api_keys.py', 'authenticate', 'hash'),
-    ('services/api_keys.py', 'authenticate', 'looks_like_key'),
-    ('services/api_keys.py', 'create_key', 'ApiKey'),
-    ('services/api_keys.py', 'create_key', 'ApiKeyLimitReached'),
-    ('services/api_keys.py', 'create_key', 'MAX_ACTIVE_KEYS'),
-    ('services/api_keys.py', 'create_key', '_generate'),
-    ('services/api_keys.py', 'create_key', '_hash'),
-    ('services/api_keys.py', 'create_key', 'hash'),
-    ('services/api_keys.py', 'key_to_dict', 'ApiKey'),
-    ('services/api_keys.py', 'looks_like_key', 'KEY_PREFIX'),
-    ('services/api_keys.py', 'normalize_label', 'LABEL_MAX_LENGTH'),
-    ('services/api_keys.py', 'normalize_label', 'LabelInvalid'),
-    ('services/api_keys.py', 'normalize_label', 'MAX_IGNORABLES'),
-    ('services/api_keys.py', 'normalize_label', '_BLANK'),
-    ('services/api_keys.py', 'normalize_label', '_FLAG_PLACEHOLDER'),
-    ('services/api_keys.py', 'normalize_label', '_SUBDIVISION_FLAG'),
-    ('services/api_keys.py', 'normalize_label', '_VISIBLE_FORMAT'),
-    ('services/api_keys.py', 'normalize_label', '_allowed_ignorable'),
-    ('services/api_keys.py', 'normalize_label', '_collapse_spaces'),
-    ('services/api_keys.py', 'normalize_label', '_ignorable'),
-    ('services/api_keys.py', 'revoke_key', 'ApiKey'),
-    # v74: the status sync reads which users still have an unrevoked key (`revoked_at IS NULL`),
-    # to revoke them through allowlist.cut_off; it reads no key and authenticates nothing.
-    ('tasks/beat.py', '<module>', 'ApiKey'),
-    ('tasks/beat.py', '_apply_statuses', 'ApiKey'),
+    # v75: the upstream key check itself (API-2's introspection, cached under the token's hash).
+    ('services/upstream_auth.py', '<module>', 'API_KEY_RE'),
+    ('services/upstream_auth.py', '<module>', 'KEY_CACHE_PREFIX'),
+    ('services/upstream_auth.py', '<module>', 'KEY_CACHE_SECONDS'),
+    ('services/upstream_auth.py', '_key_entry', 'IntrospectUnavailable'),
+    ('services/upstream_auth.py', '_key_entry', 'key_scope'),
+    ('services/upstream_auth.py', 'introspect', 'API_KEY_RE'),
+    ('services/upstream_auth.py', 'introspect', 'IntrospectUnavailable'),
+    ('services/upstream_auth.py', 'introspect', 'KEY_CACHE_PREFIX'),
+    ('services/upstream_auth.py', 'introspect', 'KEY_CACHE_SECONDS'),
+    ('services/upstream_auth.py', 'introspect', 'KeyOwner'),
+    ('services/upstream_auth.py', 'introspect', '_key_entry'),
+    ('services/upstream_auth.py', 'introspect', 'key_id'),
 }
 
 
@@ -310,20 +233,8 @@ def _key_inventory() -> set[tuple[str, str, str]]:
     import app as app_package
 
     root = Path(app_package.__file__).parent
-    service_names = _key_names() - KEY_NAMES
     table = re.compile(r"\b(api_keys|ApiKey)\b", re.IGNORECASE)  # SQL identifiers fold case
     found = set()
-
-    def imports_the_service(tree) -> bool:
-        """Any import of the key service: from it, of it, aliased, or relative (review round 8)."""
-        for n in ast.walk(tree):
-            if isinstance(n, ast.Import) and any(a.name == "app.services.api_keys" for a in n.names):
-                return True
-            if isinstance(n, ast.ImportFrom):
-                module = n.module or ""
-                if module.split(".")[-1] == "api_keys" or any(a.name == "api_keys" for a in n.names):
-                    return True
-        return False
 
     def walk(node, rel, scope, names):
         for child in ast.iter_child_nodes(node):
@@ -356,11 +267,7 @@ def _key_inventory() -> set[tuple[str, str, str]]:
     for path in sorted(root.rglob("*.py")):
         rel = str(path.relative_to(root))
         tree = ast.parse(path.read_text(), filename=str(path))
-        # The key service's own names (KEY_PREFIX, create_key, ...) count where they can mean it:
-        # in the service, and in a file importing it in any form (`api_keys.X` is seen everywhere as
-        # `api_keys`). Another module's own KEY_PREFIX isn't the key machinery (review round 7).
-        names = KEY_NAMES | service_names if rel == "services/api_keys.py" or imports_the_service(tree) else KEY_NAMES
-        walk(tree, rel, "<module>", names)
+        walk(tree, rel, "<module>", KEY_NAMES)
     return found
 
 
@@ -387,8 +294,10 @@ def test_the_key_machinery_is_touched_only_where_it_was():
 KEY_READERS = [
     ("routers/auth.py", "_bearer_token"),
     ("routers/auth.py", "require_session_or_api_key"),
-    ("services/api_keys.py", "authenticate"),
-    ("services/api_keys.py", "_hash"),
+    ("routers/auth.py", "_key_user"),
+    ("services/upstream_auth.py", "introspect"),
+    ("services/upstream_auth.py", "_key_entry"),
+    ("services/upstream_auth.py", "key_id"),
 ]
 KEY_READERS_FIXTURE = Path(__file__).parent / "fixtures" / "key_readers.txt"
 

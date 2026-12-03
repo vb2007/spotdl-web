@@ -1,11 +1,13 @@
-"""Shared v53 test helpers: an in-memory stand-in for the rate limiter's Redis, and a bearer
-header. (The `api_keys` table comes from the run's Alembic schema since v51.)"""
+"""Shared v53 test helpers: an in-memory stand-in for the rate limiter's Redis, a bearer header,
+and (v75) a fake of vb2007.hu's key introspection minting `vbk_` keys."""
 
+import secrets
 import time
 
+import httpx
 import pytest
 
-from app.services import rate_limit
+from app.services import rate_limit, upstream_auth
 
 
 class FakeRedis:
@@ -94,3 +96,45 @@ def fake_redis(monkeypatch) -> FakeRedis:
 
 def bearer(raw_key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {raw_key}"}
+
+
+class UpstreamKeys:
+    """v75: vb2007.hu's `POST /oauth/introspect` (API-2's documented answers), for keys minted
+    here. `offline` (or an int status) makes every check fail like an outage; `calls` counts them."""
+
+    def __init__(self) -> None:
+        self.answers: dict[str, dict] = {}
+        self.calls: list[str] = []
+        self.offline: bool | int = False
+
+    def mint(self, email: str, *, username: str | None = "someone", scopes: list[str] | None = None) -> str:
+        """A key of `email`'s holding spotdl's scope (or `scopes`); `[]` is a key without it, which
+        the upstream answers inactive (it reports only the calling client's scopes)."""
+        token = "vbk_" + secrets.token_urlsafe(32)
+        scopes = [upstream_auth.key_scope()] if scopes is None else scopes
+        self.answers[token] = (
+            {"active": True, "sub": "6745a1f2c3d4e5f601234567", "email": email, "username": username,
+             "scopes": scopes, "expiresAt": None}
+            if scopes else {"active": False}
+        )
+        return token
+
+    def revoke(self, token: str) -> None:
+        self.answers[token] = {"active": False}
+
+    def post(self, url, *, json=None, auth=None, timeout=None, **_):
+        assert url.endswith("/oauth/introspect"), url
+        self.calls.append(json["token"])
+        request = httpx.Request("POST", url)
+        if self.offline is True:
+            raise httpx.ConnectError("upstream offline in tests", request=request)
+        if self.offline:
+            return httpx.Response(self.offline, json={"error": "simulated"}, request=request)
+        return httpx.Response(200, json=self.answers.get(json["token"], {"active": False}), request=request)
+
+
+@pytest.fixture()
+def upstream_keys(monkeypatch) -> UpstreamKeys:
+    fake = UpstreamKeys()
+    monkeypatch.setattr(httpx, "post", fake.post)
+    return fake
