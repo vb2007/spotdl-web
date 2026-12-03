@@ -8656,6 +8656,11 @@ independently-found production bug from the same conversation)
   admin the upstream calls no superuser turned every single suspension into a "mass" one; a
   suspended superuser is no admin who stays (they can't sign in); and an answer that grants admin
   to someone else (the superuser moved upstream) protects nobody, so the old one is demoted.)*
+- **The kept last admin keeps their access too** (owner, 2026-12-03, after the advisor's check):
+  vb2007.hu lets an account change its address (`PATCH /user/email`), and the old one then answers
+  "no account". Cut off, a sole admin would be locked out with nobody to list the new address; kept,
+  their session lasts until its idle timeout, long enough to add it on `/users`. The guard doesn't
+  count them either.
 - **A missing `suspendedAt` is no verdict, on purpose.** The OpenAPI lists only `email` and
   `exists` as required, but `suspendedAt` is documented "only when it exists", and treating its
   absence as "not suspended" would be a guess: if the upstream ever drops it, every run says no

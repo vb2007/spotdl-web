@@ -798,8 +798,10 @@ key). What it does:
 - **A new username** is written (a blank one never is).
 - **`isSuperuser` changed**: admin is granted or revoked as a login would (v72), but **granted only to an
   address on `/users`** (the login never reads an off-list identity's flag), and never to a suspended one.
-  **The sync never demotes the last admin** (it logs `is the last admin … left to their next sign-in`):
-  their own next sign-in applies the upstream's answer, as before v74. A deleted account loses
+  **The sync never demotes the last admin** (it logs `is the last admin … left to their next sign-in`),
+  nor ends their access: their own next sign-in applies the upstream's answer, as before v74. So a sole
+  admin who changes their vb2007.hu address keeps their session: add the new address on `/users` before
+  it ends (else: `INSERT INTO allowed_emails (email) VALUES ('<new address>');`, then sign in). A deleted account loses
   admin too. A demoted admin with no row on `/users` is cut off as on `/users` (jobs held, adding the
   address resumes them).
 - **The mass cut-off guard:** an answer that would cut off or demote more than half the users with

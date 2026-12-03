@@ -396,6 +396,8 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   against the plan's "No migration"): beat's watched-job selection skips the owner while it's set,
   the sync clears it when the upstream says active again, and a sign-in clears it
   (`services/users.py`, `models/user.py`, outside Files owned).
+- **The kept last admin keeps their access** (owner, 2026-12-03): no demotion and no cut-off, since
+  vb2007.hu lets an address change and a sole admin cut off couldn't list the new one.
 - **Also outside Files owned** (small, each explained in the PR): `.env.example` and
   `.env.dev.example` (the optional variable, commented), `backend/tests/test_key_boundary.py`
   (KEY_INVENTORY: `tasks/beat.py` reads unrevoked keys' owners), `backend/tests/test_watch_jobs.py`
