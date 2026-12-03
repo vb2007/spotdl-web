@@ -787,8 +787,8 @@ client-authenticated call (`POST /oauth/accounts/status`, 200 addresses a reques
 key). What it does:
 
 - **Suspended or deleted upstream** (including an address changed upstream, which answers "no account"
-  for the old one): their sessions end, their open live streams close and their extension keys are
-  revoked, like a removal on `/users`, but their allowlist row stays and **no job is held**: their jobs
+  for the old one): their sessions end, their open live streams close and vb2007.hu itself refuses their
+  extension keys (v75), like a removal on `/users`, but their allowlist row stays and **no job is held**: their jobs
   keep running. Their open tab goes to `/login`, which says the vb2007.hu account is suspended (a
   deleted account's: that their access was removed, so they can ask you to list a new address).
   Unsuspended upstream, they simply sign in again.
