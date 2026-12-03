@@ -421,11 +421,6 @@ _INTROSPECT_TIMEOUT = 3.0
 # upstream never fills the threadpool (40 workers, shared with every sync route, the cookie
 # path included); one more answers no verdict at once.
 _IN_FLIGHT = threading.BoundedSemaphore(16)
-# A key active within this long counts against no address (review round 3): a known-good key
-# isn't locked out once its 60 s cache entry lapses. It's still asked every time, so a revocation
-# still lands within the cache's minute.
-KNOWN_GOOD_PREFIX = "spotdl:api-key-good:"
-KNOWN_GOOD_SECONDS = 15 * 60
 _INTROSPECT_REASONS = {
     401: "refused spotdl's client credentials (check UPSTREAM_OAUTH_CLIENT_ID/_SECRET)",
     429: "rate-limited (too many inactive checks, or refused client credentials)",
@@ -442,12 +437,7 @@ class KeyOwner:
 
 class IntrospectUnavailable(Exception):
     """No verdict on a key: unreachable, refused, rate-limited, or not the documented answer. Its
-    text is a fixed reason, never the response's (nor the key). `throttled`: the upstream answered
-    `429`, so the check stays counted against its address (review round 4)."""
-
-    def __init__(self, reason: str, *, throttled: bool = False) -> None:
-        super().__init__(reason)
-        self.throttled = throttled
+    text is a fixed reason, never the response's (nor the key)."""
 
 
 def key_scope() -> str:
@@ -505,22 +495,18 @@ def _ask(token: str) -> dict:
     finally:
         _IN_FLIGHT.release()
     if response.status_code != 200:
-        raise IntrospectUnavailable(
-            _INTROSPECT_REASONS.get(response.status_code, f"answered {response.status_code}"),
-            throttled=response.status_code == 429,
-        )
+        raise IntrospectUnavailable(_INTROSPECT_REASONS.get(response.status_code, f"answered {response.status_code}"))
     return _body(response)
 
 
-def introspect(token: str, *, spend=None, refund=None) -> KeyOwner | None:
+def introspect(token: str) -> KeyOwner | None:
     """The account of an active key with spotdl's scope, None for any other key (malformed,
     unknown, revoked, expired, suspended, without the scope). By API-2's client-authenticated
     `POST /oauth/introspect`, cached KEY_CACHE_SECONDS under the token's hash (never the token).
     Synchronous: its caller is a sync dependency, run in the threadpool. Raises
-    IntrospectUnavailable when the upstream gives no verdict; that is never cached. `spend` runs
-    just before the upstream is asked (a cache miss of a well-formed key; it may raise to refuse),
-    `refund` after any check that didn't end inactive: the caller's per-address limit (review
-    rounds 2-3). A key active within KNOWN_GOOD_SECONDS spends nothing."""
+    IntrospectUnavailable when the upstream gives no verdict; that is never cached. The upstream
+    limits only inactive checks (1000 per client per 15 minutes, then `429`, a no-verdict here):
+    an active key is always answered."""
     if not API_KEY_RE.fullmatch(token):
         return None
     cache_key = KEY_CACHE_PREFIX + key_id(token)
@@ -537,33 +523,10 @@ def introspect(token: str, *, spend=None, refund=None) -> KeyOwner | None:
         except ValueError:
             entry = None  # not ours (or truncated): ask again
     if not isinstance(entry, dict):
-        good_key = KNOWN_GOOD_PREFIX + key_id(token)
-        try:
-            known_good = bool(_redis().exists(good_key))
-        except redis.RedisError:
-            known_good = False
-        spent = spend is not None and not known_good
-        if spent:
-            spend()
-        inactive = False
-        try:
-            body = _ask(token)
-            entry = _key_entry(body)
-            inactive = not entry
-        except IntrospectUnavailable as exc:
-            # The upstream asking spotdl to slow down is kept like an inactive check (review round
-            # 4): refunded, it would leave nothing to stop more checks once the budget is spent.
-            inactive = exc.throttled
-            raise
-        finally:
-            if spent and not inactive and refund is not None:
-                refund()
+        body = _ask(token)
+        entry = _key_entry(body)
         try:
             _redis().set(cache_key, json.dumps(entry), ex=_cache_seconds(body if entry else {}))
-            if entry:
-                _redis().set(good_key, "1", ex=KNOWN_GOOD_SECONDS)
-            else:
-                _redis().delete(good_key)
         except redis.RedisError:
             logger.warning("api key check: answer not cached, Redis unavailable")
     if not entry or not isinstance(entry.get("email"), str):

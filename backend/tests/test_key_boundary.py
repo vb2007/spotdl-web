@@ -186,9 +186,7 @@ def test_no_router_is_included_with_a_prefix_or_dependencies():
 KEY_NAMES = {
     "ApiKey", "api_keys", "api_key", "ApiKeyRef", "_bearer_token", "require_session_or_api_key", "_key_user",
     "introspect", "IntrospectUnavailable", "KeyOwner", "key_id", "key_scope", "_key_entry", "API_KEY_RE",
-    "KEY_CACHE_PREFIX", "KEY_CACHE_SECONDS", "_cache_seconds", "_ask", "KNOWN_GOOD_PREFIX", "KNOWN_GOOD_SECONDS",
-    # Review round 2: the per-address limit that gates a key check.
-    "spend_key_check", "refund_key_check",
+    "KEY_CACHE_PREFIX", "KEY_CACHE_SECONDS", "_cache_seconds", "_ask",
 }
 
 # Where `app/` names any of them today, as
@@ -206,8 +204,6 @@ KEY_INVENTORY = {
     ('routers/auth.py', 'require_session_or_api_key', '_bearer_token'),
     ('routers/auth.py', 'require_session_or_api_key', '_key_user'),
     ('routers/auth.py', 'require_session_or_api_key', 'introspect'),
-    ('routers/auth.py', 'require_session_or_api_key', 'refund_key_check'),
-    ('routers/auth.py', 'require_session_or_api_key', 'spend_key_check'),
     ('routers/auth.py', 'require_session_or_api_key', 'key_id'),
     ('routers/jobs.py', '<module>', 'require_session_or_api_key'),
     ('routers/jobs.py', 'create_job', 'api_key'),
@@ -221,12 +217,7 @@ KEY_INVENTORY = {
     ('services/upstream_auth.py', '_key_entry', 'IntrospectUnavailable'),
     ('services/upstream_auth.py', '_key_entry', 'key_scope'),
     ('services/upstream_auth.py', 'introspect', 'API_KEY_RE'),
-    ('services/upstream_auth.py', '<module>', 'KNOWN_GOOD_PREFIX'),
-    ('services/upstream_auth.py', '<module>', 'KNOWN_GOOD_SECONDS'),
     ('services/upstream_auth.py', '_ask', 'IntrospectUnavailable'),
-    ('services/upstream_auth.py', 'introspect', 'IntrospectUnavailable'),
-    ('services/upstream_auth.py', 'introspect', 'KNOWN_GOOD_PREFIX'),
-    ('services/upstream_auth.py', 'introspect', 'KNOWN_GOOD_SECONDS'),
     ('services/upstream_auth.py', 'introspect', '_ask'),
     ('services/upstream_auth.py', 'introspect', 'KEY_CACHE_PREFIX'),
     ('services/upstream_auth.py', '_cache_seconds', 'KEY_CACHE_SECONDS'),
@@ -311,8 +302,6 @@ KEY_READERS = [
     ("services/upstream_auth.py", "key_id"),
     ("services/upstream_auth.py", "_cache_seconds"),
     ("services/upstream_auth.py", "_ask"),
-    ("services/rate_limit.py", "spend_key_check"),
-    ("services/rate_limit.py", "refund_key_check"),
 ]
 KEY_READERS_FIXTURE = Path(__file__).parent / "fixtures" / "key_readers.txt"
 

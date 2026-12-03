@@ -130,9 +130,7 @@ export async function submit(deps, { url, cascade = null }) {
 	}
 	if (answer.status === 429) {
 		const retryAfter = Number.parseInt(answer.headers.get('Retry-After') ?? '', 10);
-		// v75: the app also limits key checks per address: not "too many submissions".
-		const code = data.code === 'key_checks_limited' ? 'key_checks_limited' : 'rate_limited';
-		return fail(code, { via, retryAfter: Number.isFinite(retryAfter) ? retryAfter : null });
+		return fail('rate_limited', { via, retryAfter: Number.isFinite(retryAfter) ? retryAfter : null });
 	}
 	return fail(typeof data.code === 'string' ? data.code : `http_${answer.status}`, { via, status: answer.status, origin });
 }
@@ -153,12 +151,9 @@ export async function me(deps, { origin: asked = null, key = null } = {}) {
 			user: { email: answer.body.email, username: answer.body.username ?? null },
 		};
 	}
-	const retryAfter = Number.parseInt(answer.headers.get('Retry-After') ?? '', 10);
 	return fail(typeof answer.body.code === 'string' ? answer.body.code : `http_${answer.status}`, {
 		origin,
 		status: answer.status,
-		// v75: a key check can be rate-limited too (refused keys per address).
-		...(answer.status === 429 ? { retryAfter: Number.isFinite(retryAfter) ? retryAfter : null } : {}),
 	});
 }
 

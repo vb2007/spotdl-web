@@ -78,9 +78,8 @@ The app checks a key with vb2007.hu's introspection (v75) and keeps the answer a
 key revoked, expired or rotated on vb2007.hu (or its account suspended) stops working within that
 minute. Keys are listed and revoked on vb2007.hu, never in the app. While vb2007.hu can't answer, a
 key request gets *vb2007.hu can't check the API key right now* (`503 upstream_unavailable`); your
-browser sign-in keeps working. Too many refused keys from one network get *Too many API key checks
-from this network* (`429 key_checks_limited`) for a while; a key in use keeps working. A key saved
-by an extension before 1.1.0 (`sdw_…`) is never sent: the settings say it's an old key.
+browser sign-in keeps working. A key saved by an extension before 1.1.0 (`sdw_…`) is never sent:
+the settings say it's an old key.
 
 ## Using it
 

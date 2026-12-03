@@ -414,7 +414,6 @@ globalThis.spotdlInject = (() => {
 		// No app address in the page's DOM: Spotify's scripts can read the toast.
 		const key = ERROR_KEYS[answer.code];
 		if (answer.code === 'rate_limited') return t('errorRateLimited', [String(answer.retryAfter ?? 60)]);
-		if (answer.code === 'key_checks_limited') return t('errorKeyChecksLimited', [String(answer.retryAfter ?? 60)]);
 		if (key) return t(key);
 		return t('errorFailed');
 	}

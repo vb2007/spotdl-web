@@ -47,13 +47,12 @@ def _redis() -> redis.Redis:
     return _client
 
 
-def rate_limited(retry_after: int, code: str = "rate_limited") -> ApiError:
-    """The 429 every limit answers, and (v71) the upstream's own on a sign-in. v75: the key-check
-    limit answers `key_checks_limited`, so the extension doesn't call it too many submissions."""
+def rate_limited(retry_after: int) -> ApiError:
+    """The 429 every limit answers, and (v71) the upstream's own on a sign-in."""
     retry_after = max(1, retry_after)
     return ApiError(
         429,
-        code,
+        "rate_limited",
         "Too many requests; try again later",
         {"retry_after": retry_after},
         headers={"Retry-After": str(retry_after)},
@@ -125,53 +124,6 @@ def hit_login(address: str) -> None:
         logger.warning("rate_limit: sign-in not counted, Redis unavailable")
         return
     raise rate_limited(ttl if ttl > 0 else 1)
-
-
-def _key_check_bucket(address: str) -> str:
-    digest = hashlib.sha256(_bucket_address(address).encode("utf-8", "surrogatepass")).hexdigest()
-    return f"{KEY_PREFIX}key-check:{digest}"
-
-
-def spend_key_check(address: str) -> None:
-    """v75 (review rounds 1-2): counts one key check that is about to ask the upstream (a cache
-    miss of a well-formed `vbk_` key) for the client address, before it's asked, and raises 429
-    `key_checks_limited` once the window holds more than the sign-in limit allows an address
-    (LOGIN_RATE_LIMIT_FAILURES times ADDRESS_LIMIT_FACTOR per LOGIN_RATE_LIMIT_WINDOW_SECONDS; 0
-    turns this off too). Each made-up key is a miss the upstream answers inactive, and its budget
-    of inactive checks is per client (1000 per 15 minutes), shared by every user. Counted first, so
-    a burst can't pass before any of it is counted; `refund_key_check` takes back every check that
-    didn't end inactive (an active key, or no verdict: an outage never turns into a 429 later), so
-    what stays counted is inactive answers plus checks in flight. A cached verdict, a key that was
-    active within KNOWN_GOOD_SECONDS (upstream_auth) and a token not shaped like a key don't count.
-    Fail open on a Redis error, as the other limits."""
-    settings = get_settings()
-    limit = settings.login_rate_limit_failures
-    if limit <= 0:
-        return
-    bucket = _key_check_bucket(address)
-    try:
-        if _count(bucket, settings.login_rate_limit_window_seconds) <= limit * ADDRESS_LIMIT_FACTOR:
-            return
-        ttl = _redis().ttl(bucket)
-    except redis.RedisError:
-        logger.warning("rate_limit: key check not counted, Redis unavailable")
-        return
-    raise rate_limited(ttl if ttl > 0 else 1, "key_checks_limited")
-
-
-# Decrements only a live bucket above zero (review round 3): a refund landing after the window
-# ended would otherwise create the key at -1 with no expiry, and the next window start below zero.
-_REFUND = "local v = tonumber(redis.call('GET', KEYS[1]) or '0') if v > 0 then return redis.call('DECR', KEYS[1]) end return v"
-
-
-def refund_key_check(address: str) -> None:
-    """v75: a check spent by `spend_key_check` that didn't end inactive, given back."""
-    if get_settings().login_rate_limit_failures <= 0:
-        return
-    try:
-        _redis().eval(_REFUND, 1, _key_check_bucket(address))
-    except redis.RedisError:
-        logger.warning("rate_limit: key check not refunded, Redis unavailable")
 
 
 def hit_job_create(user_id: uuid.UUID, api_key_id: str | None) -> None:

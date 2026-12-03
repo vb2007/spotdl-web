@@ -40,19 +40,6 @@ class FakeRedis:
         self.values[key] = self.values.get(key, 0) + 1
         return self.values[key]
 
-    def eval(self, script, numkeys, key):
-        """v75: only the key-check limit's refund script (rate_limit._REFUND): DECR a live key > 0."""
-        self._expire_due(key)
-        value = int(self.values.get(key, 0))
-        if value > 0:
-            self.values[key] = value - 1
-            return value - 1
-        return value
-
-    def exists(self, key):
-        self._expire_due(key)
-        return int(key in self.values)
-
     def expire(self, key, seconds, nx=False):
         self._expire_due(key)
         if key not in self.values or (nx and key in self.expires):

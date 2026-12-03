@@ -185,16 +185,8 @@ def require_session_or_api_key(request: Request, db: Session = Depends(get_db)) 
     # No transaction idles across the upstream call (v31). What the cookie lookup wrote (an
     # expired session's delete) is committed here, whatever the key's answer.
     db.commit()
-    # Review rounds 1-2: the checks that ask the upstream are limited per address (spent before
-    # the call, refunded unless it ended inactive), so made-up keys can't spend the upstream's
-    # per-client budget of inactive checks; a cached verdict never counts.
-    address = rate_limit.client_address(request)
     try:
-        owner = upstream_auth.introspect(
-            bearer,
-            spend=lambda: rate_limit.spend_key_check(address),
-            refund=lambda: rate_limit.refund_key_check(address),
-        )
+        owner = upstream_auth.introspect(bearer)
     except upstream_auth.IntrospectUnavailable as exc:
         logger.warning("api key check: no verdict from the upstream (%s)", exc)
         raise ApiError(503, "upstream_unavailable", "vb2007.hu can't check the API key right now; try again later")

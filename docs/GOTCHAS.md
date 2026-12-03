@@ -305,8 +305,8 @@ needed" claim — rather than silently deleted.
 - A key's app scope is `<client id>:submit`: production's `spotdl:submit` never works on a dev stack
   (`spotdl-dev:submit`), and vb2007.hu's key form offers an app scope only through the deep link → *v75*
 - The key check caches inactive answers too, never a no-verdict one, and refuses a token not shaped
-  like a key before asking; a check that asks is counted per address first and refunded unless
-  inactive (never below 0), and at most 16 wait on the upstream per process → *v75*
+  like a key before asking; the upstream limits only inactive checks (an active key is always
+  answered), and at most 16 checks wait on it per process → *v75*
 - The key check is a sync `httpx.post`: conftest's offline guard patches it, and tests fake the
   upstream with `extension_support.upstream_keys` → *v75*
 - A removal revokes no key any more (keys are vb2007.hu's): the allowlist is read on every key
@@ -8705,31 +8705,17 @@ independently-found production bug from the same conversation)
   allowlist is never cached: it's read on every key request, before any `users` row is made (an
   off-list key holder leaves none), and a key use touches no existing row (a key use is no login).
   A revoked key on the real upstream kept working for 60 s, then didn't (evidence in the PR).
-- **Checks that ask the upstream are limited per address** (review rounds 1-3). Each distinct
-  well-formed `vbk_` key is a cache miss the upstream answers inactive, and its budget of inactive
-  checks is per client: ~1000 random keys in 15 minutes would make every uncached real key answer
-  `503` for everyone. The design that survived three review rounds:
-  - `rate_limit.spend_key_check` counts a check against its client address (the sign-in limit's
-    numbers, IPv6 by /64, the address hashed) *before* the upstream is asked, so a burst can't pass
-    uncounted; over the limit it answers `429 key_checks_limited` (the extension's own sentence,
-    never "too many submissions").
-  - `refund_key_check` gives back every check that didn't end inactive (active, or no verdict: an
-    outage never turns into a 429 afterwards). It's a Lua `GET`/`DECR` that never goes below 0: a
-    plain `DECR` after the window ended made the bucket -1 with no TTL (live round 3, reproduced
-    with a timed burst), and the next window started below zero.
-  - A cached verdict, a key active within 15 minutes (`spotdl:api-key-good:<sha256>`, still asked
-    each minute) and a token not shaped like a key never count, so junk, an old `sdw_` build or a
-    neighbour behind the same NAT don't lock out a key in use. A never-seen valid key from an
-    address over the limit does wait.
-  - At most 16 checks wait on the upstream per process (`_IN_FLIGHT`); one more answers `503` at
-    once. Without it, one address's 50 checks against a stalled upstream filled the 40-worker
-    threadpool and the cookie `me` took ~3 s (live round 3).
-  - An upstream `429` (its budget spent) stays counted (review round 4): refunded like other
-    no-verdicts, nothing would stop spotdl asking again and again.
-  - Still open: senders spread over many addresses can spend the client's budget (the upstream's
-    design); a refund landing after its window ended can take back a count of the next window (at
-    most the in-flight cap per turnover, and only by checks that ended active or without a verdict);
-    a check timed out at 3 s is refunded though the upstream may still count it.
+- **The upstream limits only inactive checks** (verified in vb2007.hu-api's `introspectApiKey`,
+  2026-12-03): `limitInactiveIntrospections` (1000 per client per 15 minutes) runs on the inactive
+  branch alone, so an active key is always answered. Made-up keys can't lock real keys out: an
+  exhausted budget only turns made-up and revoked keys' `401` into `503`. Review round 1 assumed the
+  opposite, and rounds 1-4 built a per-address limiter in `rate_limit.py` on it; the owner had it
+  cut back (the plan's shape check and inactive caching are enough). Read the upstream's source
+  before designing against a limit's consequences.
+- **At most 16 checks wait on the upstream per process** (`_IN_FLIGHT`), and the check times out in
+  3 s: a stalled upstream with one address's flood of made-up keys filled the 40-worker threadpool,
+  and the cookie `me` took ~3 s (live review round 3); with the cap, 0.009 s. One more check answers
+  `503` at once.
 - **The check is synchronous.** `require_session_or_api_key` is a sync dependency (threadpool), so
   `introspect` uses `httpx.post`, and commits the cookie lookup's transaction before the network
   call (v31's idle-in-transaction rule). conftest's `_upstream_offline` patched only
