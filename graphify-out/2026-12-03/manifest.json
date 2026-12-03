@@ -200,8 +200,8 @@
     "semantic_hash": "c56dbe8d4a14e59494c84de3f41ddfc6"
   },
   "backend/app/routers/auth.py": {
-    "mtime": 1796299094.8686771,
-    "ast_hash": "db4e9d146df94f0849b74f5e8bf164f6",
+    "mtime": 1796300167.5752783,
+    "ast_hash": "f4fac83ecda6a1760d088968f1487c46",
     "semantic_hash": ""
   },
   "backend/app/services/sessions.py": {
@@ -210,8 +210,8 @@
     "semantic_hash": ""
   },
   "backend/app/services/upstream_auth.py": {
-    "mtime": 1796299319.190411,
-    "ast_hash": "394467147724b8997efaf7755d85f882",
+    "mtime": 1796300167.5634623,
+    "ast_hash": "69acc4e54af49a9f8fa4c70b1fab189d",
     "semantic_hash": ""
   },
   "backend/tests/conftest.py": {
@@ -625,8 +625,8 @@
     "semantic_hash": ""
   },
   "docs/GOTCHAS.md": {
-    "mtime": 1796299319.1953135,
-    "ast_hash": "830f1a5b1bb52e000e053bb2471170d4",
+    "mtime": 1796300174.8607733,
+    "ast_hash": "88e8f684201b970c2ba4fe9fd33d6be2",
     "semantic_hash": ""
   },
   "plan/master-v2/v14-audit-report.md": {
@@ -2430,13 +2430,13 @@
     "semantic_hash": ""
   },
   "backend/tests/test_key_boundary.py": {
-    "mtime": 1796299123.5384035,
-    "ast_hash": "fe9472c91fe74ed5a8006bcabba3d150",
+    "mtime": 1796300174.8432481,
+    "ast_hash": "87de760ab81ab83276f9981ee15e6eb8",
     "semantic_hash": ""
   },
   "backend/tests/fixtures/key_readers.txt": {
-    "mtime": 1796299384.8300343,
-    "ast_hash": "b2a627c7bfed66351584a2a477af0c37",
+    "mtime": 1796300168.0084894,
+    "ast_hash": "5a8fd7bdaa518f968eea45aea4c8e44a",
     "semantic_hash": ""
   },
   "backend/tests/fixtures/upstream_auth.json": {
@@ -2525,8 +2525,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_status_sync.py": {
-    "mtime": 1796293279.4300628,
-    "ast_hash": "4eb2439d25ea7d7e0d7f05b7c3e735eb",
+    "mtime": 1796300167.5757394,
+    "ast_hash": "a8b13eb74ddbdd6a8b229064b6df732c",
     "semantic_hash": ""
   },
   "backend/alembic/versions/c7e2a9d4f1b8_add_users_upstream_unavailable_at.py": {
@@ -2540,8 +2540,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_upstream_keys.py": {
-    "mtime": 1796299174.5234737,
-    "ast_hash": "5740346b05ee30bd25b056a9d214b43b",
+    "mtime": 1796300296.3599133,
+    "ast_hash": "c8fb7fb1c27b918ef9d516f61d13a240",
     "semantic_hash": ""
   },
   "frontend/project.inlang/cache/paraglide-js/18191587a8ceed05.json": {
