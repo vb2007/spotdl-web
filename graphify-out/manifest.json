@@ -625,8 +625,8 @@
     "semantic_hash": ""
   },
   "docs/GOTCHAS.md": {
-    "mtime": 1797726732.6209302,
-    "ast_hash": "38455d59f4dd5d268f074bcdf2870db7",
+    "mtime": 1797727373.9316618,
+    "ast_hash": "d530068df6c7ecf498d1129ff1e5fc6c",
     "semantic_hash": ""
   },
   "plan/master-v2/v14-audit-report.md": {
@@ -775,8 +775,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/publish-deploy.yml": {
-    "mtime": 1797726708.658952,
-    "ast_hash": "d4aaf994e8c40abc457224712d4110d1",
+    "mtime": 1797727373.919567,
+    "ast_hash": "82ebcf0b393f9056f83b07b946d7ae59",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
@@ -1515,7 +1515,7 @@
     "semantic_hash": ""
   },
   "frontend/project.inlang/settings.json": {
-    "mtime": 1797726632.3240328,
+    "mtime": 1797726928.8340788,
     "ast_hash": "7a4e8437e686be902e266ad7d89491ed",
     "semantic_hash": ""
   },
@@ -2430,8 +2430,8 @@
     "semantic_hash": ""
   },
   "plan/master-v6/00-master-plan.md": {
-    "mtime": 1797726744.5636666,
-    "ast_hash": "9f77e572e63e7935765f491f20aba4a3",
+    "mtime": 1797727373.9320216,
+    "ast_hash": "eab84f914e93ad07a06f37cd3f11d9bc",
     "semantic_hash": ""
   },
   "plan/master-v6/IMPLEMENTATION_PROMPT.md": {
@@ -2527,6 +2527,26 @@
   "plan/master-v6/v75.1-yt-dlp-float-refresh.md": {
     "mtime": 1797726639.0508223,
     "ast_hash": "ab7e8daf559864c9cff342d809b79c0f",
+    "semantic_hash": ""
+  },
+  "frontend/project.inlang/.meta.json": {
+    "mtime": 1797726928.8349519,
+    "ast_hash": "5f5137dcfff12efe80fe7725d1362bdf",
+    "semantic_hash": ""
+  },
+  "frontend/project.inlang/cache/paraglide-js/ddfcc3e2c6047561.json": {
+    "mtime": 1797726934.573196,
+    "ast_hash": "4152a4b90a1aff932ecda381044ae5be",
+    "semantic_hash": ""
+  },
+  "frontend/project.inlang/.lix/README.md": {
+    "mtime": 1797726928.8320234,
+    "ast_hash": "886e19916a2fd5578a57ec9d63306aa7",
+    "semantic_hash": ""
+  },
+  "frontend/project.inlang/README.md": {
+    "mtime": 1797726928.8349519,
+    "ast_hash": "53240a798c90017cbf9ee28bced4b155",
     "semantic_hash": ""
   }
 }
