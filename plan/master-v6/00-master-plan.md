@@ -436,8 +436,13 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
 
 - **v75.1 inserted as a patch** (`plan/master-v6/v75.1-yt-dlp-float-refresh.md`). Nightly's
   `yt-dlp-freshness` failed every day from 12-06 to 12-18. The step that upgrades yt-dlp and
-  yt-dlp-ejs to latest was a cached layer on the runner, so it never re-ran, and the deploy build
-  shares that cache. 6.75.0 was current when built (12-03), but the next release would have shipped
-  `2026.11.23` / `0.8.0` against PyPI's `2026.12.x` / `0.9.0`. The 12-19 pass was a cache miss.
-- No upstream change, no migration, no env var. The release it cuts is the first since 12-03 to
-  upgrade yt-dlp.
+  yt-dlp-ejs to latest was a cached layer on the runner, and with nothing merged after 12-03,
+  Nightly's rebuild of the same `main` never re-ran it. The 12-19 pass was a cache miss.
+- **Correction to the plan's Context (found by the blind diff review):** production was not
+  affected. Every release bumps `pyproject.toml`, which is copied above the upgrade step, so every
+  release build re-runs it: 6.75.0's log shows it installing `2026.11.23`, the latest on 12-03. Task
+  2's `publish-deploy.yml` line stays, as defence for a rebuild of the same commit (a re-run or a
+  `manual-*` dispatch). The "After the deploy" bullet shows the image is current but not that
+  the argument works, because the version bump alone re-runs the step. The argument's proof is the
+  two branch Nightly runs.
+- No upstream change, no migration, no env var.

@@ -391,8 +391,9 @@ needed" claim — rather than silently deleted.
   both in the same `uv pip install --upgrade yt-dlp yt-dlp-ejs`, and the scheduled `yt-dlp-freshness`
   CI job (`ci.yml`) now compares both against PyPI's latest, each as its own step so a yt-dlp-ejs-only
   drift can't be masked by the yt-dlp check passing → *v23, v23.1*
-  *(2026-12-20, v75.1: the upgrade step only ran on a build-cache miss, so "floats on every
-  rebuild" held only by luck until CI started passing `FLOAT_REFRESH`; the check moved to
+  *(2026-12-20, v75.1: the upgrade step only runs on a build-cache miss. A release always misses
+  (its version bump changes the `pyproject.toml` copied above it), but Nightly's rebuild of an
+  unchanged `main` didn't, until CI started passing `FLOAT_REFRESH`. The check moved to
   `nightly.yml` in v49. See v75.1.)*
 - `spotdl.utils.metadata.embed_metadata`/`get_file_metadata` (both public, `__all__`-exported) are
   a real read/write round-trip over mutagen that already handles mp3/flac/ogg/opus/m4a/wav — reuse
@@ -1482,7 +1483,7 @@ needed" claim — rather than silently deleted.
 - A run hand-cancelled after its jobs sat unacquired (no runner, no steps) and re-run green
   counts as explained, not as a cancelled chain: #83's attempt 1 (81 min), v62's PR run → *v70*
 - A Dockerfile step that upgrades to latest (`--upgrade yt-dlp yt-dlp-ejs`) runs only on a cache
-  miss: its text never changes, so the runner's layer cache kept a stale pair in every CI image from
+  miss: its text never changes, so Nightly's build of an unchanged `main` kept a stale pair from
   12-06 on. CI passes a new `FLOAT_REFRESH` build arg per run; the step sits below that `ARG` → *v75.1*
 
 **Performance**
@@ -8748,18 +8749,22 @@ independently-found production bug from the same conversation)
 
 - **A step that upgrades to latest is still a cached layer.** Docker reuses a `RUN` whose text and
   parent layers are unchanged. The text of `uv pip install --upgrade yt-dlp yt-dlp-ejs` never
-  changes, and the layer above it changes only with `requirements.txt` (last on 11-02). So on the
-  self-hosted runner, the one shared build cache, the upgrade really ran only after a prune or a
-  base-image update. Nightly's 12-06 log shows `#12 [ 6/14] RUN uv pip install … --upgrade … CACHED`
-  next to the stale `2026.11.23` / `0.8.0`. Its 12-19 pass was a cache miss, not a fix.
-- **Production builds share that cache.** `publish-deploy.yml` uses a plain `docker build` on the
-  same runner. 6.75.0 (12-03) happened to be current when built, but any release after 12-06 would
-  have shipped the stale pair, and yt-dlp `2026.12.6` requires `yt-dlp-ejs==0.9.0`, the v23.1
-  drift.
+  changes, and the layer above it is `COPY pyproject.toml requirements.txt`. Nothing merged after
+  12-03, so Nightly's daily build of the same `main` on the runner's one shared cache reused the
+  12-03 layer until a prune or a base-image update. Its 12-06 log shows
+  `#12 [ 6/14] RUN uv pip install … --upgrade … CACHED` next to the stale `2026.11.23` / `0.8.0`. Its
+  12-19 pass was a full cache miss, not a fix.
+- **Production wasn't affected; check the release log before claiming it.** Every release bumps
+  `pyproject.toml`'s version, so `[4/14]` and everything below it miss the cache. 6.75.0's build
+  (Release & Deploy run 47175628153) shows `[4/14]` `DONE` and `[6/14]` installing `2026.11.23`, then
+  the latest. The planning session first assumed releases shared Nightly's staleness, and the blind
+  diff review caught it. In `publish-deploy.yml`, `FLOAT_REFRESH` only matters for a rebuild of the
+  same commit (a re-run or a `manual-*` dispatch). yt-dlp `2026.12.6` requires `yt-dlp-ejs==0.9.0`
+  (the v23.1 drift), so a stale pair still matters there.
 - **The fix is a build arg, not `--no-cache`.** `ARG FLOAT_REFRESH=` sits directly above the
-  upgrade step. Every `RUN` after an `ARG` keys its cache on the arg's value without naming it,
-  measured: a new value re-ran `[6/14]` while `[5/14]` (`requirements.txt`) stayed `CACHED`, and the
-  same value twice cached everything. Both CI builds pass
-  `${{ github.run_id }}-${{ github.run_attempt }}`. Local and agent-stack `compose build`s pass
-  nothing, so they keep their cached pair. That's harmless for development, but a dev image's
-  yt-dlp isn't evidence of what production runs.
+  upgrade step. Every `RUN` after an `ARG` keys its cache on the arg's value without naming it.
+  Measured locally and on the runner (branch Nightly 50560109415): a new value re-ran `[6/14]` while
+  `[5/14]` (`requirements.txt`) stayed `CACHED`, and the same value twice cached everything. Both CI
+  builds pass `${{ github.run_id }}-${{ github.run_attempt }}`. Local and agent-stack
+  `compose build`s pass nothing, so they keep their cached pair. That's harmless for development,
+  but a dev image's yt-dlp isn't evidence of what production runs.

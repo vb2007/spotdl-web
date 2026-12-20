@@ -19,7 +19,7 @@ WORKDIR /app
 # local machine. requirements.txt is a committed lock file
 # (`uv pip compile pyproject.toml -o requirements.txt`, re-run after any pyproject.toml
 # dependency change — see CLAUDE.md) rather than resolving pyproject.toml's floating
-# `>=` bounds fresh at every build. A scheduled CI job (ci.yml) flags when the yt-dlp
+# `>=` bounds fresh at every build. A scheduled CI job (nightly.yml) flags when the yt-dlp
 # version below falls behind PyPI's latest, and `backend/uv.lock` is tracked so CI can
 # also catch requirements.txt drifting from pyproject.toml.
 COPY pyproject.toml requirements.txt ./
@@ -50,8 +50,8 @@ RUN pip install --no-cache-dir uv \
 # spotdl-library entry). No `[default]`/extras form of `pip install yt-dlp` pulls this in
 # automatically, so it has to be named explicitly here.
 #
-# v75.1: a cached layer never re-runs this step (Nightly found a stale pair 12-06..12-18),
-# so CI passes a new FLOAT_REFRESH per run; every RUN below an ARG keys its cache on it.
+# v75.1: a cached layer never re-runs this step (Nightly's unchanged main found a stale pair
+# 12-06..12-18), so CI passes a new FLOAT_REFRESH per run; every RUN below an ARG keys on it.
 ARG FLOAT_REFRESH=
 RUN uv pip install --system --no-cache-dir --upgrade yt-dlp yt-dlp-ejs
 
