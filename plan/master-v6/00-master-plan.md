@@ -435,14 +435,19 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
 ### 2026-12-20 (v75.1, owner-directed)
 
 - **v75.1 inserted as a patch** (`plan/master-v6/v75.1-yt-dlp-float-refresh.md`). Nightly's
-  `yt-dlp-freshness` failed every day from 12-06 to 12-18. The step that upgrades yt-dlp and
-  yt-dlp-ejs to latest was a cached layer on the runner, and with nothing merged after 12-03,
-  Nightly's rebuild of the same `main` never re-ran it. The 12-19 pass was a cache miss.
-- **Correction to the plan's Context (found by the blind diff review):** production was not
-  affected. Every release bumps `pyproject.toml`, which is copied above the upgrade step, so every
-  release build re-runs it: 6.75.0's log shows it installing `2026.11.23`, the latest on 12-03. Task
-  2's `publish-deploy.yml` line stays, as defence for a rebuild of the same commit (a re-run or a
-  `manual-*` dispatch). The "After the deploy" bullet shows the image is current but not that
-  the argument works, because the version bump alone re-runs the step. The argument's proof is the
-  two branch Nightly runs.
+  `yt-dlp-freshness` failed on every run from 12-06 to 12-18 (13 runs). The step that upgrades
+  yt-dlp and yt-dlp-ejs to latest was a cached layer on the runner. With nothing merged after 12-03,
+  Nightly's rebuild of the same `main` never re-ran it. The 12-19 pass was a full cache miss.
+- **Corrections to the plan's Context (found by the blind diff reviews):**
+  - **Production was not affected so far.** 6.75.0's version bump was new to the cache, so its
+    build re-ran the step and installed `2026.11.23`, the latest on 12-03.
+  - **That protection is luck, not a rule.** Any earlier build of the same `pyproject.toml` and
+    `requirements.txt` hands its layer on to the release, and v75.1's own branch Nightly runs did
+    that for 6.75.1. So task 2's `publish-deploy.yml` line is a real fix.
+  - **The newer PyPI versions moved during the failures.** The PyPI side read `2026.12.6` until
+    12-13, then `2026.12.12`.
+  - **The argument's runner proof is branch Nightly 50560109415** (`[5/14]` `CACHED`, `[6/14]` re-ran).
+    50559938371 was a full miss after a base-image change.
+  - **The 6.75.1 release log can prove it again**, if it shows `[5/14]` `CACHED` with `[6/14]`
+    running.
 - No upstream change, no migration, no env var.
