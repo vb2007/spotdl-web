@@ -1,7 +1,7 @@
 # Graph Report - dev-yt-dlp-float-refresh  (2026-12-20)
 
 ## Corpus Check
-- 479 files · ~747,591 words
+- 479 files · ~747,696 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `08f7ec24`
+- Built from commit: `4ec32bb7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -600,7 +600,7 @@ Nodes (28): connection_target(), finalize_proxy_deletions(), force_proxy(), lock
 
 ### Community 50 - "Backend Package Init"
 Cohesion: 0.07
-Nodes (49): AccountUnavailable, _ask(), _b64url(), begin(), binding_cookie_name(), _body(), _cache_seconds(), exchange() (+41 more)
+Nodes (50): AccountUnavailable, _ask(), _b64url(), begin(), binding_cookie_name(), _body(), _cache_seconds(), exchange() (+42 more)
 
 ### Community 51 - "Backend Package Init"
 Cohesion: 0.06
@@ -955,8 +955,8 @@ Cohesion: 0.20
 Nodes (3): v56 (A5): 1..36500 (the /account form's own bound), else 422. Before v56 only a, test_retention_settings_are_isolated_per_user(), test_update_retention_settings_rejects_a_value_out_of_range()
 
 ### Community 181 - "Upgrading an existing deployment (manual fallback)"
-Cohesion: 0.16
-Nodes (23): _answer(), _install_transport(), _pending(), Exception, FakeRedis, Response, v73: `upstream_auth` against upstream v3.6.0's identity provider (tests/fixtures, Accounts older than upstream v2.2 report `email_verified: false`: the allowlist (+15 more)
+Cohesion: 0.17
+Nodes (22): _answer(), _install_transport(), _pending(), Exception, FakeRedis, Response, v73: `upstream_auth` against upstream v3.6.0's identity provider (tests/fixtures, Accounts older than upstream v2.2 report `email_verified: false`: the allowlist (+14 more)
 
 ### Community 182 - "spotdl-web — Master Plan v4"
 Cohesion: 0.17
