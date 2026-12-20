@@ -391,8 +391,9 @@ needed" claim — rather than silently deleted.
   both in the same `uv pip install --upgrade yt-dlp yt-dlp-ejs`, and the scheduled `yt-dlp-freshness`
   CI job (`ci.yml`) now compares both against PyPI's latest, each as its own step so a yt-dlp-ejs-only
   drift can't be masked by the yt-dlp check passing → *v23, v23.1*
-  *(2026-12-20, v75.1: the upgrade step only ran on a build-cache miss, that is, when no earlier
-  build on the runner had the same `pyproject.toml` and `requirements.txt`. That held until CI
+  *(2026-12-20, v75.1: the upgrade step only ran on a build-cache miss. It was reused whenever a
+  still-cached build on the same base image had the same `pyproject.toml` and `requirements.txt`.
+  That held until CI
   started passing `FLOAT_REFRESH`. The check moved to `nightly.yml` in v49. See v75.1.)*
 - `spotdl.utils.metadata.embed_metadata`/`get_file_metadata` (both public, `__all__`-exported) are
   a real read/write round-trip over mutagen that already handles mp3/flac/ogg/opus/m4a/wav — reuse
@@ -8748,13 +8749,15 @@ independently-found production bug from the same conversation)
 
 - **A step that upgrades to latest is still a cached layer.** Docker reuses a `RUN` whose text and
   parent layers are unchanged. The text of `uv pip install --upgrade yt-dlp yt-dlp-ejs` never
-  changes, and the layer above it is `COPY pyproject.toml requirements.txt`. Nothing merged after
+  changes, and the layers above it (`[4/14] COPY pyproject.toml requirements.txt`, `[5/14]` the
+  pinned install) change only with those two files. Nothing merged after
   12-03, so Nightly's daily build of the same `main` on the runner's one shared cache reused the
   12-03 layer until a prune or a base-image update. Its 12-06 log shows
   `#12 [ 6/14] RUN uv pip install … --upgrade … CACHED` next to the stale `2026.11.23` / `0.8.0`. Its
   12-19 pass was a full cache miss, not a fix.
-- **Production wasn't affected this time, but only by luck.** A build re-runs the step only when
-  no earlier build on the runner had the same `pyproject.toml` and `requirements.txt`. 6.75.0's
+- **Production wasn't affected this time, but only by luck.** The step is reused whenever a
+  still-cached build on the same base image had the same `pyproject.toml` and `requirements.txt`.
+  6.75.0's
   version bump was new to the cache: its build (Release & Deploy run 47175628153) shows `[4/14]`
   `DONE` and `[6/14]` installing `2026.11.23`, the latest on 12-03. But anything that builds those
   files first hands its layer on to the release: a branch Nightly (`workflow_dispatch`), a

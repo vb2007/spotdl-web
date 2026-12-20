@@ -444,6 +444,9 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   - **That protection is luck, not a rule.** Any earlier build of the same `pyproject.toml` and
     `requirements.txt` hands its layer on to the release, and v75.1's own branch Nightly runs did
     that for 6.75.1. So task 2's `publish-deploy.yml` line is a real fix.
+  - **The cached layers did change on 12-03.** The plan says nothing above the step had changed
+    since `requirements.txt` on 11-02. In fact the copied `pyproject.toml` changed with 6.75.0's
+    bump on 12-03, and Nightly reused that day's layer.
   - **The newer PyPI versions moved during the failures.** The PyPI side read `2026.12.6` until
     12-13, then `2026.12.12`.
   - **The argument's runner proof is branch Nightly 50560109415** (`[5/14]` `CACHED`, `[6/14]` re-ran).
