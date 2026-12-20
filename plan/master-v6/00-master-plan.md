@@ -139,6 +139,7 @@ spotdl's production and dev clients, their secrets and redirect URIs.
 | **v73.1** | `dev-reclaim-orphan-pending` | patch / 5 | none | **Inserted 2026-11-30 (incident).** Beat re-dispatches a `pending` track whose expand message was spent without a run (1131 stranded by a Postgres restart) |
 | **v74** | `dev-upstream-status-sync` | 3 / 2 | API-3 | A beat task syncs suspension/deletion (ends sessions, streams and keys), usernames and `is_admin` |
 | **v75** | `dev-upstream-api-keys` | 3 / 3 | API-2, VUE-2 | `sdw_` keys → upstream `vbk_` keys via introspection; the extension switches and ships a signed release |
+| **v75.1** | `dev-yt-dlp-float-refresh` | patch / 5 | none | **Inserted 2026-12-20 (Nightly red 12-06..12-18).** CI's backend builds pass a new `FLOAT_REFRESH`, so the Dockerfile's yt-dlp/ejs upgrade step stops being a cached layer |
 
 ### Why this order
 
@@ -430,3 +431,26 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   `api_key_scope`.
 - **Not a change, a reading:** task 1's "the `users` row ... then the allowlist check" is done in the
   login tail's order (allowlist first, then the row), so an off-list key holder leaves no row.
+
+### 2026-12-20 (v75.1, owner-directed)
+
+- **v75.1 inserted as a patch** (`plan/master-v6/v75.1-yt-dlp-float-refresh.md`). Nightly's
+  `yt-dlp-freshness` failed on every run from 12-06 to 12-18 (13 runs). The step that upgrades
+  yt-dlp and yt-dlp-ejs to latest was a cached layer on the runner. With nothing merged after 12-03,
+  Nightly's rebuild of the same `main` never re-ran it. The 12-19 pass was a full cache miss.
+- **Corrections to the plan's Context (found by the blind diff reviews):**
+  - **Production was not affected so far.** 6.75.0's version bump was new to the cache, so its
+    build re-ran the step and installed `2026.11.23`, the latest on 12-03.
+  - **That protection is luck, not a rule.** Any earlier build of the same `pyproject.toml` and
+    `requirements.txt` hands its layer on to the release, and v75.1's own branch Nightly runs did
+    that for 6.75.1. So task 2's `publish-deploy.yml` line is a real fix.
+  - **The cached layers did change on 12-03.** The plan says nothing above the step had changed
+    since `requirements.txt` on 11-02. In fact the copied `pyproject.toml` changed with 6.75.0's
+    bump on 12-03, and Nightly reused that day's layer.
+  - **The newer PyPI versions moved during the failures.** The PyPI side read `2026.12.6` until
+    12-13, then `2026.12.12`.
+  - **The argument's runner proof is branch Nightly 50560109415** (`[5/14]` `CACHED`, `[6/14]` re-ran).
+    50559938371 was a full miss after a base-image change.
+  - **The 6.75.1 release log can prove it again**, if it shows `[5/14]` `CACHED` with `[6/14]`
+    running.
+- No upstream change, no migration, no env var.

@@ -171,7 +171,10 @@ jobs:
           args=()
           IFS=',' read -ra tags <<< "${{ needs.resolve.outputs.image_tags }}"
           for t in "${tags[@]}"; do args+=(-t "$BACKEND_IMAGE:$t"); done
+          # v75.1: a new FLOAT_REFRESH per run re-runs the Dockerfile's yt-dlp float step. Without it,
+          # a still-cached build of the same pyproject.toml/requirements.txt hands its layer on (branch Nightly).
           docker build "${args[@]}" \
+            --build-arg FLOAT_REFRESH="${{ github.run_id }}-${{ github.run_attempt }}" \
             --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" \
             --label org.opencontainers.image.version="${{ needs.resolve.outputs.version }}" \
             --label org.opencontainers.image.revision="${{ needs.resolve.outputs.commit }}" \

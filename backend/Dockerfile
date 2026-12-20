@@ -19,7 +19,7 @@ WORKDIR /app
 # local machine. requirements.txt is a committed lock file
 # (`uv pip compile pyproject.toml -o requirements.txt`, re-run after any pyproject.toml
 # dependency change — see CLAUDE.md) rather than resolving pyproject.toml's floating
-# `>=` bounds fresh at every build. A scheduled CI job (ci.yml) flags when the yt-dlp
+# `>=` bounds fresh at every build. A scheduled CI job (nightly.yml) flags when the yt-dlp
 # version below falls behind PyPI's latest, and `backend/uv.lock` is tracked so CI can
 # also catch requirements.txt drifting from pyproject.toml.
 COPY pyproject.toml requirements.txt ./
@@ -40,7 +40,7 @@ RUN pip install --no-cache-dir uv \
 # latest stable was already what was pinned; the real fix was the Deno step below), but
 # this stays as standing policy so a *future* extraction break doesn't wait for someone
 # to notice and re-run `uv pip compile` by hand. The scheduled CI freshness check
-# (ci.yml) is the safety net for when this step can't reach PyPI at build time.
+# (nightly.yml) is the safety net for when this step can't reach PyPI at build time.
 #
 # v23.1: yt-dlp-ejs upgrades in this same step, not just yt-dlp. It's the companion
 # package that actually solves YouTube's newer JS challenges alongside the Deno step
@@ -49,6 +49,10 @@ RUN pip install --no-cache-dir uv \
 # reproduce this exact outage's symptom under a different name (docs/GOTCHAS.md's
 # spotdl-library entry). No `[default]`/extras form of `pip install yt-dlp` pulls this in
 # automatically, so it has to be named explicitly here.
+#
+# v75.1: a cached layer never re-runs this step (Nightly's unchanged main found a stale pair
+# 12-06..12-18), so CI passes a new FLOAT_REFRESH per run; every RUN below an ARG keys on it.
+ARG FLOAT_REFRESH=
 RUN uv pip install --system --no-cache-dir --upgrade yt-dlp yt-dlp-ejs
 
 COPY app ./app

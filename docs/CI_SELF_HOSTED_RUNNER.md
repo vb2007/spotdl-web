@@ -347,6 +347,9 @@ doc intentionally doesn't duplicate that level of detail.
 The daily `17 4 * * *` schedule, plus `workflow_dispatch`. One job, `yt-dlp-freshness` (moved
 unchanged from `ci.yml`): builds the backend image and compares the `yt-dlp` and `yt-dlp-ejs` it
 actually got against PyPI's latest. A failure posts a Matrix notice (`notify`, `curl` only).
+The build passes `--build-arg FLOAT_REFRESH=<run id>-<attempt>` (v75.1), as `publish-deploy.yml`'s
+backend build does: without it the Dockerfile's upgrade step is a cached layer that never re-runs,
+which is what failed Nightly from 2026-12-06 to 12-18.
 
 **"Not acquired" (v60).** Now and then GitHub marks a job of a run "cancelled" with *"The job was
 not acquired by Runner of type self-hosted even after multiple attempts"*: the job never started,
