@@ -50,8 +50,8 @@ RUN pip install --no-cache-dir uv \
 # spotdl-library entry). No `[default]`/extras form of `pip install yt-dlp` pulls this in
 # automatically, so it has to be named explicitly here.
 #
-# v75.1: a cached layer never re-runs this step (12-06..12-18 shipped and checked a stale
-# yt-dlp), so CI passes a new FLOAT_REFRESH per run; every RUN below an ARG keys its cache on it.
+# v75.1: a cached layer never re-runs this step (Nightly found a stale pair 12-06..12-18),
+# so CI passes a new FLOAT_REFRESH per run; every RUN below an ARG keys its cache on it.
 ARG FLOAT_REFRESH=
 RUN uv pip install --system --no-cache-dir --upgrade yt-dlp yt-dlp-ejs
 

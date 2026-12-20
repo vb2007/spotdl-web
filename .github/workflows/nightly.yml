@@ -45,8 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # v75.1: a new FLOAT_REFRESH per run, or the float step stays a cached layer (12-06..12-18).
       - name: Build backend image
-        run: docker build -t spotdl-web-yt-dlp-freshness-check ./backend
+        run: docker build --build-arg FLOAT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }} -t spotdl-web-yt-dlp-freshness-check ./backend
 
       - name: Compare built image's yt-dlp version against PyPI's latest
         id: yt-dlp
