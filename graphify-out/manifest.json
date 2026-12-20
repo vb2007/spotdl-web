@@ -625,8 +625,8 @@
     "semantic_hash": ""
   },
   "docs/GOTCHAS.md": {
-    "mtime": 1797727747.1496396,
-    "ast_hash": "df16eb7e545588de20c049249da835e7",
+    "mtime": 1797727909.2480104,
+    "ast_hash": "dd1aafb746c119ca2c9bcc57add68d6c",
     "semantic_hash": ""
   },
   "plan/master-v2/v14-audit-report.md": {
@@ -775,8 +775,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/publish-deploy.yml": {
-    "mtime": 1797727747.140602,
-    "ast_hash": "2a8db75114a3751c2fad7377d1e9b788",
+    "mtime": 1797727909.2342508,
+    "ast_hash": "313aaa526bb133f298e990bf15592e33",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
@@ -2430,8 +2430,8 @@
     "semantic_hash": ""
   },
   "plan/master-v6/00-master-plan.md": {
-    "mtime": 1797727747.1508715,
-    "ast_hash": "1408e23a566ccc65b4fa37bf504fc418",
+    "mtime": 1797727909.2486296,
+    "ast_hash": "2538ec9606d49e0324417089aece0ead",
     "semantic_hash": ""
   },
   "plan/master-v6/IMPLEMENTATION_PROMPT.md": {

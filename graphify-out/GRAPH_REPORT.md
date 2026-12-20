@@ -1,7 +1,7 @@
 # Graph Report - dev-yt-dlp-float-refresh  (2026-12-20)
 
 ## Corpus Check
-- 479 files · ~747,696 words
+- 479 files · ~747,744 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4ec32bb7`
+- Built from commit: `7166f41b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -551,8 +551,8 @@ Cohesion: 0.08
 Nodes (36): make_user(), Direct DB insert, no login round trip -- for task-level tests (beat/download/, v72: any user with `is_admin` is protected (a second upstream superuser too), an, test_cannot_remove_admin_keys_on_is_admin(), test_another_users_unfinished_job_is_not_already_queued(), _job(), _NonClosingSession, v62 (F1): `job.status` events, a job's rollup status old -> new, published when (+28 more)
 
 ### Community 35 - "Cancelled Job Migration"
-Cohesion: 0.09
-Nodes (27): armLeakWatch(), watchForLeaks(), expectDashboardIn(), htmlLang(), signIn(), signOut(), switched(), dropFixture() (+19 more)
+Cohesion: 0.10
+Nodes (24): expectDashboardIn(), htmlLang(), signIn(), signOut(), switched(), dropFixture(), editTemplate(), makeFixture() (+16 more)
 
 ### Community 36 - "Output Dir Drop Migration"
 Cohesion: 0.08
@@ -647,8 +647,8 @@ Cohesion: 0.13
 Nodes (25): get_settings(), _address_bucket(), _bucket_address(), client_address(), _count(), hit_job_create(), hit_link_resolve(), hit_login() (+17 more)
 
 ### Community 66 - "v03 — Authentication"
-Cohesion: 0.09
-Nodes (47): ADMIN_GETS, clearSlate(), globalSetup(), login(), seedJob(), globalTeardown(), E2E_DIR, ENV_FILE (+39 more)
+Cohesion: 0.07
+Nodes (44): ADMIN_GETS, Note, clearSlate(), globalSetup(), seedJob(), globalTeardown(), E2E_DIR, ENV_FILE (+36 more)
 
 ### Community 67 - "v06 — Retry Engine"
 Cohesion: 0.13
@@ -731,8 +731,8 @@ Cohesion: 0.14
 Nodes (10): Homeserver, The sending process dying mid-send: not an Exception, so nothing in it catches i, Every PUT the code makes, answered from a script (`answer(...)`; 200 once it run, WorkerKilled, The request's send hangs past its lease, a delivery pass sends the row meanwhile, test_a_delivered_test_alert_is_a_success_even_if_its_record_fails(), test_a_pass_s_success_overrides_a_test_request_s_recorded_failure(), test_a_sender_killed_mid_send_doesnt_post_twice() (+2 more)
 
 ### Community 107 - "$lib/stores/progressCache"
-Cohesion: 0.12
-Nodes (23): checkAttemptHistory(), expectView(), viewButton(), viewGroup(), Note, ADMIN_STATE, cancelUnlessSettled(), expectedAttemptVia() (+15 more)
+Cohesion: 0.15
+Nodes (23): armLeakWatch(), watchForLeaks(), checkAttemptHistory(), expectView(), viewButton(), viewGroup(), ADMIN_STATE, cancelUnlessSettled() (+15 more)
 
 ### Community 125 - "test_app_settings.py"
 Cohesion: 0.12
@@ -783,8 +783,8 @@ Cohesion: 0.12
 Nodes (16): BreakerEvent, One row per circuit-breaker transition (v44), the history behind the admin stats, Review round 1: a trip from before the window whose scheduled pause reaches into, test_a_straddling_trip_released_before_the_window_comes_with_its_release(), v40.1: a release used to keep the streak, so the first failure after it re-tripp, v44: the admin's button ends a running pause and records it as a manual release., v56 (A7): the client gets "active, N seconds left" decided on the server's clock, beat records an expired trip's release on its next tick (v44); until then the (+8 more)
 
 ### Community 137 - "_ensure_spotify_client"
-Cohesion: 0.11
-Nodes (24): focusRowByKeys(), HELD_TRACKS, method(), overlayEntries(), sent(), typeSearch(), url(), openByKeyboard() (+16 more)
+Cohesion: 0.10
+Nodes (26): focusRowByKeys(), HELD_TRACKS, method(), overlayEntries(), sent(), typeSearch(), url(), openByKeyboard() (+18 more)
 
 ### Community 138 - "README.md"
 Cohesion: 0.09
@@ -1211,8 +1211,8 @@ Cohesion: 0.29
 Nodes (6): Done when, Host pre-flight (one-time, done as part of this slice — see `docs/RELEASE_PIPELINE.md`), Out of scope, flagged for later, Scope, v21 — Release Automation, Why
 
 ### Community 247 - "Architecture"
-Cohesion: 0.12
-Nodes (29): CANCEL_TRACKS, confirmPerforms(), expectCancelDoesNothing(), Guarded, SUBMISSION_TRACKS, keysSection(), dropFixture(), Fixture (+21 more)
+Cohesion: 0.11
+Nodes (33): CANCEL_TRACKS, confirmPerforms(), expectCancelDoesNothing(), Guarded, SUBMISSION_TRACKS, keysSection(), dropFixture(), Fixture (+25 more)
 
 ### Community 248 - "_NonClosingSession"
 Cohesion: 0.33
