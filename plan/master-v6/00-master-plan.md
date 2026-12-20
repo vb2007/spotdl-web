@@ -139,6 +139,7 @@ spotdl's production and dev clients, their secrets and redirect URIs.
 | **v73.1** | `dev-reclaim-orphan-pending` | patch / 5 | none | **Inserted 2026-11-30 (incident).** Beat re-dispatches a `pending` track whose expand message was spent without a run (1131 stranded by a Postgres restart) |
 | **v74** | `dev-upstream-status-sync` | 3 / 2 | API-3 | A beat task syncs suspension/deletion (ends sessions, streams and keys), usernames and `is_admin` |
 | **v75** | `dev-upstream-api-keys` | 3 / 3 | API-2, VUE-2 | `sdw_` keys → upstream `vbk_` keys via introspection; the extension switches and ships a signed release |
+| **v75.1** | `dev-yt-dlp-float-refresh` | patch / 5 | none | **Inserted 2026-12-20 (Nightly red 12-06..12-18).** CI's backend builds pass a new `FLOAT_REFRESH`, so the Dockerfile's yt-dlp/ejs upgrade step stops being a cached layer |
 
 ### Why this order
 
@@ -430,3 +431,13 @@ The owner merged #109 with these deviations from the v72.1 plan, as listed in it
   `api_key_scope`.
 - **Not a change, a reading:** task 1's "the `users` row ... then the allowlist check" is done in the
   login tail's order (allowlist first, then the row), so an off-list key holder leaves no row.
+
+### 2026-12-20 (v75.1, owner-directed)
+
+- **v75.1 inserted as a patch** (`plan/master-v6/v75.1-yt-dlp-float-refresh.md`). Nightly's
+  `yt-dlp-freshness` failed every day from 12-06 to 12-18. The step that upgrades yt-dlp and
+  yt-dlp-ejs to latest was a cached layer on the runner, so it never re-ran, and the deploy build
+  shares that cache. 6.75.0 was current when built (12-03), but the next release would have shipped
+  `2026.11.23` / `0.8.0` against PyPI's `2026.12.x` / `0.9.0`. The 12-19 pass was a cache miss.
+- No upstream change, no migration, no env var. The release it cuts is the first since 12-03 to
+  upgrade yt-dlp.
