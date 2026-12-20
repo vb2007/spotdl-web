@@ -8750,15 +8750,14 @@ independently-found production bug from the same conversation)
 - **A step that upgrades to latest is still a cached layer.** Docker reuses a `RUN` whose text and
   parent layers are unchanged. The text of `uv pip install --upgrade yt-dlp yt-dlp-ejs` never
   changes, and the layers above it (`[4/14] COPY pyproject.toml requirements.txt`, `[5/14]` the
-  pinned install) change only with those two files. Nothing merged after
-  12-03, so Nightly's daily build of the same `main` on the runner's one shared cache reused the
-  12-03 layer until a prune or a base-image update. Its 12-06 log shows
+  pinned install) change only with those two files. Nothing merged after 12-03, so Nightly's daily
+  build of the same `main` on the runner's one shared cache reused the 12-03 layer until a prune or
+  a base-image update. Its 12-06 log shows
   `#12 [ 6/14] RUN uv pip install … --upgrade … CACHED` next to the stale `2026.11.23` / `0.8.0`. Its
   12-19 pass was a full cache miss, not a fix.
 - **Production wasn't affected this time, but only by luck.** The step is reused whenever a
   still-cached build on the same base image had the same `pyproject.toml` and `requirements.txt`.
-  6.75.0's
-  version bump was new to the cache: its build (Release & Deploy run 47175628153) shows `[4/14]`
+  6.75.0's version bump was new to the cache: its build (Release & Deploy run 47175628153) shows `[4/14]`
   `DONE` and `[6/14]` installing `2026.11.23`, the latest on 12-03. But anything that builds those
   files first hands its layer on to the release: a branch Nightly (`workflow_dispatch`), a
   `manual-*` dispatch, or a re-run. v75.1's own branch Nightly runs built 6.75.1's files first.
